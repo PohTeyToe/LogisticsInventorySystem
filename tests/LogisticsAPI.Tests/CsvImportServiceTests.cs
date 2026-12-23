@@ -85,6 +85,37 @@ namespace LogisticsAPI.Tests
         }
 
         [Fact]
+        public async Task ImportInventoryItems_WithSkuOfAnotherTenant_LeavesThatItemAlone()
+        {
+            var dbName = Guid.NewGuid().ToString();
+            using (var stream = CreateCsvStream("SKU,Name,Quantity,UnitPrice\nSHARED-001,Tenant 1 Item,10,5.00"))
+            {
+                await CreateService(dbName).ImportInventoryItemsAsync(stream);
+            }
+
+            using var tenant2 = TestDbContextFactory.Create(dbName);
+            tenant2.SetTenantId(2);
+            var service = new CsvImportService(tenant2, new Mock<ILogger<CsvImportService>>().Object);
+            var csv = "SKU,Name,Quantity,UnitPrice\nSHARED-001,Tenant 2 Item,99,1.00\nOWN-001,Own Item,7,2.00";
+            using var previewStream = CreateCsvStream(csv);
+            var preview = await service.ValidateInventoryItemsAsync(previewStream);
+            Assert.Equal(1, preview.SuccessCount);
+            Assert.Equal("SKU", Assert.Single(preview.Errors).Field);
+
+            using var stream2 = CreateCsvStream(csv);
+
+            var result = await service.ImportInventoryItemsAsync(stream2);
+
+            Assert.Equal(1, result.SuccessCount);
+            Assert.Equal("SKU", Assert.Single(result.Errors).Field);
+
+            using var tenant1 = TestDbContextFactory.Create(dbName);
+            var item = Assert.Single(tenant1.InventoryItems);
+            Assert.Equal("Tenant 1 Item", item.Name);
+            Assert.Equal(10, item.Quantity);
+        }
+
+        [Fact]
         public async Task ImportInventoryItems_WithNegativeQuantity_ReportsError()
         {
             var service = CreateService();

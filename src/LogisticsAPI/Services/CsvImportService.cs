@@ -41,10 +41,14 @@ namespace LogisticsAPI.Services
                         continue;
                     }
 
-                    // Check for duplicate SKU
                     var existingItem = await _context.InventoryItems
-                        .IgnoreQueryFilters()
                         .FirstOrDefaultAsync(i => i.SKU == record.SKU);
+                    if (existingItem == null && await IsSkuTakenAsync(record.SKU))
+                    {
+                        result.Errors.Add(UnavailableSku(record.SKU, rowIndex));
+                        result.ErrorCount++;
+                        continue;
+                    }
 
                     if (existingItem != null)
                     {
@@ -132,6 +136,12 @@ namespace LogisticsAPI.Services
                         });
                         result.ErrorCount++;
                     }
+                    else if (!await _context.InventoryItems.AnyAsync(i => i.SKU == record.SKU)
+                        && await IsSkuTakenAsync(record.SKU))
+                    {
+                        result.Errors.Add(UnavailableSku(record.SKU, rowIndex));
+                        result.ErrorCount++;
+                    }
                     else
                     {
                         result.SuccessCount++;
@@ -140,8 +150,19 @@ namespace LogisticsAPI.Services
             }
 
             result.TotalRows = result.SuccessCount + result.ErrorCount;
-            return await Task.FromResult(result);
+            return result;
         }
+
+        // SKU uniqueness is global. Only check existence outside the current tenant's view.
+        private Task<bool> IsSkuTakenAsync(string sku) =>
+            _context.InventoryItems.IgnoreQueryFilters().AnyAsync(i => i.SKU == sku);
+
+        private static ImportError UnavailableSku(string sku, int row) => new ImportError
+        {
+            Row = row,
+            Field = "SKU",
+            Message = $"SKU '{sku}' is not available."
+        };
 
         private List<CsvInventoryRecord>? ParseCsvRecords(Stream csvStream, ImportResult result)
         {
