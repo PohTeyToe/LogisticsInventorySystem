@@ -80,7 +80,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (56 tests), Vitest + RTL (69 tests), Playwright E2E |
+| Testing | xUnit (81 cases), Vitest + RTL (69 tests), Playwright E2E |
 | CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -147,6 +147,12 @@ All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. F
 | Import | `/api/Import` | CSV bulk import with validation |
 | Health | `/api/health` | Health check |
 
+**Warehouse transfers**
+
+`POST /api/StockMovement/transfer` moves the whole quantity of one SKU. Set `quantity` to the current stock at the source warehouse. A partial transfer returns HTTP 400 and leaves the item and movement history unchanged.
+
+A successful transfer keeps the same item ID, SKU and quantity. Existing order lines still point to that item. The old shelf and zone are cleared, so assign a new location at the destination.
+
 SignalR hub: `/hubs/inventory`
 
 ## Project Structure
@@ -170,7 +176,7 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 56 xUnit tests (53 [Fact] + 3 [Theory])
+├── tests/LogisticsAPI.Tests/      # 81 xUnit cases (58 [Fact] + 6 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands
