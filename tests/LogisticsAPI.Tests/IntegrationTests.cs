@@ -95,6 +95,36 @@ namespace LogisticsAPI.Tests
         }
 
         [Fact]
+        public async Task InventoryImport_MissingQuantityCannotOverwriteExistingStock()
+        {
+            using var client = CreateClientWithTenant(1);
+            var sku = $"CSV-{Guid.NewGuid():N}".Substring(0, 20);
+            var request = new CreateInventoryItemRequest
+            {
+                SKU = sku, Name = "Original", Quantity = 37, UnitPrice = 4.00m,
+                ReorderLevel = 5
+            };
+            using var created = await client.PostAsJsonAsync("/api/inventory", request);
+            created.EnsureSuccessStatusCode();
+            var item = await created.Content.ReadFromJsonAsync<InventoryItemResponse>();
+            Assert.NotNull(item);
+
+            foreach (var mode in new[] { "?validateOnly=true", "" })
+            {
+                using var body = new MultipartFormDataContent();
+                body.Add(new StringContent($"SKU,Name,UnitPrice\n{sku},Renamed,8.00"), "file", "stock.csv");
+                using var response = await client.PostAsync("/api/import/inventory" + mode, body);
+                Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+                Assert.Contains("Quantity", await response.Content.ReadAsStringAsync());
+            }
+
+            var stored = await client.GetFromJsonAsync<InventoryItemResponse>($"/api/inventory/{item!.Id}");
+            Assert.Equal(37, stored!.Quantity);
+            Assert.Equal("Original", stored.Name);
+            Assert.Equal(4.00m, stored.UnitPrice);
+        }
+
+        [Fact]
         public async Task InventoryItems_CRUD_WorksEndToEnd()
         {
             using var client = CreateClientWithTenant(1);

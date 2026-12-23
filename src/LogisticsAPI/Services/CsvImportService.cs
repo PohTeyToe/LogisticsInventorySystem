@@ -10,6 +10,16 @@ namespace LogisticsAPI.Services
 {
     public class CsvImportService : ICsvImportService
     {
+        // CsvHelper leaves a property at its default when the header is absent, so a missing
+        // Quantity or UnitPrice column would read as zero. It reads the first of repeated headers.
+        private static readonly string[] RequiredColumns =
+        {
+            nameof(CsvInventoryRecord.SKU),
+            nameof(CsvInventoryRecord.Name),
+            nameof(CsvInventoryRecord.Quantity),
+            nameof(CsvInventoryRecord.UnitPrice)
+        };
+
         private readonly ApplicationDbContext _context;
         private readonly ILogger<CsvImportService> _logger;
 
@@ -29,34 +39,27 @@ namespace LogisticsAPI.Services
                 return result;
             }
 
+            var seenSkus = NewSkuSet();
+
             foreach (var (record, rowIndex) in records.Select((r, i) => (r, i + 2))) // +2 for header + 1-based
             {
                 try
                 {
-                    var validationErrors = ValidateRecord(record, rowIndex);
-                    if (validationErrors.Any())
+                    var (existingItem, errors) = await CheckRecordAsync(record, rowIndex, seenSkus);
+                    if (errors.Any())
                     {
-                        result.Errors.AddRange(validationErrors);
-                        result.ErrorCount++;
-                        continue;
-                    }
-
-                    var existingItem = await _context.InventoryItems
-                        .FirstOrDefaultAsync(i => i.SKU == record.SKU);
-                    if (existingItem == null && await IsSkuTakenAsync(record.SKU))
-                    {
-                        result.Errors.Add(UnavailableSku(record.SKU, rowIndex));
+                        result.Errors.AddRange(errors);
                         result.ErrorCount++;
                         continue;
                     }
 
                     if (existingItem != null)
                     {
-                        // Update existing item
+                        // Update existing item. Optional columns that are not in the file stay unchanged.
                         existingItem.Name = record.Name;
-                        existingItem.Description = record.Description;
+                        if (record.Description != null) existingItem.Description = record.Description;
                         existingItem.Quantity = record.Quantity;
-                        existingItem.Location = record.Location;
+                        if (record.Location != null) existingItem.Location = record.Location;
                         existingItem.UnitPrice = record.UnitPrice;
                         existingItem.UpdatedAt = DateTime.UtcNow;
                         _logger.LogInformation("Updated existing item with SKU {SKU}", record.SKU);
@@ -113,45 +116,59 @@ namespace LogisticsAPI.Services
                 return result;
             }
 
-            var seenSkus = new HashSet<string>();
+            var seenSkus = NewSkuSet();
 
             foreach (var (record, rowIndex) in records.Select((r, i) => (r, i + 2)))
             {
-                var validationErrors = ValidateRecord(record, rowIndex);
-                if (validationErrors.Any())
+                var (_, errors) = await CheckRecordAsync(record, rowIndex, seenSkus);
+                if (errors.Any())
                 {
-                    result.Errors.AddRange(validationErrors);
+                    result.Errors.AddRange(errors);
                     result.ErrorCount++;
                 }
                 else
                 {
-                    // Check for duplicate SKU within the file
-                    if (!seenSkus.Add(record.SKU))
-                    {
-                        result.Errors.Add(new ImportError
-                        {
-                            Row = rowIndex,
-                            Field = "SKU",
-                            Message = $"Duplicate SKU '{record.SKU}' found in file."
-                        });
-                        result.ErrorCount++;
-                    }
-                    else if (!await _context.InventoryItems.AnyAsync(i => i.SKU == record.SKU)
-                        && await IsSkuTakenAsync(record.SKU))
-                    {
-                        result.Errors.Add(UnavailableSku(record.SKU, rowIndex));
-                        result.ErrorCount++;
-                    }
-                    else
-                    {
-                        result.SuccessCount++;
-                    }
+                    result.SuccessCount++;
                 }
             }
 
             result.TotalRows = result.SuccessCount + result.ErrorCount;
             return result;
         }
+
+        // Import and preview share this check so a preview reports the rows an import would accept.
+        private async Task<(InventoryItem? ExistingItem, List<ImportError> Errors)> CheckRecordAsync(
+            CsvInventoryRecord record, int rowIndex, HashSet<string> seenSkus)
+        {
+            var errors = ValidateRecord(record, rowIndex);
+            if (errors.Any())
+            {
+                return (null, errors);
+            }
+
+            if (!seenSkus.Add(record.SKU.TrimEnd()))
+            {
+                errors.Add(new ImportError
+                {
+                    Row = rowIndex,
+                    Field = "SKU",
+                    Message = $"Duplicate SKU '{record.SKU}' found in file."
+                });
+                return (null, errors);
+            }
+
+            var existingItem = await _context.InventoryItems
+                .FirstOrDefaultAsync(i => i.SKU == record.SKU);
+            if (existingItem == null && await IsSkuTakenAsync(record.SKU))
+            {
+                errors.Add(UnavailableSku(record.SKU, rowIndex));
+            }
+
+            return (existingItem, errors);
+        }
+
+        // SQL Server ignores case (by default) and trailing spaces when it compares SKUs.
+        private static HashSet<string> NewSkuSet() => new(StringComparer.OrdinalIgnoreCase);
 
         // SKU uniqueness is global. Only check existence outside the current tenant's view.
         private Task<bool> IsSkuTakenAsync(string sku) =>
@@ -174,13 +191,48 @@ namespace LogisticsAPI.Services
                     HasHeaderRecord = true,
                     MissingFieldFound = null,
                     HeaderValidated = null,
+                    // A short row would blank optional text and an unquoted comma would shift values.
+                    DetectColumnCountChanges = true,
                     BadDataFound = context =>
                     {
-                        _logger.LogWarning("Bad data found in CSV: {RawRecord}", context.RawRecord);
+                        // An unclosed quoted field can consume the following rows.
+                        if (context.Field.StartsWith('"'))
+                            throw new FormatException("Malformed quoted CSV field.");
                     }
                 });
 
-                return csv.GetRecords<CsvInventoryRecord>().ToList();
+                if (!csv.Read())
+                {
+                    return null;
+                }
+
+                csv.ReadHeader();
+                var header = csv.HeaderRecord ?? Array.Empty<string>();
+                var invalidColumns = RequiredColumns.Where(c => header.Count(h => h == c) != 1).ToList();
+                foreach (var column in new[] { nameof(CsvInventoryRecord.Description), nameof(CsvInventoryRecord.Location) })
+                {
+                    if (header.Count(h => h == column) > 1) invalidColumns.Add(column);
+                }
+                if (invalidColumns.Any())
+                {
+                    result.Errors.Add(new ImportError
+                    {
+                        Row = 1,
+                        Field = "Header",
+                        Message = $"Column(s) missing or repeated: {string.Join(", ", invalidColumns)}. Names must match exactly, including case and spaces."
+                    });
+                    result.ErrorCount++;
+                    return null;
+                }
+
+                var records = new List<CsvInventoryRecord>();
+                while (csv.Read())
+                {
+                    // CsvHelper parses lazily. Check even fields the import does not map.
+                    _ = csv.Parser.Record;
+                    records.Add(csv.GetRecord<CsvInventoryRecord>());
+                }
+                return records;
             }
             catch (Exception ex)
             {

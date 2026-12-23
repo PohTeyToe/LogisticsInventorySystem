@@ -80,7 +80,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (81 cases), Vitest + RTL (69 tests), Playwright E2E |
+| Testing | xUnit (110 cases), Vitest + RTL (69 tests), Playwright E2E |
 | CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -147,6 +147,12 @@ All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. F
 | Import | `/api/Import` | CSV bulk import with validation |
 | Health | `/api/health` | Health check |
 
+**Inventory CSV imports**
+
+Include exactly one each of `SKU`, `Name`, `Quantity` and `UnitPrice`. Match the spelling and case. Omitting `Description` or `Location` preserves its current value. An empty cell clears it. An explicit numeric zero is valid.
+
+Preview and import reject uneven rows and repeated mapped columns. For duplicate SKUs in one file, the first valid row takes precedence and later duplicates are reported. The comparison ignores case and trailing spaces.
+
 **Warehouse transfers**
 
 `POST /api/StockMovement/transfer` moves the whole quantity of one SKU. Set `quantity` to the current stock at the source warehouse. A partial transfer returns HTTP 400 and leaves the item and movement history unchanged.
@@ -176,7 +182,7 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 81 xUnit cases (58 [Fact] + 6 [Theory])
+├── tests/LogisticsAPI.Tests/      # 110 xUnit cases (61 [Fact] + 10 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands

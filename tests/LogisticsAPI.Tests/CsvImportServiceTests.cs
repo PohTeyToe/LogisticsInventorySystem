@@ -183,18 +183,179 @@ namespace LogisticsAPI.Tests
             Assert.Contains(result.Errors, e => e.Field == "UnitPrice");
         }
 
-        [Fact]
-        public async Task ImportInventoryItems_WithMalformedRows_HandlesGracefully()
+        private async Task SeedKeepItemAsync(string dbName)
         {
-            var service = CreateService();
-            // Row with non-numeric quantity and row with non-numeric price
-            var csv = "SKU,Name,Quantity,UnitPrice\nMAL-001,Bad Qty,abc,9.99\nMAL-002,Bad Price,10,xyz";
-            using var stream = CreateCsvStream(csv);
+            using var stream = CreateCsvStream(
+                "SKU,Name,Description,Quantity,Location,UnitPrice\nKEEP-001,Original,Fragile,10,Shelf A,5.00");
+            Assert.Equal(1, (await CreateService(dbName).ImportInventoryItemsAsync(stream)).SuccessCount);
+        }
 
-            var result = await service.ImportInventoryItemsAsync(stream);
+        private static void AssertKeepItem(string dbName, string name, int quantity, decimal unitPrice)
+        {
+            using var context = TestDbContextFactory.Create(dbName);
+            var item = Assert.Single(context.InventoryItems);
+            Assert.Equal(name, item.Name);
+            Assert.Equal(quantity, item.Quantity);
+            Assert.Equal(unitPrice, item.UnitPrice);
+            Assert.Equal("Fragile", item.Description);
+            Assert.Equal("Shelf A", item.Location);
+        }
 
-            // Malformed numeric fields should default to 0 via CsvHelper, triggering validation or importing as 0
-            Assert.True(result.TotalRows >= 0, "Should handle malformed rows without throwing");
+        [Theory]
+        [InlineData("SKU,Name\nKEEP-001,Renamed", "Quantity, UnitPrice")]
+        [InlineData("SKU,Name,UnitPrice\nKEEP-001,Renamed,6.00", "Quantity")]
+        [InlineData("SKU,Name,Quantity\nKEEP-001,Renamed,20", "UnitPrice")]
+        [InlineData("SKU,Name,quantity,UnitPrice\nKEEP-001,Renamed,20,6.00", "Quantity")]
+        [InlineData("SKU,Name, Quantity,UnitPrice\nKEEP-001,Renamed,20,6.00", "Quantity")]
+        [InlineData("SKU,Name,Quantity,UnitPrice,Quantity\nKEEP-001,Renamed,0,6.00,20", "Quantity")]
+        [InlineData("SKU,Name,Quantity,UnitPrice,Description,Description\nKEEP-001,Renamed,20,6.00,,New", "Description")]
+        [InlineData("SKU,Name,Quantity,UnitPrice,Location,Location\nKEEP-001,Renamed,20,6.00,,New", "Location")]
+        public async Task MissingOrRepeatedColumn_RejectsFileInPreviewAndImport(string csv, string column)
+        {
+            var dbName = Guid.NewGuid().ToString();
+            await SeedKeepItemAsync(dbName);
+
+            using var previewStream = CreateCsvStream(csv);
+            var preview = await CreateService(dbName).ValidateInventoryItemsAsync(previewStream);
+            using var importStream = CreateCsvStream(csv);
+            var import = await CreateService(dbName).ImportInventoryItemsAsync(importStream);
+
+            foreach (var result in new[] { preview, import })
+            {
+                Assert.Equal(0, result.SuccessCount);
+                Assert.Equal(1, result.ErrorCount);
+                var error = Assert.Single(result.Errors);
+                Assert.Equal("Header", error.Field);
+                Assert.Contains($": {column}.", error.Message);
+            }
+            AssertKeepItem(dbName, "Original", 10, 5.00m);
+        }
+
+        [Theory]
+        [InlineData("KEEP-001,Renamed,,6.00")]
+        [InlineData("KEEP-001,Renamed,20,")]
+        [InlineData("KEEP-001,Renamed")]
+        [InlineData("KEEP-001,Renamed,20")]
+        [InlineData("KEEP-001,Renamed,abc,6.00")]
+        [InlineData("KEEP-001,Renamed,1.5,6.00")]
+        [InlineData("KEEP-001,Renamed,99999999999,6.00")]
+        [InlineData("KEEP-001,Renamed,20,xyz")]
+        public async Task UnreadableNumber_RejectsFileInPreviewAndImport(string row)
+        {
+            var dbName = Guid.NewGuid().ToString();
+            await SeedKeepItemAsync(dbName);
+            var csv = "SKU,Name,Quantity,UnitPrice\nNEW-001,Valid Row,1,1.00\n" + row;
+
+            using var previewStream = CreateCsvStream(csv);
+            var preview = await CreateService(dbName).ValidateInventoryItemsAsync(previewStream);
+            using var importStream = CreateCsvStream(csv);
+            var import = await CreateService(dbName).ImportInventoryItemsAsync(importStream);
+
+            foreach (var result in new[] { preview, import })
+            {
+                Assert.Equal(0, result.SuccessCount);
+                Assert.Equal("File", Assert.Single(result.Errors).Field);
+            }
+            AssertKeepItem(dbName, "Original", 10, 5.00m);
+        }
+
+        [Theory]
+        [InlineData("SKU,Name,Quantity,UnitPrice,Description,Location\nKEEP-001,Renamed,20,6.00")]
+        [InlineData("SKU,Name,Quantity,UnitPrice\nKEEP-001,Renamed,1,200,6.00")]
+        [InlineData("SKU,Name,Quantity,UnitPrice,Location\nKEEP-001,Renamed,1,2,\"Shelf\nB,Gadget,50,6,Shelf B")]
+        [InlineData("SKU,Name,Quantity,UnitPrice,Notes\nKEEP-001,Renamed,1,2,\"Shelf\nB,Gadget,50,6,Shelf B")]
+        public async Task MalformedRow_RejectsFileInPreviewAndImport(string csv)
+        {
+            var dbName = Guid.NewGuid().ToString();
+            await SeedKeepItemAsync(dbName);
+
+            using var previewStream = CreateCsvStream(csv);
+            var preview = await CreateService(dbName).ValidateInventoryItemsAsync(previewStream);
+            using var importStream = CreateCsvStream(csv);
+            var import = await CreateService(dbName).ImportInventoryItemsAsync(importStream);
+
+            foreach (var result in new[] { preview, import })
+            {
+                Assert.Equal(0, result.SuccessCount);
+                Assert.Equal("File", Assert.Single(result.Errors).Field);
+            }
+            AssertKeepItem(dbName, "Original", 10, 5.00m);
+        }
+
+        [Fact]
+        public async Task ImportInventoryItems_WithExplicitZeroAndNoOptionalColumns_WritesZeroAndKeepsText()
+        {
+            var dbName = Guid.NewGuid().ToString();
+            await SeedKeepItemAsync(dbName);
+
+            using var stream = CreateCsvStream("SKU,Name,Quantity,UnitPrice\nKEEP-001,Renamed,0,0");
+            var result = await CreateService(dbName).ImportInventoryItemsAsync(stream);
+
+            Assert.Equal(1, result.SuccessCount);
+            AssertKeepItem(dbName, "Renamed", 0, 0m);
+        }
+
+        [Fact]
+        public async Task ImportInventoryItems_WithEmptyOptionalCells_ClearsText()
+        {
+            var dbName = Guid.NewGuid().ToString();
+            await SeedKeepItemAsync(dbName);
+
+            using var stream = CreateCsvStream(
+                "SKU,Name,Description,Quantity,Location,UnitPrice\nKEEP-001,Renamed,,10,,5.00");
+            await CreateService(dbName).ImportInventoryItemsAsync(stream);
+
+            using var context = TestDbContextFactory.Create(dbName);
+            var item = Assert.Single(context.InventoryItems);
+            Assert.True(string.IsNullOrEmpty(item.Description));
+            Assert.True(string.IsNullOrEmpty(item.Location));
+        }
+
+        [Theory]
+        [InlineData("KEEP-001", "KEEP-001")]
+        [InlineData("KEEP-001", "keep-001")]
+        [InlineData("NEW-001", "NEW-001")]
+        [InlineData("NEW-001", "new-001")]
+        [InlineData("KEEP-001", "KEEP-001 ")]
+        [InlineData("NEW-001", "NEW-001 ")]
+        public async Task DuplicateSkuInFile_ImportWritesOnlyTheRowThePreviewAccepted(string first, string second)
+        {
+            var dbName = Guid.NewGuid().ToString();
+            await SeedKeepItemAsync(dbName);
+            var csv = $"SKU,Name,Quantity,UnitPrice\n{first},First,20,6.00\n{second},Second,99,7.00";
+
+            using var previewStream = CreateCsvStream(csv);
+            var preview = await CreateService(dbName).ValidateInventoryItemsAsync(previewStream);
+            using var importStream = CreateCsvStream(csv);
+            var import = await CreateService(dbName).ImportInventoryItemsAsync(importStream);
+
+            foreach (var result in new[] { preview, import })
+            {
+                Assert.Equal(1, result.SuccessCount);
+                Assert.Equal(1, result.ErrorCount);
+                var error = Assert.Single(result.Errors);
+                Assert.Equal(3, error.Row);
+                Assert.Contains("Duplicate SKU", error.Message);
+            }
+
+            using var context = TestDbContextFactory.Create(dbName);
+            var item = Assert.Single(context.InventoryItems.ToList(),
+                i => string.Equals(i.SKU, first, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("First", item.Name);
+            Assert.Equal(20, item.Quantity);
+        }
+
+        [Fact]
+        public async Task ImportInventoryItems_KeepsLegitimateQuotesAndMultilineFields()
+        {
+            var dbName = Guid.NewGuid().ToString();
+            using var stream = CreateCsvStream("SKU,Name,Quantity,UnitPrice,Description\nQ1,6\" pipe,1,2,\"First line\nsecond line\"");
+            var result = await CreateService(dbName).ImportInventoryItemsAsync(stream);
+            Assert.Equal(1, result.SuccessCount);
+            using var db = TestDbContextFactory.Create(dbName);
+            var item = Assert.Single(db.InventoryItems);
+            Assert.Equal("6\" pipe", item.Name);
+            Assert.Equal("First line\nsecond line", item.Description);
         }
 
         [Fact]
