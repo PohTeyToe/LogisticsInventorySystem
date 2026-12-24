@@ -40,12 +40,6 @@ client.interceptors.response.use(
       window.location.href = '/login';
       return Promise.reject(error);
     }
-    if (error.response?.status === 429) {
-      console.warn('Rate limited — retrying in 2s');
-      return new Promise((resolve) => {
-        setTimeout(() => resolve(client(error.config)), 2000);
-      });
-    }
     return Promise.reject(error);
   }
 );
