@@ -38,7 +38,7 @@
   transition: all 0.15s;
 }
 
-.deleteBtn:hover {
+.deleteBtn:hover:not(:disabled) {
   background: rgba(248, 81, 73, 0.25);
 }
 
@@ -58,9 +58,15 @@
   transition: all 0.15s;
 }
 
-.clearBtn:hover {
+.clearBtn:hover:not(:disabled) {
   border-color: var(--text-muted);
   color: var(--text-primary);
+}
+
+.deleteBtn:disabled,
+.clearBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @keyframes slideDown {

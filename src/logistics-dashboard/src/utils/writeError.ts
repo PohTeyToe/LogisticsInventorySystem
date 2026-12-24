@@ -9,5 +9,8 @@ export function describeWriteError(error: unknown, refused: string, unconfirmed:
   const response = isAxiosError(error) ? error.response : undefined;
   const unexpected = response?.status === 400 && typeof response.data?.error === 'object';
   if (!response || response.status >= 500 || unexpected) return unconfirmed;
-  return typeof response.data === 'string' && response.data ? response.data : refused;
+  if (typeof response.data === 'string' && response.data) return response.data;
+  // The rate limit refuses a request before looking at it, so advice about what was entered would mislead.
+  if (response.status === 429) return 'Not accepted. Too many requests. Wait before trying again.';
+  return refused;
 }

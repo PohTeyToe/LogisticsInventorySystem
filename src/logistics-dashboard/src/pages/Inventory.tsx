@@ -19,11 +19,13 @@ import { useInventoryList, useCreateInventoryItem, useUpdateInventoryItem, useDe
 import { useCategoriesList } from '../hooks/queries/useCategoryQueries';
 import { useWarehousesList } from '../hooks/queries/useWarehouseQueries';
 import { useItemMovementHistory, stockMovementKeys } from '../hooks/queries/useStockMovementQueries';
-import { getInventory, getInventoryItem } from '../api/inventory';
+import { invalidateStock } from '../hooks/queries/stockWrites';
+import { getInventory, getInventoryItem, deleteInventoryItem } from '../api/inventory';
 import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
+import { useBulkDelete } from '../hooks/useBulkDelete';
 import { getPageSize, formatCurrency } from '../hooks/useSettings';
 import type { InventoryItem, CreateInventoryItemRequest, UpdateInventoryItemRequest } from '../types';
 import styles from './CrudPage.module.css';
@@ -64,7 +66,13 @@ export default function Inventory() {
 
   // Bulk select
   const bulk = useBulkSelect();
-  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const bulkDelete = useBulkDelete(bulk, {
+    noun: 'item(s)',
+    listKey: inventoryKeys.lists(),
+    remove: deleteInventoryItem,
+    refresh: invalidateStock,
+    addToast,
+  });
 
   // Confirm dialog state
   const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
@@ -165,6 +173,7 @@ export default function Inventory() {
   };
 
   const handleDelete = async (id: number) => {
+    bulk.deselect([id]); // Whatever the answer, a row that may be gone must not stay selected.
     try {
       await deleteMutation.mutateAsync(id);
       addToast('Item deleted successfully', 'success');
@@ -218,18 +227,6 @@ export default function Inventory() {
     }
   };
 
-  const handleBulkDelete = async () => {
-    try {
-      await Promise.all([...bulk.selectedIds].map((id) => deleteMutation.mutateAsync(id)));
-      addToast(`${bulk.count} item(s) deleted successfully`, 'success');
-      bulk.clearSelection();
-      setBulkConfirmOpen(false);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to delete some items', 'danger');
-    }
-  };
-
   const totalPages = Math.ceil(totalCount / pageSize);
   const fmtCurrency = (n: number) => formatCurrency(n, 2);
 
@@ -255,7 +252,13 @@ export default function Inventory() {
           </div>
         </div>
 
-        <BulkActionBar count={bulk.count} onDelete={() => setBulkConfirmOpen(true)} onClear={bulk.clearSelection} />
+        <BulkActionBar {...bulkDelete.bar} />
+        {bulkDelete.problem && (
+          <div className={styles.notice}>
+            <p role="alert">{bulkDelete.problem}</p>
+            <Button onClick={bulkDelete.dismissProblem}>Dismiss</Button>
+          </div>
+        )}
 
         <ListNotice name="inventory items" query={list} queryKey={inventoryKeys.list(page, pageSize, search || undefined)} />
 
@@ -322,7 +325,7 @@ export default function Inventory() {
                       <button className={styles.actionBtn} disabled={saving} onClick={(e) => { e.stopPropagation(); openEdit(item); }} title="Edit">
                         <Edit3 size={14} />
                       </button>
-                      <button className={styles.actionBtn} onClick={(e) => { e.stopPropagation(); setConfirmDelete({ id: item.id, name: item.name }); }} title="Delete">
+                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={(e) => { e.stopPropagation(); setConfirmDelete({ id: item.id, name: item.name }); }} title="Delete">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -408,13 +411,9 @@ export default function Inventory() {
         />
 
         <ConfirmDialog
-          open={bulkConfirmOpen}
           title="Delete Selected Items"
-          message={`Are you sure you want to delete ${bulk.count} selected item(s)? This action cannot be undone.`}
-          confirmLabel="Delete All"
           variant="danger"
-          onConfirm={handleBulkDelete}
-          onCancel={() => setBulkConfirmOpen(false)}
+          {...bulkDelete.dialog}
         />
 
         <ToastContainer toasts={toasts} dismiss={dismiss} />

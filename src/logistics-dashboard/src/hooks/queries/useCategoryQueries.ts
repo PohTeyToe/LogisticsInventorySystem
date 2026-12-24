@@ -37,7 +37,9 @@ export function useDeleteCategory() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteCategory(id),
-    onSuccess: () => {
+    networkMode: 'always', // Offline, fail now. The default waits and deletes after reconnecting.
+    // Refresh after failures too: a lost response does not prove that nothing was deleted.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all });
     },
   });

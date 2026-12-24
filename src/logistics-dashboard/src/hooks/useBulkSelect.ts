@@ -4,6 +4,7 @@ export interface BulkSelectReturn {
   selectedIds: Set<number>;
   toggleSelect: (id: number) => void;
   toggleSelectAll: (allIds: number[]) => void;
+  deselect: (ids: number[]) => void;
   clearSelection: () => void;
   isAllSelected: (allIds: number[]) => boolean;
   isSelected: (id: number) => boolean;
@@ -35,6 +36,10 @@ export function useBulkSelect(): BulkSelectReturn {
     });
   }, []);
 
+  const deselect = useCallback((ids: number[]) => {
+    setSelectedIds((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
+  }, []);
+
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set());
   }, []);
@@ -51,5 +56,5 @@ export function useBulkSelect(): BulkSelectReturn {
 
   const count = useMemo(() => selectedIds.size, [selectedIds]);
 
-  return { selectedIds, toggleSelect, toggleSelectAll, clearSelection, isAllSelected, isSelected, count };
+  return { selectedIds, toggleSelect, toggleSelectAll, deselect, clearSelection, isAllSelected, isSelected, count };
 }

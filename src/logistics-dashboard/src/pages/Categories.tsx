@@ -10,10 +10,13 @@ import ToastContainer from '../components/shared/ToastContainer';
 import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
-import { useCategoriesList, useCreateCategory, useUpdateCategory, useDeleteCategory } from '../hooks/queries/useCategoryQueries';
+import ListNotice from '../components/shared/ListNotice';
+import { useCategoriesList, useCreateCategory, useUpdateCategory, useDeleteCategory, categoryKeys } from '../hooks/queries/useCategoryQueries';
+import { deleteCategory } from '../api/categories';
 import { exportToCsv } from '../utils/exportCsv';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
+import { useBulkDelete } from '../hooks/useBulkDelete';
 import { useTableSort } from '../hooks/useTableSort';
 import { usePagination } from '../hooks/usePagination';
 import type { Category } from '../types';
@@ -38,9 +41,16 @@ export default function Categories() {
 
   // Bulk select
   const bulk = useBulkSelect();
-  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const bulkDelete = useBulkDelete(bulk, {
+    noun: 'category(ies)',
+    listKey: categoryKeys.list(),
+    remove: deleteCategory,
+    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: categoryKeys.all }),
+    addToast,
+  });
 
-  const { data: items = [], isLoading: loading } = useCategoriesList();
+  const list = useCategoriesList();
+  const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateCategory();
   const updateMutation = useUpdateCategory();
   const deleteMutation = useDeleteCategory();
@@ -81,6 +91,7 @@ export default function Categories() {
   };
 
   const handleDelete = async (id: number) => {
+    bulk.deselect([id]); // Whatever the answer, a row that may be gone must not stay selected.
     try {
       await deleteMutation.mutateAsync(id);
       addToast('Category deleted successfully', 'success');
@@ -88,18 +99,6 @@ export default function Categories() {
     } catch (err) {
       console.error(err);
       addToast('Failed to delete category', 'danger');
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    try {
-      await Promise.all([...bulk.selectedIds].map((id) => deleteMutation.mutateAsync(id)));
-      addToast(`${bulk.count} category(ies) deleted successfully`, 'success');
-      bulk.clearSelection();
-      setBulkConfirmOpen(false);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to delete some categories', 'danger');
     }
   };
 
@@ -131,7 +130,15 @@ export default function Categories() {
           </div>
         </div>
 
-        <BulkActionBar count={bulk.count} onDelete={() => setBulkConfirmOpen(true)} onClear={bulk.clearSelection} />
+        <BulkActionBar {...bulkDelete.bar} />
+        {bulkDelete.problem && (
+          <div className={styles.notice}>
+            <p role="alert">{bulkDelete.problem}</p>
+            <Button onClick={bulkDelete.dismissProblem}>Dismiss</Button>
+          </div>
+        )}
+
+        <ListNotice name="categories" query={list} queryKey={categoryKeys.list()} />
 
         <Card title="All Categories" count={totalItems} noPadding>
           <div className={styles.tableWrap}>
@@ -175,7 +182,7 @@ export default function Categories() {
                   <td>
                     <div className={styles.actions}>
                       <button className={styles.actionBtn} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
-                      <button className={styles.actionBtn} onClick={() => setConfirmDelete({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
+                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => setConfirmDelete({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -206,13 +213,9 @@ export default function Categories() {
           onCancel={() => setConfirmDelete(null)}
         />
         <ConfirmDialog
-          open={bulkConfirmOpen}
           title="Delete Selected Categories"
-          message={`Are you sure you want to delete ${bulk.count} selected category(ies)? This action cannot be undone.`}
-          confirmLabel="Delete All"
           variant="danger"
-          onConfirm={handleBulkDelete}
-          onCancel={() => setBulkConfirmOpen(false)}
+          {...bulkDelete.dialog}
         />
         <ToastContainer toasts={toasts} dismiss={dismiss} />
       </main>

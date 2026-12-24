@@ -7,6 +7,7 @@ interface ConfirmDialogProps {
   title: string;
   message: string;
   confirmLabel?: string;
+  confirmDisabled?: boolean;
   cancelLabel?: string;
   variant?: 'danger' | 'warning';
   onConfirm: () => void;
@@ -18,6 +19,7 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Delete',
+  confirmDisabled = false,
   cancelLabel = 'Cancel',
   variant = 'danger',
   onConfirm,
@@ -30,7 +32,7 @@ export default function ConfirmDialog({
     if (open) {
       cancelRef.current?.focus();
     }
-  }, [open]);
+  }, [open, confirmDisabled]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,7 +71,7 @@ export default function ConfirmDialog({
           <button ref={cancelRef} className={styles.cancelBtn} onClick={onCancel}>
             {cancelLabel}
           </button>
-          <button className={confirmStyle} onClick={onConfirm}>
+          <button className={confirmStyle} onClick={onConfirm} disabled={confirmDisabled}>
             {confirmLabel}
           </button>
         </div>

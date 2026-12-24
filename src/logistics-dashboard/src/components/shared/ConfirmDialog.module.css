@@ -84,6 +84,11 @@
   transition: all 0.15s;
 }
 
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .cancelBtn {
   composes: btn;
   background: transparent;
@@ -103,7 +108,7 @@
   color: var(--status-danger);
 }
 
-.confirmBtnDanger:hover {
+.confirmBtnDanger:hover:not(:disabled) {
   background: var(--status-danger);
   color: #fff;
 }
@@ -115,7 +120,7 @@
   color: var(--amber);
 }
 
-.confirmBtnWarning:hover {
+.confirmBtnWarning:hover:not(:disabled) {
   background: var(--amber);
   color: var(--bg-deep);
 }

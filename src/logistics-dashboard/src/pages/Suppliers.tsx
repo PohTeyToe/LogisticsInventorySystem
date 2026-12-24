@@ -10,11 +10,13 @@ import ToastContainer from '../components/shared/ToastContainer';
 import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
-import { useSuppliersList, useCreateSupplier, useUpdateSupplier, useDeleteSupplier } from '../hooks/queries/useSupplierQueries';
-import { getSupplierPerformance } from '../api/suppliers';
+import ListNotice from '../components/shared/ListNotice';
+import { useSuppliersList, useCreateSupplier, useUpdateSupplier, useDeleteSupplier, supplierKeys } from '../hooks/queries/useSupplierQueries';
+import { deleteSupplier, getSupplierPerformance } from '../api/suppliers';
 import { exportToCsv } from '../utils/exportCsv';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
+import { useBulkDelete } from '../hooks/useBulkDelete';
 import { useTableSort } from '../hooks/useTableSort';
 import { usePagination } from '../hooks/usePagination';
 import type { Supplier, SupplierPerformance } from '../types';
@@ -40,13 +42,20 @@ export default function Suppliers() {
 
   // Bulk select
   const bulk = useBulkSelect();
-  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const bulkDelete = useBulkDelete(bulk, {
+    noun: 'supplier(s)',
+    listKey: supplierKeys.list(),
+    remove: deleteSupplier,
+    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: supplierKeys.all }),
+    addToast,
+  });
 
   const [perfSupplier, setPerfSupplier] = useState<Supplier | null>(null);
   const [perfData, setPerfData] = useState<SupplierPerformance | null>(null);
   const [perfLoading, setPerfLoading] = useState(false);
 
-  const { data: items = [], isLoading: loading } = useSuppliersList();
+  const list = useSuppliersList();
+  const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateSupplier();
   const updateMutation = useUpdateSupplier();
   const deleteMutation = useDeleteSupplier();
@@ -105,6 +114,7 @@ export default function Suppliers() {
   };
 
   const handleDelete = async (id: number) => {
+    bulk.deselect([id]); // Whatever the answer, a row that may be gone must not stay selected.
     try {
       await deleteMutation.mutateAsync(id);
       addToast('Supplier deleted successfully', 'success');
@@ -112,18 +122,6 @@ export default function Suppliers() {
     } catch (err) {
       console.error(err);
       addToast('Failed to delete supplier', 'danger');
-    }
-  };
-
-  const handleBulkDelete = async () => {
-    try {
-      await Promise.all([...bulk.selectedIds].map((id) => deleteMutation.mutateAsync(id)));
-      addToast(`${bulk.count} supplier(s) deleted successfully`, 'success');
-      bulk.clearSelection();
-      setBulkConfirmOpen(false);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to delete some suppliers', 'danger');
     }
   };
 
@@ -158,7 +156,15 @@ export default function Suppliers() {
           </div>
         </div>
 
-        <BulkActionBar count={bulk.count} onDelete={() => setBulkConfirmOpen(true)} onClear={bulk.clearSelection} />
+        <BulkActionBar {...bulkDelete.bar} />
+        {bulkDelete.problem && (
+          <div className={styles.notice}>
+            <p role="alert">{bulkDelete.problem}</p>
+            <Button onClick={bulkDelete.dismissProblem}>Dismiss</Button>
+          </div>
+        )}
+
+        <ListNotice name="suppliers" query={list} queryKey={supplierKeys.list()} />
 
         <Card title="All Suppliers" count={totalItems} noPadding>
           <div className={styles.tableWrap}>
@@ -205,7 +211,7 @@ export default function Suppliers() {
                     <div className={styles.actions}>
                       <button className={styles.actionBtn} title="Performance" onClick={() => openPerformance(item)}><BarChart3 size={14} /></button>
                       <button className={styles.actionBtn} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
-                      <button className={styles.actionBtn} onClick={() => setConfirmDelete({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
+                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => setConfirmDelete({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -238,13 +244,9 @@ export default function Suppliers() {
           onCancel={() => setConfirmDelete(null)}
         />
         <ConfirmDialog
-          open={bulkConfirmOpen}
           title="Delete Selected Suppliers"
-          message={`Are you sure you want to delete ${bulk.count} selected supplier(s)? This action cannot be undone.`}
-          confirmLabel="Delete All"
           variant="danger"
-          onConfirm={handleBulkDelete}
-          onCancel={() => setBulkConfirmOpen(false)}
+          {...bulkDelete.dialog}
         />
         <Modal
           title={`Performance — ${perfSupplier?.name ?? ''}`}

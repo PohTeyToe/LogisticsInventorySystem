@@ -74,6 +74,7 @@
 
 /* A list that failed to load or refresh */
 .notice {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   justify-content: space-between;
