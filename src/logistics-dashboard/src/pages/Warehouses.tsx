@@ -12,7 +12,7 @@ import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import ListNotice from '../components/shared/ListNotice';
-import { useWarehousesList, useCreateWarehouse, useUpdateWarehouse, useDeleteWarehouse, warehouseKeys } from '../hooks/queries/useWarehouseQueries';
+import { useWarehousesList, useCreateWarehouse, useUpdateWarehouse, warehouseKeys } from '../hooks/queries/useWarehouseQueries';
 import { deleteWarehouse } from '../api/warehouses';
 import { exportToCsv } from '../utils/exportCsv';
 import { useToast } from '../hooks/useToastSimple';
@@ -39,7 +39,6 @@ export default function Warehouses() {
   const [form, setForm] = useState({ name: '', address: '', capacity: 100 });
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
-  const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
 
   // Bulk select
   const bulk = useBulkSelect();
@@ -55,7 +54,6 @@ export default function Warehouses() {
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateWarehouse();
   const updateMutation = useUpdateWarehouse();
-  const deleteMutation = useDeleteWarehouse();
 
   const filtered = useMemo(() => {
     if (!search.trim()) return items;
@@ -89,18 +87,6 @@ export default function Warehouses() {
     } catch (err) {
       console.error(err);
       addToast('Failed to save warehouse', 'danger');
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    bulk.deselect([id]); // Whatever the answer, a row that may be gone must not stay selected.
-    try {
-      await deleteMutation.mutateAsync(id);
-      addToast('Warehouse deleted successfully', 'success');
-      setConfirmDelete(null);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to delete warehouse', 'danger');
     }
   };
 
@@ -208,7 +194,7 @@ export default function Warehouses() {
                   <td>
                     <div className={styles.actions}>
                       <button className={styles.actionBtn} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
-                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => setConfirmDelete({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
+                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -231,13 +217,9 @@ export default function Warehouses() {
           <FormField label="Capacity" type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
         </Modal>
         <ConfirmDialog
-          open={!!confirmDelete}
           title="Delete Warehouse"
-          message={`Are you sure you want to delete "${confirmDelete?.name}"? This action cannot be undone.`}
-          confirmLabel="Delete"
           variant="danger"
-          onConfirm={() => confirmDelete && handleDelete(confirmDelete.id)}
-          onCancel={() => setConfirmDelete(null)}
+          {...bulkDelete.rowDialog}
         />
         <ConfirmDialog
           title="Delete Selected Warehouses"

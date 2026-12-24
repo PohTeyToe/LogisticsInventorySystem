@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getWarehouses, createWarehouse, updateWarehouse, deleteWarehouse } from '../../api/warehouses';
+import { getWarehouses, createWarehouse, updateWarehouse } from '../../api/warehouses';
 
 export const warehouseKeys = {
   all: ['warehouses'] as const,
@@ -28,18 +28,6 @@ export function useUpdateWarehouse() {
   return useMutation({
     mutationFn: ({ id, warehouse }: { id: number; warehouse: { name?: string; address?: string; capacity?: number; isActive?: boolean } }) => updateWarehouse(id, warehouse),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: warehouseKeys.all });
-    },
-  });
-}
-
-export function useDeleteWarehouse() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => deleteWarehouse(id),
-    networkMode: 'always', // Offline, fail now. The default waits and deletes after reconnecting.
-    // Refresh after failures too: a lost response does not prove that nothing was deleted.
-    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: warehouseKeys.all });
     },
   });

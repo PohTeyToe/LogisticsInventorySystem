@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getInventory, getInventoryItem, getLowStockItems, createInventoryItem, updateInventoryItem, deleteInventoryItem } from '../../api/inventory';
+import { getInventory, getInventoryItem, getLowStockItems, createInventoryItem, updateInventoryItem } from '../../api/inventory';
 import { fetchAllPages } from '../../api/fetchAllPages';
 import type { CreateInventoryItemRequest, InventoryItem, PaginatedResponse, UpdateInventoryItemRequest } from '../../types';
 import { checkedList, stockWrite } from './stockWrites';
@@ -70,13 +70,5 @@ export function useUpdateInventoryItem() {
           : row),
       });
     },
-  });
-}
-
-export function useDeleteInventoryItem() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => deleteInventoryItem(id),
-    ...stockWrite(queryClient),
   });
 }

@@ -11,7 +11,7 @@ import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import ListNotice from '../components/shared/ListNotice';
-import { useCategoriesList, useCreateCategory, useUpdateCategory, useDeleteCategory, categoryKeys } from '../hooks/queries/useCategoryQueries';
+import { useCategoriesList, useCreateCategory, useUpdateCategory, categoryKeys } from '../hooks/queries/useCategoryQueries';
 import { deleteCategory } from '../api/categories';
 import { exportToCsv } from '../utils/exportCsv';
 import { useToast } from '../hooks/useToastSimple';
@@ -37,7 +37,6 @@ export default function Categories() {
   const [form, setForm] = useState({ name: '', description: '' });
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
-  const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
 
   // Bulk select
   const bulk = useBulkSelect();
@@ -53,7 +52,6 @@ export default function Categories() {
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateCategory();
   const updateMutation = useUpdateCategory();
-  const deleteMutation = useDeleteCategory();
 
   const filtered = useMemo(() => {
     if (!search.trim()) return items;
@@ -87,18 +85,6 @@ export default function Categories() {
     } catch (err) {
       console.error(err);
       addToast('Failed to save category', 'danger');
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    bulk.deselect([id]); // Whatever the answer, a row that may be gone must not stay selected.
-    try {
-      await deleteMutation.mutateAsync(id);
-      addToast('Category deleted successfully', 'success');
-      setConfirmDelete(null);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to delete category', 'danger');
     }
   };
 
@@ -182,7 +168,7 @@ export default function Categories() {
                   <td>
                     <div className={styles.actions}>
                       <button className={styles.actionBtn} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
-                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => setConfirmDelete({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
+                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -204,13 +190,9 @@ export default function Categories() {
           <FormField label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional description" />
         </Modal>
         <ConfirmDialog
-          open={!!confirmDelete}
           title="Delete Category"
-          message={`Are you sure you want to delete "${confirmDelete?.name}"? This action cannot be undone.`}
-          confirmLabel="Delete"
           variant="danger"
-          onConfirm={() => confirmDelete && handleDelete(confirmDelete.id)}
-          onCancel={() => setConfirmDelete(null)}
+          {...bulkDelete.rowDialog}
         />
         <ConfirmDialog
           title="Delete Selected Categories"

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { AxiosError, type AxiosResponse } from 'axios'
@@ -213,6 +214,26 @@ describe.each(lists)('Deleting selected $name', ({ url, page, noun, bulk, single
     expect(server.deletes).toEqual([1, 2])
   })
 
+  it('shows that a selection of one row is running, also when the page is opened again', async () => {
+    server.hold = true
+    const { show } = await openPage(page)
+    tick('Part 1')
+    fireEvent.click(barButton('Delete Selected'))
+    press(bulk, 'Delete All')
+    await dialog(bulk).findByRole('button', { name: 'Deleting…' })
+    press(bulk, 'Close')
+    expect(barButton('Deleting…')).toBeDisabled()
+    expect(barButton('Deselect All')).toBeDisabled()
+
+    show(<></>)
+    show(page)
+    await screen.findByText('Part 1')
+    expect(barButton('Deleting…')).toBeDisabled()
+    await reply(1)
+    await waitFor(() => expect(screen.queryByText('Part 1')).not.toBeInTheDocument())
+    expect(server.deletes).toEqual([1])
+  })
+
   it('sends nothing offline, and nothing later either', async () => {
     await openPage(page)
     tick('Part 1', 'Part 2')
@@ -271,22 +292,124 @@ describe.each(lists)('Deleting selected $name', ({ url, page, noun, bulk, single
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText(notice)).not.toBeInTheDocument()
   })
+})
 
-  it('does not hold back the delete of a single row until the connection returns', async () => {
+const trash = (name: string) => tableRow(name).getAllByRole('button').at(-1)!
+
+describe.each(lists)('Deleting one row of $name', ({ url, page, single }) => {
+  beforeEach(() => { server.rows = { [url]: rows(4) } })
+
+  it('sends one request for two clicks, and no other delete until the answer', async () => {
+    server.hold = true
     await openPage(page)
-    act(() => onlineManager.setOnline(false))
-    server.fates = { 1: 'not sent' }
-    fireEvent.click(tableRow('Part 1').getAllByRole('button').at(-1)!)
+    tick('Part 2')
+    fireEvent.click(trash('Part 1'))
+    const confirm = dialog(single).getByRole('button', { name: 'Delete' })
+    act(() => { // Both before the page can turn the button off.
+      confirm.click()
+      confirm.click()
+    })
+    await waitFor(() => expect(server.deletes).not.toHaveLength(0))
+    expect(server.deletes).toEqual([1])
+    expect(await dialog(single).findByRole('button', { name: 'Deleting…' })).toBeDisabled()
+
+    press(single, 'Close')
+    tick('Part 1')
+    expect(barButton('Delete Selected')).toBeDisabled()
+    expect(trash('Part 3')).toBeDisabled()
+    await reply(1)
+    expect(await screen.findByText('"Part 1" deleted successfully')).toBeInTheDocument()
+    await waitFor(() => expect(barButton('Delete Selected')).toBeEnabled())
+    expect(screen.getByText('1 item selected')).toBeInTheDocument()
+    expect(box('Part 2')).toBeChecked()
+    expect(server.deletes).toEqual([1])
+  })
+
+  it('names a refused row with the reason, and deletes it when asked again', async () => {
+    server.fates = { 1: 'refused' }
+    await openPage(page)
+    fireEvent.click(trash('Part 1'))
     press(single, 'Delete')
-    expect(await screen.findByText(/^Failed to delete/)).toBeInTheDocument()
-    press(single, 'Cancel')
+    const notice = '1 not deleted: Part 1. Still in use.'
+    expect(await screen.findByText(notice)).toBeInTheDocument()
+    expect(screen.getByText('"Part 1" needs checking. See above the list.')).toBeInTheDocument()
+    expect(screen.queryByText(single)).not.toBeInTheDocument()
 
     server.fates = {}
-    act(() => onlineManager.setOnline(true))
+    await waitFor(() => expect(trash('Part 1')).toBeEnabled())
+    fireEvent.click(trash('Part 1'))
+    press(single, 'Delete')
+    expect(await screen.findByText('"Part 1" deleted successfully')).toBeInTheDocument()
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+    expect(server.deletes).toEqual([1, 1])
+  })
+
+  it.each(['reply lost', 'fault'] as const)('does not call it failed, or offer it again, when the outcome is unknown: %s', async (fate) => {
+    server.fates = { 1: fate }
+    await openPage(page)
+    fireEvent.click(trash('Part 1'))
+    press(single, 'Delete')
+    expect(await screen.findByText(
+      '1 not confirmed and may already be deleted: Part 1. Check the list before deleting again.',
+    )).toBeInTheDocument()
+    expect(screen.queryByText(/failed/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(single)).not.toBeInTheDocument()
     await settle()
     expect(server.deletes).toEqual([1])
+    expect(server.reads.filter((read) => read === url)).toHaveLength(2) // The list is read again.
+  })
+
+  it('says when someone else had already deleted it', async () => {
+    await openPage(page)
+    server.rows[url] = server.rows[url].filter((item) => item.id !== 1)
+    fireEvent.click(trash('Part 1'))
+    press(single, 'Delete')
+    expect(await screen.findByText('"Part 1" already gone')).toBeInTheDocument()
+  })
+
+  it('sends nothing offline, and nothing later either', async () => {
+    await openPage(page)
+    act(() => onlineManager.setOnline(false))
+    fireEvent.click(trash('Part 1'))
+    press(single, 'Delete')
+    expect(await screen.findByText('You are offline. Nothing was sent.')).toBeInTheDocument()
+
+    act(() => onlineManager.setOnline(true))
+    await settle()
+    expect(server.deletes).toEqual([])
     expect(screen.getByText('Part 1')).toBeInTheDocument()
   })
+
+  it('gives the result when the page is left and opened again', async () => {
+    server.hold = true
+    const { show } = await openPage(page)
+    fireEvent.click(trash('Part 1'))
+    press(single, 'Delete')
+    await waitFor(() => expect(server.deletes).toEqual([1]))
+
+    show(<></>)
+    show(page)
+    await screen.findByText('Part 1')
+    expect(trash('Part 1')).toBeDisabled()
+    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument() // The bar is for selected rows.
+    await reply(1)
+    expect(await screen.findByText('"Part 1" deleted successfully')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Part 1')).not.toBeInTheDocument())
+  })
+})
+
+it.each([
+  ['pressed twice', '{Enter}{Enter}'],
+  ['held down', '{Enter>5/}'],
+])('sends one request when Enter is %s', async (_, keys) => {
+  server.rows[inventory.url] = rows(2)
+  server.hold = true
+  const user = userEvent.setup()
+  await openPage(inventory.page)
+  fireEvent.click(trash('Part 1'))
+  dialog(inventory.single).getByRole('button', { name: 'Delete' }).focus()
+  await user.keyboard(keys)
+  expect(server.deletes).toEqual([1])
 })
 
 it('deletes rows selected on different pages', async () => {

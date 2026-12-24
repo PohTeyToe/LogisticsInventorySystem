@@ -11,7 +11,7 @@ import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import ListNotice from '../components/shared/ListNotice';
-import { useSuppliersList, useCreateSupplier, useUpdateSupplier, useDeleteSupplier, supplierKeys } from '../hooks/queries/useSupplierQueries';
+import { useSuppliersList, useCreateSupplier, useUpdateSupplier, supplierKeys } from '../hooks/queries/useSupplierQueries';
 import { deleteSupplier, getSupplierPerformance } from '../api/suppliers';
 import { exportToCsv } from '../utils/exportCsv';
 import { useToast } from '../hooks/useToastSimple';
@@ -38,7 +38,6 @@ export default function Suppliers() {
   const [form, setForm] = useState({ name: '', contactEmail: '', phone: '', address: '' });
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
-  const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
 
   // Bulk select
   const bulk = useBulkSelect();
@@ -58,7 +57,6 @@ export default function Suppliers() {
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateSupplier();
   const updateMutation = useUpdateSupplier();
-  const deleteMutation = useDeleteSupplier();
 
   const openPerformance = async (supplier: Supplier) => {
     setPerfSupplier(supplier);
@@ -110,18 +108,6 @@ export default function Suppliers() {
     } catch (err) {
       console.error(err);
       addToast('Failed to save supplier', 'danger');
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    bulk.deselect([id]); // Whatever the answer, a row that may be gone must not stay selected.
-    try {
-      await deleteMutation.mutateAsync(id);
-      addToast('Supplier deleted successfully', 'success');
-      setConfirmDelete(null);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to delete supplier', 'danger');
     }
   };
 
@@ -211,7 +197,7 @@ export default function Suppliers() {
                     <div className={styles.actions}>
                       <button className={styles.actionBtn} title="Performance" onClick={() => openPerformance(item)}><BarChart3 size={14} /></button>
                       <button className={styles.actionBtn} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
-                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => setConfirmDelete({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
+                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -235,13 +221,9 @@ export default function Suppliers() {
           <FormField label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Address" />
         </Modal>
         <ConfirmDialog
-          open={!!confirmDelete}
           title="Delete Supplier"
-          message={`Are you sure you want to delete "${confirmDelete?.name}"? This action cannot be undone.`}
-          confirmLabel="Delete"
           variant="danger"
-          onConfirm={() => confirmDelete && handleDelete(confirmDelete.id)}
-          onCancel={() => setConfirmDelete(null)}
+          {...bulkDelete.rowDialog}
         />
         <ConfirmDialog
           title="Delete Selected Suppliers"

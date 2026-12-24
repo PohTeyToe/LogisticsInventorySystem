@@ -15,7 +15,7 @@ import ConfirmDialog from '../components/shared/ConfirmDialog';
 import ListNotice from '../components/shared/ListNotice';
 import ExportDropdown from '../components/shared/ExportDropdown';
 import BulkActionBar from '../components/shared/BulkActionBar';
-import { useInventoryList, useCreateInventoryItem, useUpdateInventoryItem, useDeleteInventoryItem, inventoryKeys } from '../hooks/queries/useInventoryQueries';
+import { useInventoryList, useCreateInventoryItem, useUpdateInventoryItem, inventoryKeys } from '../hooks/queries/useInventoryQueries';
 import { useCategoriesList } from '../hooks/queries/useCategoryQueries';
 import { useWarehousesList } from '../hooks/queries/useWarehouseQueries';
 import { useItemMovementHistory, stockMovementKeys } from '../hooks/queries/useStockMovementQueries';
@@ -74,9 +74,6 @@ export default function Inventory() {
     addToast,
   });
 
-  // Confirm dialog state
-  const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
-
   const pageSize = getPageSize(20);
 
   // TanStack Query hooks
@@ -91,7 +88,6 @@ export default function Inventory() {
 
   const createMutation = useCreateInventoryItem();
   const updateMutation = useUpdateInventoryItem();
-  const deleteMutation = useDeleteInventoryItem();
 
   const openCreate = () => {
     setEditing(null);
@@ -169,18 +165,6 @@ export default function Inventory() {
       else showSaveError('Could not confirm the save. Check the item before trying again.');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    bulk.deselect([id]); // Whatever the answer, a row that may be gone must not stay selected.
-    try {
-      await deleteMutation.mutateAsync(id);
-      addToast('Item deleted successfully', 'success');
-      setConfirmDelete(null);
-    } catch (err) {
-      console.error(err);
-      addToast('Failed to delete item', 'danger');
     }
   };
 
@@ -325,7 +309,7 @@ export default function Inventory() {
                       <button className={styles.actionBtn} disabled={saving} onClick={(e) => { e.stopPropagation(); openEdit(item); }} title="Edit">
                         <Edit3 size={14} />
                       </button>
-                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={(e) => { e.stopPropagation(); setConfirmDelete({ id: item.id, name: item.name }); }} title="Delete">
+                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={(e) => { e.stopPropagation(); bulkDelete.askRow({ id: item.id, name: item.name }); }} title="Delete">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -401,13 +385,9 @@ export default function Inventory() {
         </DetailDrawer>
 
         <ConfirmDialog
-          open={!!confirmDelete}
           title="Delete Inventory Item"
-          message={`Are you sure you want to delete "${confirmDelete?.name}"? This action cannot be undone.`}
-          confirmLabel="Delete"
           variant="danger"
-          onConfirm={() => confirmDelete && handleDelete(confirmDelete.id)}
-          onCancel={() => setConfirmDelete(null)}
+          {...bulkDelete.rowDialog}
         />
 
         <ConfirmDialog
