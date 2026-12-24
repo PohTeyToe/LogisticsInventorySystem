@@ -6,18 +6,21 @@ namespace LogisticsAPI.Services
     public class NotificationService : INotificationService
     {
         private readonly IHubContext<InventoryHub> _hubContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ILogger<NotificationService> _logger;
 
-        public NotificationService(IHubContext<InventoryHub> hubContext, ILogger<NotificationService> logger)
+        public NotificationService(IHubContext<InventoryHub> hubContext, IHttpContextAccessor httpContextAccessor,
+            ILogger<NotificationService> logger)
         {
             _hubContext = hubContext;
+            _httpContextAccessor = httpContextAccessor;
             _logger = logger;
         }
 
         public async Task NotifyInventoryChangedAsync(int itemId, string action)
         {
             _logger.LogInformation("Broadcasting InventoryUpdated: ItemId={ItemId}, Action={Action}", itemId, action);
-            await _hubContext.Clients.All.SendAsync("InventoryUpdated", new
+            await SendToTenantAsync("InventoryUpdated", new
             {
                 ItemId = itemId,
                 Action = action,
@@ -28,7 +31,7 @@ namespace LogisticsAPI.Services
         public async Task NotifyStockMovementAsync(int movementId, string itemName, string type, int quantity)
         {
             _logger.LogInformation("Broadcasting StockMovementCreated: MovementId={MovementId}, Item={ItemName}", movementId, itemName);
-            await _hubContext.Clients.All.SendAsync("StockMovementCreated", new
+            await SendToTenantAsync("StockMovementCreated", new
             {
                 MovementId = movementId,
                 ItemName = itemName,
@@ -41,7 +44,7 @@ namespace LogisticsAPI.Services
         public async Task NotifyPurchaseOrderUpdatedAsync(int orderId, string status)
         {
             _logger.LogInformation("Broadcasting PurchaseOrderUpdated: OrderId={OrderId}, Status={Status}", orderId, status);
-            await _hubContext.Clients.All.SendAsync("PurchaseOrderUpdated", new
+            await SendToTenantAsync("PurchaseOrderUpdated", new
             {
                 OrderId = orderId,
                 Status = status,
@@ -52,7 +55,7 @@ namespace LogisticsAPI.Services
         public async Task NotifyLowStockAsync(int itemId, string itemName, string sku, int currentQuantity, int reorderLevel)
         {
             _logger.LogInformation("Broadcasting LowStockAlert: ItemId={ItemId}, Item={ItemName}, Qty={Qty}", itemId, itemName, currentQuantity);
-            await _hubContext.Clients.All.SendAsync("LowStockAlert", new
+            await SendToTenantAsync("LowStockAlert", new
             {
                 ItemId = itemId,
                 ItemName = itemName,
@@ -61,6 +64,19 @@ namespace LogisticsAPI.Services
                 ReorderLevel = reorderLevel,
                 Timestamp = DateTime.UtcNow
             });
+        }
+
+        // Only to the tenant of the signed-in user whose request caused the event. Never to everyone.
+        private async Task SendToTenantAsync(string eventName, object payload)
+        {
+            var group = InventoryHub.TenantGroup(_httpContextAccessor.HttpContext?.User);
+            if (group == null)
+            {
+                _logger.LogWarning("{EventName} was not sent: the request has no valid tenant claim", eventName);
+                return;
+            }
+
+            await _hubContext.Clients.Group(group).SendAsync(eventName, payload);
         }
     }
 }
