@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import styles from './ConfirmDialog.module.css';
 
@@ -25,8 +25,21 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const id = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+
+  // Afterwards the focus goes back to where it was, unless that is gone or something else inside the page has taken it.
+  // Pressing beside the buttons leaves the focus on the area around the page, which counts as nothing.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement;
+    return () => {
+      const now = document.activeElement;
+      if (before instanceof HTMLElement && now !== before && now?.contains(before)) before.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   useEffect(() => {
     if (open) {
@@ -40,6 +53,12 @@ export default function ConfirmDialog({
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         onCancel();
+      } else if (e.key === 'Tab' && !document.querySelector('dialog[open]')) { // A native dialog on top keeps the focus itself.
+        // The page behind can still take the focus. Go round the buttons that work instead, wherever the focus is now.
+        const buttons = [cancelRef.current, confirmRef.current].filter((button) => button && !button.disabled);
+        const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        e.preventDefault();
+        buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
       }
     }
 
@@ -61,17 +80,23 @@ export default function ConfirmDialog({
         if (e.target === overlayRef.current) onCancel();
       }}
     >
-      <div className={styles.card}>
+      <div
+        className={styles.card}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={`${id}title`}
+        aria-describedby={`${id}message`}
+      >
         <div className={`${styles.iconCircle} ${iconStyle}`}>
           <Icon size={24} />
         </div>
-        <div className={styles.title}>{title}</div>
-        <div className={styles.message}>{message}</div>
+        <div id={`${id}title`} className={styles.title}>{title}</div>
+        <div id={`${id}message`} className={styles.message}>{message}</div>
         <div className={styles.actions}>
           <button ref={cancelRef} className={styles.cancelBtn} onClick={onCancel}>
             {cancelLabel}
           </button>
-          <button className={confirmStyle} onClick={onConfirm} disabled={confirmDisabled}>
+          <button ref={confirmRef} className={confirmStyle} onClick={onConfirm} disabled={confirmDisabled}>
             {confirmLabel}
           </button>
         </div>
