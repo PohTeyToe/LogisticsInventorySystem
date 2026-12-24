@@ -1,5 +1,6 @@
 using LogisticsAPI.Data;
 using LogisticsAPI.DTOs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,7 @@ namespace LogisticsAPI.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Produces("application/json", "application/xml")]
+    [Authorize]
     public class AuditLogController : ControllerBase
     {
         private readonly ApplicationDbContext _context;

@@ -151,7 +151,11 @@ namespace LogisticsAPI.Data
                 entity.HasIndex(e => e.TenantId);
                 entity.HasIndex(e => e.Timestamp);
                 entity.HasIndex(e => new { e.EntityType, e.EntityId });
-                entity.HasQueryFilter(e => e.TenantId == _tenantId);
+                // Older rows can hold account data and credentials. Hide the types IsAccountData no longer records.
+                entity.HasQueryFilter(e => e.TenantId == _tenantId
+                    && e.EntityType != nameof(ApplicationUser)
+                    && e.EntityType != nameof(Tenant)
+                    && !e.EntityType.StartsWith("Identity"));
             });
         }
 
@@ -205,8 +209,8 @@ namespace LogisticsAPI.Data
 
             foreach (var entry in ChangeTracker.Entries())
             {
-                // Skip AuditLog itself to avoid recursion
-                if (entry.Entity is AuditLog)
+                // Skip AuditLog itself to avoid recursion, and never copy account data into it
+                if (entry.Entity is AuditLog || IsAccountData(entry.Entity))
                     continue;
 
                 // Skip unchanged or detached
@@ -297,5 +301,10 @@ namespace LogisticsAPI.Data
                 }
             }
         }
+
+        // Users, roles, sign-in tokens and tenant connection strings. Keep in step with the AuditLog query filter.
+        private static bool IsAccountData(object entity) =>
+            entity is ApplicationUser or Tenant
+            || entity.GetType().Name.StartsWith("Identity", StringComparison.Ordinal);
     }
 }
