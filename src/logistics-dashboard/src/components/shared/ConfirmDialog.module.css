@@ -61,6 +61,7 @@
 }
 
 .message {
+  overflow-wrap: anywhere; /* A long name without spaces would stick out of the card. */
   font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.5;

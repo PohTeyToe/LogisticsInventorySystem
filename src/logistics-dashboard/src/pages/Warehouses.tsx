@@ -40,16 +40,6 @@ export default function Warehouses() {
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
 
-  // Bulk select
-  const bulk = useBulkSelect();
-  const bulkDelete = useBulkDelete(bulk, {
-    noun: 'warehouse(s)',
-    listKey: warehouseKeys.list(),
-    remove: deleteWarehouse,
-    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: warehouseKeys.all }),
-    addToast,
-  });
-
   const list = useWarehousesList();
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateWarehouse();
@@ -66,6 +56,17 @@ export default function Warehouses() {
 
   const { sortedItems, toggleSort, getSortIndicator } = useTableSort<Warehouse, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
+
+  // Bulk select
+  const bulk = useBulkSelect();
+  const bulkDelete = useBulkDelete(bulk, {
+    noun: 'warehouse(s)',
+    listKey: warehouseKeys.list(),
+    remove: deleteWarehouse,
+    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: warehouseKeys.all }),
+    addToast,
+    shownIds: paginatedItems.map((i) => i.id),
+  });
 
   const openCreate = () => { setEditing(null); setForm({ name: '', address: '', capacity: 100 }); setModalOpen(true); };
   const openEdit = (item: Warehouse) => { setEditing(item); setForm({ name: item.name, address: item.address, capacity: item.capacity }); setModalOpen(true); };
@@ -140,6 +141,7 @@ export default function Warehouses() {
                   <input
                     type="checkbox"
                     className={styles.checkbox}
+                    aria-label="All rows on this page"
                     checked={bulk.isAllSelected(paginatedItems.map((i) => i.id))}
                     onChange={() => bulk.toggleSelectAll(paginatedItems.map((i) => i.id))}
                   />

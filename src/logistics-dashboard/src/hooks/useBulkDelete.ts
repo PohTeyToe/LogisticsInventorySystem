@@ -24,6 +24,8 @@ interface BulkDeleteOptions {
   /** Refreshes the views that show these rows. Runs once per batch, not once per row. */
   refresh: (queryClient: QueryClient) => void;
   addToast: (message: string, type: 'success' | 'danger') => void;
+  /** The rows on the page now. The user is told how many selected rows are not among them. */
+  shownIds?: number[];
 }
 
 interface Outcome extends Row {
@@ -48,7 +50,7 @@ async function attempt(remove: BulkDeleteOptions['remove'], row: Row): Promise<O
  * Deletes the selected rows, or one row on its own, after a confirmation. One batch at a time.
  * `bar`, `dialog` and `rowDialog` are props, `problem` is for the page to show.
  */
-export function useBulkDelete(bulk: BulkSelectReturn, { noun, listKey, remove, refresh, addToast }: BulkDeleteOptions) {
+export function useBulkDelete(bulk: BulkSelectReturn, { noun, listKey, remove, refresh, addToast, shownIds = [] }: BulkDeleteOptions) {
   const queryClient = useQueryClient();
   // One state for both dialogs, so that only one can be open.
   const [asking, setAsking] = useState<Row | 'selection' | null>(null);
@@ -127,10 +129,12 @@ export function useBulkDelete(bulk: BulkSelectReturn, { noun, listKey, remove, r
     start([...bulk.selectedIds].map((id) => ({ id, name: cached.find((r) => r.id === id)?.name ?? `ID ${id}` })), true);
   };
 
+  const hidden = [...bulk.selectedIds].filter((id) => !shownIds.includes(id)).length;
+
   const dialogProps = (question: string, confirmLabel: string) => ({
     message: running
       ? 'Deleting. Closing this message does not stop it.'
-      : `Are you sure you want to delete ${question}? This action cannot be undone.`,
+      : `Are you sure you want to delete ${question} This action cannot be undone.`,
     confirmLabel: running ? 'Deleting…' : confirmLabel,
     confirmDisabled: running,
     cancelLabel: running ? 'Close' : 'Cancel',
@@ -145,6 +149,7 @@ export function useBulkDelete(bulk: BulkSelectReturn, { noun, listKey, remove, r
     askRow: (rowToDelete: Row) => setAsking(rowToDelete),
     bar: {
       count: bulk.count,
+      hidden,
       busy: pending.includes(true),
       disabled: running,
       onDelete: () => setAsking('selection'),
@@ -153,12 +158,12 @@ export function useBulkDelete(bulk: BulkSelectReturn, { noun, listKey, remove, r
     dialog: {
       open: asking === 'selection',
       onConfirm: startSelected,
-      ...dialogProps(`${bulk.count} selected ${noun}`, 'Delete All'),
+      ...dialogProps(`${bulk.count} selected ${noun}?${hidden > 0 ? ` ${hidden} not shown on this page.` : ''}`, 'Delete All'),
     },
     rowDialog: {
       open: row !== null,
       onConfirm: () => { if (row) start([row], false); },
-      ...dialogProps(`"${row?.name}"`, 'Delete'),
+      ...dialogProps(`"${row?.name}"?`, 'Delete'),
     },
   };
 }

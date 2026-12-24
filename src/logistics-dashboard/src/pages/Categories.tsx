@@ -38,16 +38,6 @@ export default function Categories() {
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
 
-  // Bulk select
-  const bulk = useBulkSelect();
-  const bulkDelete = useBulkDelete(bulk, {
-    noun: 'category(ies)',
-    listKey: categoryKeys.list(),
-    remove: deleteCategory,
-    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: categoryKeys.all }),
-    addToast,
-  });
-
   const list = useCategoriesList();
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateCategory();
@@ -64,6 +54,17 @@ export default function Categories() {
 
   const { sortedItems, toggleSort, getSortIndicator } = useTableSort<Category, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
+
+  // Bulk select
+  const bulk = useBulkSelect();
+  const bulkDelete = useBulkDelete(bulk, {
+    noun: 'category(ies)',
+    listKey: categoryKeys.list(),
+    remove: deleteCategory,
+    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: categoryKeys.all }),
+    addToast,
+    shownIds: paginatedItems.map((i) => i.id),
+  });
 
   const openCreate = () => { setEditing(null); setForm({ name: '', description: '' }); setModalOpen(true); };
   const openEdit = (item: Category) => { setEditing(item); setForm({ name: item.name, description: item.description }); setModalOpen(true); };
@@ -135,6 +136,7 @@ export default function Categories() {
                   <input
                     type="checkbox"
                     className={styles.checkbox}
+                    aria-label="All rows on this page"
                     checked={bulk.isAllSelected(paginatedItems.map((i) => i.id))}
                     onChange={() => bulk.toggleSelectAll(paginatedItems.map((i) => i.id))}
                   />

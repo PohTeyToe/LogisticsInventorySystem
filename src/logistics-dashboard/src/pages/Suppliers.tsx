@@ -39,16 +39,6 @@ export default function Suppliers() {
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
 
-  // Bulk select
-  const bulk = useBulkSelect();
-  const bulkDelete = useBulkDelete(bulk, {
-    noun: 'supplier(s)',
-    listKey: supplierKeys.list(),
-    remove: deleteSupplier,
-    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: supplierKeys.all }),
-    addToast,
-  });
-
   const [perfSupplier, setPerfSupplier] = useState<Supplier | null>(null);
   const [perfData, setPerfData] = useState<SupplierPerformance | null>(null);
   const [perfLoading, setPerfLoading] = useState(false);
@@ -87,6 +77,17 @@ export default function Suppliers() {
 
   const { sortedItems, toggleSort, getSortIndicator } = useTableSort<Supplier, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
+
+  // Bulk select
+  const bulk = useBulkSelect();
+  const bulkDelete = useBulkDelete(bulk, {
+    noun: 'supplier(s)',
+    listKey: supplierKeys.list(),
+    remove: deleteSupplier,
+    refresh: (queryClient) => queryClient.invalidateQueries({ queryKey: supplierKeys.all }),
+    addToast,
+    shownIds: paginatedItems.map((i) => i.id),
+  });
 
   const openCreate = () => { setEditing(null); setForm({ name: '', contactEmail: '', phone: '', address: '' }); setModalOpen(true); };
   const openEdit = (item: Supplier) => { setEditing(item); setForm({ name: item.name, contactEmail: item.contactEmail, phone: item.phone, address: item.address }); setModalOpen(true); };
@@ -161,6 +162,7 @@ export default function Suppliers() {
                   <input
                     type="checkbox"
                     className={styles.checkbox}
+                    aria-label="All rows on this page"
                     checked={bulk.isAllSelected(paginatedItems.map((i) => i.id))}
                     onChange={() => bulk.toggleSelectAll(paginatedItems.map((i) => i.id))}
                   />

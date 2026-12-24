@@ -64,16 +64,6 @@ export default function Inventory() {
   const [drawerItemId, setDrawerItemId] = useState<number | null>(null);
   const [drawerItem, setDrawerItem] = useState<InventoryItem | null>(null);
 
-  // Bulk select
-  const bulk = useBulkSelect();
-  const bulkDelete = useBulkDelete(bulk, {
-    noun: 'item(s)',
-    listKey: inventoryKeys.lists(),
-    remove: deleteInventoryItem,
-    refresh: invalidateStock,
-    addToast,
-  });
-
   const pageSize = getPageSize(20);
 
   // TanStack Query hooks
@@ -85,6 +75,17 @@ export default function Inventory() {
 
   const items = inventoryData?.items ?? [];
   const totalCount = inventoryData?.totalCount ?? 0;
+
+  // Bulk select
+  const bulk = useBulkSelect();
+  const bulkDelete = useBulkDelete(bulk, {
+    noun: 'item(s)',
+    listKey: inventoryKeys.lists(),
+    shownIds: items.map((i) => i.id),
+    remove: deleteInventoryItem,
+    refresh: invalidateStock,
+    addToast,
+  });
 
   const createMutation = useCreateInventoryItem();
   const updateMutation = useUpdateInventoryItem();
@@ -255,6 +256,7 @@ export default function Inventory() {
                   <input
                     type="checkbox"
                     className={styles.checkbox}
+                    aria-label="All rows on this page"
                     checked={bulk.isAllSelected(items.map((i) => i.id))}
                     onChange={() => bulk.toggleSelectAll(items.map((i) => i.id))}
                   />

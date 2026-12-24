@@ -419,8 +419,11 @@ it('deletes rows selected on different pages', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   await screen.findByText('Part 21')
   tick('Part 21')
-  expect(screen.getByText('2 items selected')).toBeInTheDocument()
+  expect(screen.getByText('2 items selected, 1 not shown on this page')).toBeInTheDocument()
   fireEvent.click(barButton('Delete Selected'))
+  expect(dialog(inventory.bulk).getByText(
+    'Are you sure you want to delete 2 selected item(s)? 1 not shown on this page. This action cannot be undone.',
+  )).toBeInTheDocument()
   press(inventory.bulk, 'Delete All')
 
   expect(await screen.findByText('2 item(s) deleted successfully')).toBeInTheDocument()

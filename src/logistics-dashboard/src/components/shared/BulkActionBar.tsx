@@ -3,6 +3,8 @@ import styles from './BulkActionBar.module.css';
 
 interface BulkActionBarProps {
   count: number;
+  /** How many of them are not shown on the page. */
+  hidden: number;
   /** The selected rows are being deleted. */
   busy?: boolean;
   /** Any delete is running, so the next one has to wait. */
@@ -11,12 +13,12 @@ interface BulkActionBarProps {
   onClear: () => void;
 }
 
-export default function BulkActionBar({ count, busy = false, disabled, onDelete, onClear }: BulkActionBarProps) {
+export default function BulkActionBar({ count, hidden, busy = false, disabled, onDelete, onClear }: BulkActionBarProps) {
   if (count === 0 && !busy) return null;
 
   return (
     <div className={styles.bar}>
-      <span className={styles.count}>{count} item{count !== 1 ? 's' : ''} selected</span>
+      <span className={styles.count}>{count} item{count !== 1 ? 's' : ''} selected{hidden > 0 && `, ${hidden} not shown on this page`}</span>
       <div className={styles.actions}>
         <button className={styles.deleteBtn} onClick={onDelete} disabled={disabled}>
           <Trash2 size={14} />
