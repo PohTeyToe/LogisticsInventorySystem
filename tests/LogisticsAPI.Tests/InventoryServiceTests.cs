@@ -2,7 +2,6 @@ using LogisticsAPI.DTOs;
 using LogisticsAPI.Models;
 using LogisticsAPI.Repositories;
 using LogisticsAPI.Services;
-using Microsoft.Extensions.Caching.Memory;
 using Moq;
 using Xunit;
 
@@ -13,7 +12,6 @@ namespace LogisticsAPI.Tests
         private readonly Mock<IUnitOfWork> _mockUow;
         private readonly Mock<IInventoryRepository> _mockRepo;
         private readonly Mock<INotificationService> _mockNotification;
-        private readonly IMemoryCache _cache;
         private readonly InventoryService _service;
 
         public InventoryServiceTests()
@@ -21,12 +19,11 @@ namespace LogisticsAPI.Tests
             _mockUow = new Mock<IUnitOfWork>();
             _mockRepo = new Mock<IInventoryRepository>();
             _mockNotification = new Mock<INotificationService>();
-            _cache = new MemoryCache(new MemoryCacheOptions());
 
             _mockUow.Setup(u => u.Inventory).Returns(_mockRepo.Object);
             _mockUow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
-            _service = new InventoryService(_mockUow.Object, _mockNotification.Object, _cache);
+            _service = new InventoryService(_mockUow.Object, _mockNotification.Object);
         }
 
         [Fact]

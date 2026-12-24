@@ -1,7 +1,6 @@
 using LogisticsAPI.DTOs;
 using LogisticsAPI.Models;
 using LogisticsAPI.Repositories;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace LogisticsAPI.Services
 {
@@ -9,15 +8,13 @@ namespace LogisticsAPI.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly INotificationService _notificationService;
-        private readonly IMemoryCache _cache;
         private readonly ILogger<InventoryService>? _logger;
 
-        public InventoryService(IUnitOfWork unitOfWork, INotificationService notificationService, IMemoryCache cache,
+        public InventoryService(IUnitOfWork unitOfWork, INotificationService notificationService,
             ILogger<InventoryService>? logger = null)
         {
             _unitOfWork = unitOfWork;
             _notificationService = notificationService;
-            _cache = cache;
             _logger = logger;
         }
 
@@ -70,7 +67,6 @@ namespace LogisticsAPI.Services
 
             await _unitOfWork.Inventory.AddAsync(item);
             await _unitOfWork.SaveChangesAsync();
-            InvalidateReportCaches();
 
             await _notificationService.NotifyInventoryChangedAsync(item.Id, "Created");
             if (item.Quantity <= item.ReorderLevel)
@@ -104,7 +100,6 @@ namespace LogisticsAPI.Services
             item.UpdatedAt = DateTime.UtcNow;
 
             await _unitOfWork.SaveChangesAsync();
-            InvalidateReportCaches();
 
             await _notificationService.NotifyInventoryChangedAsync(item.Id, "Updated");
             if (item.Quantity <= item.ReorderLevel)
@@ -126,7 +121,6 @@ namespace LogisticsAPI.Services
 
             await _unitOfWork.Inventory.DeleteAsync(item);
             await _unitOfWork.SaveChangesAsync();
-            InvalidateReportCaches();
 
             // A failed notification must not report a committed delete as failed.
             try
@@ -176,13 +170,6 @@ namespace LogisticsAPI.Services
                     })
                     .ToList()
             };
-        }
-
-        private void InvalidateReportCaches()
-        {
-            _cache.Remove("report:valuation");
-            _cache.Remove("report:low-stock");
-            _cache.Remove("report:total-value");
         }
 
         private static InventoryItemResponse MapToResponse(InventoryItem item)

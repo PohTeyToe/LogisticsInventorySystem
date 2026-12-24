@@ -8,7 +8,6 @@ using LogisticsAPI.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
@@ -276,8 +275,7 @@ namespace LogisticsAPI.Tests
 
         private async Task EditAsync(ApplicationDbContext context, UpdateInventoryItemRequest request)
         {
-            using var cache = new MemoryCache(new MemoryCacheOptions());
-            await new InventoryService(new UnitOfWork(context), _notifications, cache).UpdateItemAsync(_itemId, request);
+            await new InventoryService(new UnitOfWork(context), _notifications).UpdateItemAsync(_itemId, request);
         }
 
         private Task SetStatusAsync(ApplicationDbContext context, PurchaseOrderStatus status) =>
