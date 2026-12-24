@@ -72,6 +72,29 @@
   color: var(--accent-teal) !important;
 }
 
+/* A list that failed to load or refresh */
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--status-danger);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.noticeBelow { margin-top: 16px; }
+
+.refreshing {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 /* Table */
 .table {
   width: 100%;
@@ -147,6 +170,19 @@
 .pageButtons {
   display: flex;
   gap: 4px;
+}
+
+.formError {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--status-danger);
+}
+
+.formFields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
 
 /* Select fields */
@@ -342,9 +378,17 @@
   background: var(--accent-teal-dim) !important;
 }
 
+/* On a phone: the SKU under the name, because two items can share a name, and room for the quantity. */
+.onlyMobile { display: none; }
+
 @media (max-width: 640px) {
   .toolbar { flex-direction: column; }
+  /* The filters wrap above the search. On one centered line they would stick out on the left, out of reach. */
+  .toolbar > div { flex-wrap: wrap; }
+  .filterRow { flex-basis: 100%; flex-wrap: wrap; }
   .searchWrap { max-width: 100%; }
   .resultCards { grid-template-columns: 1fr; }
   .hideMobile { display: none; }
+  .onlyMobile { display: block; }
+  .table td.wrapMobile { white-space: normal; padding-right: 8px; }
 }

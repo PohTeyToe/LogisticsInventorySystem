@@ -57,7 +57,7 @@
 .stagePending .pipelineCount { color: var(--amber); }
 .stageApproved .pipelineCount { color: var(--status-info); }
 .stageShipped .pipelineCount { color: var(--accent-teal); }
-.stageReceived .pipelineCount { color: var(--status-success); }
+.stageDelivered .pipelineCount { color: var(--status-success); }
 
 .pipelineLabel {
   font-size: 11px;

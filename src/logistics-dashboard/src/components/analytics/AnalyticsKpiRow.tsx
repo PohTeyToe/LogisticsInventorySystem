@@ -11,11 +11,13 @@ export interface AnalyticsKpiRowProps {
   avgDaysRestock: number;
   stockAccuracy: number;
   carryingCost: number;
+  turnoverScope: string;
+  restockScope: string;
   loading: boolean;
 }
 
 const AnalyticsKpiRow = memo(function AnalyticsKpiRow({
-  turnoverRate, avgDaysRestock, stockAccuracy, carryingCost, loading,
+  turnoverRate, avgDaysRestock, stockAccuracy, carryingCost, turnoverScope, restockScope, loading,
 }: AnalyticsKpiRowProps) {
   const turnover = useAnimatedCounter({
     target: turnoverRate,
@@ -43,8 +45,8 @@ const AnalyticsKpiRow = memo(function AnalyticsKpiRow({
 
   return (
     <div className={styles.kpiRow}>
-      <KpiCard label="Inventory Turnover" value={turnover.value} valueRef={turnover.ref} icon={<BarChart3 size={18} />} variant="teal" delay={50} />
-      <KpiCard label="Avg Days to Restock" value={restock.value} valueRef={restock.ref} icon={<Clock size={18} />} variant="blue" delay={100} />
+      <KpiCard label="Inventory Turnover" value={turnover.value} valueRef={turnover.ref} icon={<BarChart3 size={18} />} variant="teal" delay={50} note={turnoverScope} />
+      <KpiCard label="Avg Days to Restock" value={restock.value} valueRef={restock.ref} icon={<Clock size={18} />} variant="blue" delay={100} note={restockScope} />
       <KpiCard label="Stock Accuracy" value={accuracy.value} valueRef={accuracy.ref} icon={<Target size={18} />} variant="green" delay={150} />
       <KpiCard label="Carrying Cost" value={carrying.value} valueRef={carrying.ref} icon={<DollarSign size={18} />} variant="amber" delay={200} />
     </div>

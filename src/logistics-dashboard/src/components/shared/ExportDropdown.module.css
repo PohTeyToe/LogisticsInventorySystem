@@ -23,6 +23,11 @@
   color: var(--accent-teal);
 }
 
+.trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .chevronOpen {
   transform: rotate(180deg);
 }

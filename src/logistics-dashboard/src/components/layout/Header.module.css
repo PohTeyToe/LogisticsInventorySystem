@@ -53,12 +53,13 @@
   gap: 12px;
 }
 
-.menuBtn {
+/* .btn below also sets display, so these need the extra class to win. */
+.btn.menuBtn {
   display: none;
 }
 
 @media (max-width: 1024px) {
-  .menuBtn {
+  .btn.menuBtn {
     display: flex;
   }
 }
@@ -114,6 +115,7 @@ button.searchWrap:hover {
 .btn {
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-input);
@@ -159,5 +161,7 @@ button.searchWrap:hover {
 }
 
 @media (max-width: 640px) {
+  .header { padding: 0 12px; gap: 8px; }
+  .left, .right { gap: 8px; }
   .searchWrap { display: none; }
 }

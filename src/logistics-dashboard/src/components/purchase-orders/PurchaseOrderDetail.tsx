@@ -42,7 +42,7 @@ export default function PurchaseOrderDetail({ orderId }: PurchaseOrderDetailProp
     return <div className={styles.emptyState}>Unable to load order details.</div>;
   }
 
-  const statusVariant = order.status.toLowerCase() as 'pending' | 'approved' | 'shipped' | 'received' | 'cancelled';
+  const statusVariant = order.status.toLowerCase() as 'pending' | 'approved' | 'shipped' | 'delivered' | 'cancelled';
 
   return (
     <div className={styles.root}>
@@ -121,7 +121,7 @@ export default function PurchaseOrderDetail({ orderId }: PurchaseOrderDetailProp
               {order.items.map((li) => (
                 <tr key={li.id}>
                   <td>{li.itemName}</td>
-                  <td className={styles.mono}>{li.itemSKU}</td>
+                  <td className={styles.mono}>{li.itemSku}</td>
                   <td className={styles.mono}>{li.quantity}</td>
                   <td className={styles.mono}>{formatCurrency(li.unitPrice)}</td>
                   <td className={styles.mono}>{formatCurrency(li.lineTotal)}</td>

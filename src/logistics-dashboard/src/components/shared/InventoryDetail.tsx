@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { InventoryItem, StockMovement } from '../../types';
 import StatusBadge from './StatusBadge';
 import Sparkline from './Sparkline';
@@ -6,7 +6,10 @@ import styles from './InventoryDetail.module.css';
 
 interface InventoryDetailProps {
   item: InventoryItem;
-  movements: StockMovement[];
+  /** Undefined until they have loaded. */
+  movements?: StockMovement[];
+  /** Says that the movements are missing or out of date. */
+  notice?: ReactNode;
 }
 
 function formatCurrency(value: number, currencyCode?: string | null): string {
@@ -36,7 +39,7 @@ function movementVariant(type: string): 'in' | 'out' | 'adjustment' {
   return 'adjustment';
 }
 
-export default function InventoryDetail({ item, movements }: InventoryDetailProps) {
+export default function InventoryDetail({ item, movements, notice }: InventoryDetailProps) {
   const isLowStock = item.quantity <= item.reorderLevel;
   const totalValue = item.quantity * item.unitPrice;
 
@@ -197,8 +200,9 @@ export default function InventoryDetail({ item, movements }: InventoryDetailProp
       {/* Movement History */}
       <section className={styles.section}>
         <h4 className={styles.sectionTitle}>Movement History</h4>
-        {movements.length === 0 ? (
-          <p className={styles.emptyState}>No stock movements recorded for this item.</p>
+        {notice}
+        {!movements?.length ? (
+          <p className={styles.emptyState}>{movements ? 'No stock movements recorded for this item.' : 'Movement history not loaded'}</p>
         ) : (
           <table className={styles.movementTable}>
             <thead>

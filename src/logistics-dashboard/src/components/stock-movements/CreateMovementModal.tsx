@@ -1,11 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import FormField from '../shared/FormField';
-import { createStockMovement } from '../../api/stockMovements';
+import { useCreateStockMovement } from '../../hooks/queries/useStockMovementQueries';
 import { getInventory } from '../../api/inventory';
 import type { InventoryItem, StockMovementType } from '../../types';
 import styles from './CreateMovementModal.module.css';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchAllPages } from '../../api/fetchAllPages';
+import { stockMovementKeys } from '../../hooks/queries/useStockMovementQueries';
+import { useToast } from '../../hooks/useToastSimple';
+import { describeWriteError } from '../../utils/writeError';
+import ToastContainer from '../shared/ToastContainer';
 
 interface CreateMovementModalProps {
   open: boolean;
@@ -16,7 +22,7 @@ interface CreateMovementModalProps {
 const movementTypes: { value: StockMovementType; label: string }[] = [
   { value: 'IN', label: 'IN — Stock received' },
   { value: 'OUT', label: 'OUT — Stock dispatched' },
-  { value: 'ADJUSTMENT', label: 'ADJUSTMENT — Correction' },
+  { value: 'ADJUSTMENT', label: 'ADJUSTMENT — Set counted quantity' },
 ];
 
 const initialForm = {
@@ -28,31 +34,36 @@ const initialForm = {
 };
 
 export default function CreateMovementModal({ open, onClose, onCreated }: CreateMovementModalProps) {
+  const queryClient = useQueryClient();
+  const { toasts, addToast, dismiss } = useToast();
+  const formRef = useRef(0); // Changes when the form closes, so a late reply cannot touch the next one.
   const [form, setForm] = useState(initialForm);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const { mutateAsync: createStockMovement } = useCreateStockMovement();
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (open) {
-      getInventory(1, 200)
-        .then((res) => {
-          setItems(res.items);
-          setForm((f) => {
-            if (res.items.length > 0 && f.inventoryItemId === 0) {
-              return { ...f, inventoryItemId: res.items[0].id };
-            }
-            return f;
-          });
-        })
-        .catch(() => setError('Failed to load inventory items'));
+      const thisForm = formRef.current;
+      fetchAllPages(getInventory).then(
+        ({ rows, complete }) => {
+          if (formRef.current !== thisForm) return;
+          setItems(rows);
+          if (!complete) setError('Some items may be missing from this list. Close the form and open it again to reload.');
+        },
+        () => { if (formRef.current === thisForm) setError('Failed to load inventory items'); },
+      );
+      return () => { formRef.current += 1; };
     }
   }, [open]);
 
   useEffect(() => {
     if (open) {
       setForm(initialForm);
+      setItems([]); // The last list may be out of date. Offer nothing until the new one arrives.
       setError('');
+      setSubmitting(false);
     }
   }, [open]);
 
@@ -65,6 +76,7 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
       setError('Quantity must be greater than zero');
       return;
     }
+    const thisForm = formRef.current;
     setSubmitting(true);
     setError('');
     try {
@@ -76,85 +88,99 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
         reason: reason || undefined,
       });
       onCreated();
-      onClose();
+      if (formRef.current === thisForm) onClose();
+      else setError('Earlier movement: recorded. Do not enter it again.'); // The toast is hidden behind an open form.
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to create movement';
-      setError(msg);
+      const message = describeWriteError(
+        err,
+        'Not recorded. Check the item, quantity and notes, then try again.',
+        'Could not confirm the movement. Check the movement history before trying again.',
+      );
+      if (formRef.current === thisForm) {
+        setError(message);
+      } else {
+        setError(`Earlier movement: ${message}`);
+        addToast(`Earlier movement: ${message}`, 'danger');
+      }
+      void queryClient.invalidateQueries({ queryKey: stockMovementKeys.all });
     } finally {
-      setSubmitting(false);
+      if (formRef.current === thisForm) setSubmitting(false);
     }
   };
 
   return (
-    <Modal
-      title="Record Stock Movement"
-      open={open}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" size="md" onClick={handleSubmit} disabled={submitting}>
-            {submitting ? 'Recording...' : 'Record Movement'}
-          </Button>
-        </>
-      }
-    >
-      {error && <div className={styles.errorMsg}>{error}</div>}
+    <>
+      <Modal
+        title="Record Stock Movement"
+        open={open}
+        onClose={onClose}
+        footer={
+          <>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="primary" size="md" onClick={handleSubmit} disabled={submitting}>
+              {submitting ? 'Recording...' : 'Record Movement'}
+            </Button>
+          </>
+        }
+      >
+        {error && <div className={styles.errorMsg}>{error}</div>}
 
-      <div className={styles.selectField}>
-        <label className={styles.selectLabel}>Movement Type</label>
-        <select
-          className={styles.select}
-          value={form.type}
-          onChange={(e) => setForm({ ...form, type: e.target.value as StockMovementType })}
-        >
-          {movementTypes.map((t) => (
-            <option key={t.value} value={t.value}>{t.label}</option>
-          ))}
-        </select>
-      </div>
+        <div className={styles.selectField}>
+          <label className={styles.selectLabel}>Movement Type</label>
+          <select
+            className={styles.select}
+            value={form.type}
+            onChange={(e) => setForm({ ...form, type: e.target.value as StockMovementType })}
+          >
+            {movementTypes.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
+        </div>
 
-      <div className={styles.selectField}>
-        <label className={styles.selectLabel}>Inventory Item</label>
-        <select
-          className={styles.select}
-          value={form.inventoryItemId}
-          onChange={(e) => setForm({ ...form, inventoryItemId: Number(e.target.value) })}
-        >
-          <option value={0} disabled>Select an item...</option>
-          {items.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.sku} — {item.name} (Qty: {item.quantity})
-            </option>
-          ))}
-        </select>
-      </div>
+        <div className={styles.selectField}>
+          <label className={styles.selectLabel}>Inventory Item</label>
+          <select
+            className={styles.select}
+            value={form.inventoryItemId}
+            onChange={(e) => setForm({ ...form, inventoryItemId: Number(e.target.value) })}
+          >
+            <option value={0} disabled>Select an item...</option>
+            {items.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.sku} — {item.name} (Qty: {item.quantity})
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <FormField
-        label="Quantity"
-        type="number"
-        min={1}
-        value={form.quantity}
-        onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-      />
-
-      <FormField
-        label="Reference Number"
-        value={form.referenceNumber}
-        onChange={(e) => setForm({ ...form, referenceNumber: e.target.value })}
-        placeholder="e.g. PO-0012, ADJ-003"
-      />
-
-      <div className={styles.selectField}>
-        <label className={styles.selectLabel}>Notes</label>
-        <textarea
-          className={styles.textarea}
-          value={form.notes}
-          onChange={(e) => setForm({ ...form, notes: e.target.value })}
-          placeholder="Optional notes about this movement"
-          rows={3}
+        <FormField
+          label="Quantity"
+          type="number"
+          min={1}
+          value={form.quantity}
+          onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
         />
-      </div>
-    </Modal>
+
+        <FormField
+          label="Reference Number"
+          value={form.referenceNumber}
+          onChange={(e) => setForm({ ...form, referenceNumber: e.target.value })}
+          placeholder="e.g. PO-0012, ADJ-003"
+        />
+
+        <div className={styles.selectField}>
+          <label className={styles.selectLabel}>Notes</label>
+          <textarea
+            className={styles.textarea}
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            placeholder="Optional notes about this movement"
+            rows={3}
+          />
+        </div>
+      </Modal>
+      <ToastContainer toasts={toasts} dismiss={dismiss} />
+    </>
   );
 }

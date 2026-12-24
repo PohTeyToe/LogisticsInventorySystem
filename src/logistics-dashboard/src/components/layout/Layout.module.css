@@ -28,8 +28,14 @@
   min-height: 100vh;
 }
 
+/* Focused to mark the start of a page, not as a control, so it needs no ring. */
+.mainArea:focus {
+  outline: none;
+}
+
 @media (max-width: 1024px) {
   .layout {
-    grid-template-columns: 1fr;
+    /* With plain 1fr, wide content stretches the page past the window, where nobody can scroll to it. */
+    grid-template-columns: minmax(0, 1fr);
   }
 }

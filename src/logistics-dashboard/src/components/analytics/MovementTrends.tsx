@@ -8,10 +8,11 @@ import styles from './MovementTrends.module.css';
 
 interface MovementTrendsProps {
   data: MovementTrend[];
+  scope: string;
   loading: boolean;
 }
 
-export default function MovementTrends({ data, loading }: MovementTrendsProps) {
+export default function MovementTrends({ data, scope, loading }: MovementTrendsProps) {
   if (loading) {
     return (
       <Card title="Stock Movement Trends" noPadding>
@@ -21,7 +22,7 @@ export default function MovementTrends({ data, loading }: MovementTrendsProps) {
   }
 
   return (
-    <Card title="Stock Movement Trends">
+    <Card title="Stock Movement Trends" count={scope}>
       {data.length > 0 ? (
         <ResponsiveContainer width="100%" height={300}>
           <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>

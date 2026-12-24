@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getInventory, getInventoryItem, getLowStockItems, createInventoryItem, updateInventoryItem, deleteInventoryItem } from '../../api/inventory';
-import type { CreateInventoryItemRequest, UpdateInventoryItemRequest } from '../../types';
+import { fetchAllPages } from '../../api/fetchAllPages';
+import type { CreateInventoryItemRequest, InventoryItem, PaginatedResponse, UpdateInventoryItemRequest } from '../../types';
+import { checkedList, stockWrite } from './stockWrites';
 
 export const inventoryKeys = {
   all: ['inventory'] as const,
@@ -15,6 +17,7 @@ export function useInventoryList(page: number, pageSize: number, search?: string
   return useQuery({
     queryKey: inventoryKeys.list(page, pageSize, search),
     queryFn: () => getInventory(page, pageSize, search),
+    ...checkedList,
   });
 }
 
@@ -26,15 +29,14 @@ export function useInventoryItem(id: number) {
   });
 }
 
-export function useAllInventoryItems(totalHint = 100) {
+/** Every item, read page by page. `complete` is false when the list kept changing and some may be missing. */
+export function useAllInventoryItems() {
   return useQuery({
     queryKey: [...inventoryKeys.all, 'all-items'] as const,
-    queryFn: async () => {
-      const first = await getInventory(1, totalHint);
-      if (first.totalCount <= first.items.length) return first.items;
-      const full = await getInventory(1, first.totalCount);
-      return full.items;
-    },
+    queryFn: ({ signal }) => fetchAllPages((page, pageSize) => {
+      signal.throwIfAborted(); // Leaving the page or refreshing stops the remaining requests.
+      return getInventory(page, pageSize);
+    }),
   });
 }
 
@@ -49,9 +51,7 @@ export function useCreateInventoryItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (item: CreateInventoryItemRequest) => createInventoryItem(item),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
-    },
+    ...stockWrite(queryClient),
   });
 }
 
@@ -59,8 +59,16 @@ export function useUpdateInventoryItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, item }: { id: number; item: UpdateInventoryItemRequest }) => updateInventoryItem(id, item),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
+    ...stockWrite(queryClient),
+    // Show the saved stock at once, so a form reopened before the refetch does not start from the old row.
+    onSuccess: (saved, { id }) => {
+      queryClient.setQueriesData<PaginatedResponse<InventoryItem>>({ queryKey: inventoryKeys.lists() }, (list) => list && {
+        ...list,
+        // The update response can leave out the category and warehouse names.
+        items: list.items.map((row) => row.id === id
+          ? { ...row, ...saved, categoryName: row.categoryName, warehouseName: row.warehouseName }
+          : row),
+      });
     },
   });
 }
@@ -69,8 +77,6 @@ export function useDeleteInventoryItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteInventoryItem(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
-    },
+    ...stockWrite(queryClient),
   });
 }

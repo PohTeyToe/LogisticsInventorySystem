@@ -5,9 +5,10 @@ import styles from './ExportDropdown.module.css';
 interface ExportDropdownProps {
   onExportCsv: () => void;
   onExportPdf: () => void;
+  disabled?: boolean;
 }
 
-export default function ExportDropdown({ onExportCsv, onExportPdf }: ExportDropdownProps) {
+export default function ExportDropdown({ onExportCsv, onExportPdf, disabled }: ExportDropdownProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -23,7 +24,7 @@ export default function ExportDropdown({ onExportCsv, onExportPdf }: ExportDropd
 
   return (
     <div className={styles.wrap} ref={ref}>
-      <button className={styles.trigger} onClick={() => setOpen(!open)}>
+      <button className={styles.trigger} disabled={disabled} onClick={() => setOpen(!open)}>
         <Download size={14} />
         Export
         <ChevronDown size={12} className={open ? styles.chevronOpen : ''} />

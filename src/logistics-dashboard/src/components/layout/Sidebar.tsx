@@ -1,7 +1,8 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, BarChart3, Package, Tags, Warehouse as WarehouseIcon,
-  Users, ClipboardList, ArrowUpDown, Upload, ChevronDown, TrendingUp, Settings, History, LogOut
+  Users, ClipboardList, ArrowUpDown, Upload, ChevronDown, TrendingUp, Settings, History, LogOut, X
 } from 'lucide-react';
 import { getTenantId } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
@@ -53,7 +54,28 @@ interface SidebarProps {
 export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true, mobileOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
+  const drawerRef = useRef<HTMLDialogElement>(null);
   const badgeCount = lowStockCount && lowStockCount > 0 ? lowStockCount : undefined;
+
+  // For closes where the menu button is going away and can't take focus back: a new page or a wide screen.
+  const leaveDrawer = useCallback(() => {
+    if (!drawerRef.current?.open) return;
+    drawerRef.current.close();
+    document.getElementById('main-content')?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    if (!drawerRef.current?.open) drawerRef.current?.showModal();
+    // Same breakpoint as the stylesheets. The drawer only opens below it, so any change means it was crossed.
+    const narrow = window.matchMedia('(max-width: 1024px)');
+    narrow.addEventListener('change', leaveDrawer);
+    return () => narrow.removeEventListener('change', leaveDrawer);
+  }, [mobileOpen, leaveDrawer]);
+
+  // Covers navigation that didn't come from a drawer link, such as the browser's back button.
+  useEffect(leaveDrawer, [locationKey, leaveDrawer]);
 
   function handleLogout() {
     logout();
@@ -61,12 +83,17 @@ export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true
   }
 
   const sidebarContent = (
-    <aside className={`${styles.sidebar} ${mobileOpen ? styles.sidebarOpen : ''}`} aria-label="Main navigation">
+    <aside className={styles.sidebar} aria-label="Main navigation">
       <div className={styles.brand}>
         <div className={styles.brandIcon}>LP</div>
         <div className={styles.brandText}>
           Logistics<span>Pulse</span>
         </div>
+        {mobileOpen && (
+          <button type="button" className={styles.closeBtn} aria-label="Close menu" onClick={() => drawerRef.current?.close()}>
+            <X size={18} />
+          </button>
+        )}
       </div>
 
       <div className={styles.tenantSwitcher}>
@@ -91,7 +118,7 @@ export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true
                   className={({ isActive }) =>
                     `${styles.navItem} ${isActive ? styles.active : ''}`
                   }
-                  onClick={onClose}
+                  onClick={leaveDrawer}
                 >
                   <item.icon size={18} className={styles.navIcon} />
                   {item.label}
@@ -131,10 +158,18 @@ export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true
 
   if (mobileOpen) {
     return (
-      <>
-        <div className={styles.backdrop} onClick={onClose} />
+      <dialog
+        ref={drawerRef}
+        className={styles.drawer}
+        aria-label="Menu"
+        onClose={onClose}
+        onClick={(e) => {
+          // The sidebar fills the dialog, so only the backdrop is the dialog itself.
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
         {sidebarContent}
-      </>
+      </dialog>
     );
   }
 

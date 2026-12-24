@@ -12,9 +12,10 @@ interface KpiCardProps {
   sparkline?: ReactNode;
   delay?: number;
   valueRef?: React.RefCallback<HTMLElement>;
+  note?: string;
 }
 
-export default function KpiCard({ label, value, icon, variant, trend, sparkline, delay = 0, valueRef }: KpiCardProps) {
+export default function KpiCard({ label, value, icon, variant, trend, sparkline, delay = 0, valueRef, note }: KpiCardProps) {
   return (
     <div
       className={`${styles.card} ${styles[variant]}`}
@@ -25,6 +26,7 @@ export default function KpiCard({ label, value, icon, variant, trend, sparkline,
         <div className={styles.icon}>{icon}</div>
       </div>
       <div className={styles.value} ref={valueRef}>{value}</div>
+      {note && <div className={styles.note}>{note}</div>}
       {sparkline && <div className={styles.sparkline}>{sparkline}</div>}
       {trend && (
         <div className={`${styles.trend} ${styles[trend.direction]}`}>

@@ -1,10 +1,13 @@
 import { useState, useRef } from 'react';
 import { Upload, FileText } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import Button from '../components/shared/Button';
 import ToastContainer from '../components/shared/ToastContainer';
 import { importInventoryCsv } from '../api/imports';
+import { invalidateStock } from '../hooks/queries/stockWrites';
+import { describeWriteError } from '../utils/writeError';
 import { useToast } from '../hooks/useToastSimple';
 import type { ImportResult } from '../types';
 import styles from './CrudPage.module.css';
@@ -12,20 +15,25 @@ import styles from './CrudPage.module.css';
 export default function CsvImport() {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [problem, setProblem] = useState('');
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { toasts, addToast, dismiss } = useToast();
+  const queryClient = useQueryClient();
 
   const handleFile = (f: File | undefined) => {
     if (f && f.name.endsWith('.csv')) {
       setFile(f);
       setResult(null);
+      setProblem('');
     }
   };
 
   const handleImport = async (validateOnly: boolean) => {
     if (!file) return;
     setLoading(true);
+    setResult(null); // An earlier check says nothing about this attempt.
+    setProblem('');
     try {
       const res = await importInventoryCsv(file, validateOnly);
       setResult(res);
@@ -37,8 +45,14 @@ export default function CsvImport() {
       }
     } catch (err) {
       console.error(err);
-      addToast('Failed to import CSV', 'danger');
+      // Stays on the page: a message that disappears could lead to a second import.
+      setProblem(validateOnly ? 'Failed to check the CSV' : describeWriteError(
+        err,
+        'Failed to import CSV',
+        'Could not confirm the import. Check the item list before importing again.',
+      ));
     } finally {
+      if (!validateOnly) invalidateStock(queryClient);
       setLoading(false);
     }
   };
@@ -81,6 +95,8 @@ export default function CsvImport() {
             </div>
           )}
         </Card>
+
+        {problem && <div className={`${styles.notice} ${styles.noticeBelow}`} role="alert">{problem}</div>}
 
         {result && (
           <>

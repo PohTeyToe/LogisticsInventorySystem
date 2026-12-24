@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react';
 import { Plus, Search } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import Button from '../components/shared/Button';
@@ -8,8 +7,10 @@ import StatusBadge from '../components/shared/StatusBadge';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ToastContainer from '../components/shared/ToastContainer';
 import Pagination from '../components/shared/Pagination';
+import ListNotice from '../components/shared/ListNotice';
 import ExportDropdown from '../components/shared/ExportDropdown';
 import CreateMovementModal from '../components/stock-movements/CreateMovementModal';
+import { checkedList } from '../hooks/queries/stockWrites';
 import { useStockMovementsList, stockMovementKeys } from '../hooks/queries/useStockMovementQueries';
 import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
@@ -20,6 +21,8 @@ import type { StockMovement, StockMovementType } from '../types';
 import styles from './CrudPage.module.css';
 
 const allTypes: (StockMovementType | 'All')[] = ['All', 'IN', 'OUT', 'ADJUSTMENT'];
+
+const NO_MOVEMENTS: StockMovement[] = [];
 
 type SortKey = 'timestamp' | 'type' | 'quantity';
 
@@ -36,10 +39,13 @@ export default function StockMovements() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const { toasts, addToast, dismiss } = useToast();
-  const queryClient = useQueryClient();
 
   const queryParams = filter === 'All' ? undefined : { type: filter };
-  const { data: movements = [], isLoading: loading } = useStockMovementsList(queryParams);
+  const list = useStockMovementsList(queryParams, checkedList);
+  const movements = list.data ?? NO_MOVEMENTS;
+  const current = list.isSuccess && list.fetchStatus === 'idle';
+  const emptyText = !list.data ? 'Stock movements not loaded'
+    : current ? 'No stock movements found' : 'No stock movements in the last loaded list';
 
   const filtered = useMemo(() => {
     if (!search.trim()) return movements;
@@ -100,11 +106,18 @@ export default function StockMovements() {
             <Button variant="primary" size="sm" onClick={() => setModalOpen(true)}>
               <Plus size={14} /> Record Movement
             </Button>
-            <ExportDropdown onExportCsv={handleExportCsv} onExportPdf={handleExportPdf} />
+            <ExportDropdown onExportCsv={handleExportCsv} onExportPdf={handleExportPdf} disabled={!list.data} />
           </div>
         </div>
 
-        <Card title="Movement History" count={totalItems} noPadding>
+        <ListNotice name="stock movements" query={list} queryKey={stockMovementKeys.list(queryParams)} />
+
+        <Card
+          title="Movement History"
+          count={list.data && totalItems}
+          actions={<span role="status" className={styles.refreshing}>{list.isRefetching && 'Refreshing. May be out of date.'}</span>}
+          noPadding
+        >
           <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
@@ -117,17 +130,20 @@ export default function StockMovements() {
                 <th className={styles.hideMobile}>Reason</th>
               </tr>
             </thead>
-            {loading ? (
+            {list.isLoading ? (
               <SkeletonTable rows={8} cols={6} />
             ) : (
             <tbody>
               {paginatedItems.length === 0 && (
-                <tr><td colSpan={6} className={styles.empty}>No stock movements found</td></tr>
+                <tr><td colSpan={6} className={styles.empty}>{emptyText}</td></tr>
               )}
               {paginatedItems.map((m) => (
                 <tr key={m.id}>
-                  <td className={styles.mono}>{new Date(m.timestamp).toLocaleString()}</td>
-                  <td className={styles.primary}>{m.itemName}</td>
+                  <td className={`${styles.mono} ${styles.wrapMobile}`}>{new Date(m.timestamp).toLocaleString()}</td>
+                  <td className={`${styles.primary} ${styles.wrapMobile}`}>
+                    {m.itemName}
+                    <div className={`${styles.mono} ${styles.onlyMobile}`}>{m.itemSku}</div>
+                  </td>
                   <td className={`${styles.mono} ${styles.hideMobile}`}>{m.itemSku}</td>
                   <td>
                     <StatusBadge variant={m.type === 'IN' ? 'in' : m.type === 'OUT' ? 'out' : 'adjustment'}>
@@ -151,7 +167,7 @@ export default function StockMovements() {
         <CreateMovementModal
           open={modalOpen}
           onClose={() => setModalOpen(false)}
-          onCreated={() => { addToast('Stock movement recorded', 'success'); queryClient.invalidateQueries({ queryKey: stockMovementKeys.all }); }}
+          onCreated={() => addToast('Stock movement recorded', 'success')}
         />
         <ToastContainer toasts={toasts} dismiss={dismiss} />
       </main>

@@ -67,6 +67,11 @@
 .amber .value { color: var(--amber); }
 .green .value { color: var(--status-success); }
 
+.note {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
 .sparkline {
   margin-bottom: 6px;
 }

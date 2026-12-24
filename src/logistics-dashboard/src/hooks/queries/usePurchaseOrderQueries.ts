@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPurchaseOrders, getPurchaseOrder, createPurchaseOrder, updatePurchaseOrderStatus, deletePurchaseOrder } from '../../api/purchaseOrders';
 import type { PurchaseOrderStatus } from '../../types';
+import { checkedList, invalidateStock, readUnchanged, stockWrite } from './stockWrites';
 
 export const purchaseOrderKeys = {
   all: ['purchaseOrders'] as const,
@@ -13,7 +14,8 @@ export const purchaseOrderKeys = {
 export function usePurchaseOrdersList(status?: PurchaseOrderStatus) {
   return useQuery({
     queryKey: purchaseOrderKeys.list(status),
-    queryFn: () => getPurchaseOrders(status),
+    queryFn: (context) => readUnchanged(context, () => getPurchaseOrders(status)),
+    ...checkedList,
   });
 }
 
@@ -28,19 +30,25 @@ export function usePurchaseOrder(id: number) {
 export function useCreatePurchaseOrder() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (order: { supplierId: number; expectedDeliveryDate?: string; items: { itemName: string; quantity: number; unitPrice: number }[] }) => createPurchaseOrder(order),
+    mutationFn: (order: Parameters<typeof createPurchaseOrder>[0]) => createPurchaseOrder(order),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
     },
   });
 }
 
+/** Identifies status writes, so that a page opened during one knows about it. */
+export const orderStatusWrite = { mutationKey: ['purchaseOrderStatus'] };
+
 export function useUpdatePurchaseOrderStatus() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, status }: { id: number; status: PurchaseOrderStatus }) => updatePurchaseOrderStatus(id, status),
-    onSuccess: () => {
+    ...orderStatusWrite,
+    ...stockWrite(queryClient),
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      invalidateStock(queryClient); // A delivery adds its items to stock.
     },
   });
 }

@@ -1,6 +1,6 @@
 import styles from './StatusBadge.module.css';
 
-type BadgeVariant = 'in' | 'out' | 'adjustment' | 'pending' | 'approved' | 'shipped' | 'received' | 'cancelled' | 'success' | 'warning' | 'danger';
+type BadgeVariant = 'in' | 'out' | 'adjustment' | 'pending' | 'approved' | 'shipped' | 'delivered' | 'cancelled' | 'success' | 'warning' | 'danger';
 
 interface StatusBadgeProps {
   variant: BadgeVariant;

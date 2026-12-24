@@ -22,14 +22,18 @@ export interface UseSignalROptions {
 export interface UseSignalRReturn {
   status: ConnectionStatus;
   /** Subscribe to a hub event. Returns an unsubscribe function. */
-  on: (event: string, handler: (...args: unknown[]) => void) => () => void;
+  on: (event: string, handler: Handler) => () => void;
 }
+
+type Handler = (...args: unknown[]) => void;
 
 export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
   const { autoConnect = true } = options;
   const [status, setStatus] = useState<ConnectionStatus>('disconnected');
   const connectionRef = useRef<HubConnection | null>(null);
   const mountedRef = useRef(true);
+  // Kept outside the connection: pages subscribe before it exists, and it is rebuilt after sign-in.
+  const subscriptionsRef = useRef(new Set<{ event: string; handler: Handler }>());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -44,6 +48,7 @@ export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
       .build();
 
     connectionRef.current = conn;
+    subscriptionsRef.current.forEach(({ event, handler }) => conn.on(event, handler));
 
     conn.onreconnecting(() => {
       if (mountedRef.current) setStatus('reconnecting');
@@ -76,11 +81,14 @@ export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
   }, [autoConnect]);
 
   const on = useCallback(
-    (event: string, handler: (...args: unknown[]) => void): (() => void) => {
-      const conn = connectionRef.current;
-      if (!conn) return () => {};
-      conn.on(event, handler);
-      return () => conn.off(event, handler);
+    (event: string, handler: Handler): (() => void) => {
+      const subscription = { event, handler };
+      subscriptionsRef.current.add(subscription);
+      connectionRef.current?.on(event, handler);
+      return () => {
+        subscriptionsRef.current.delete(subscription);
+        connectionRef.current?.off(event, handler);
+      };
     },
     [],
   );

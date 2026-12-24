@@ -60,7 +60,7 @@ export default function Layout() {
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
       />
-      <div className={styles.mainArea} id="main-content">
+      <div className={styles.mainArea} id="main-content" tabIndex={-1}>
         <Outlet context={{ onSearchClick: open, onMenuClick: () => setMobileNavOpen(true) }} />
         <CommandPalette open={isOpen} onClose={close} />
         <KeyboardShortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

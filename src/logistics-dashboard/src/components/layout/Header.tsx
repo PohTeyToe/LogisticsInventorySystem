@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Settings, Search, Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
 import styles from './Header.module.css';
@@ -18,12 +18,26 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(
 
 export default function Header({ title, showLive = false, subtitle, onSearchClick, onMenuClick, notificationSlot }: HeaderProps) {
   const navigate = useNavigate();
+  // Layout offers its menu to every page, so pages don't have to pass it on. Null outside Layout.
+  const layout = useOutletContext<{ onMenuClick?: () => void } | null>();
+  const openMenu = onMenuClick ?? layout?.onMenuClick;
 
   return (
     <header className={styles.header}>
       <div className={styles.left}>
-        {onMenuClick && (
-          <button className={`${styles.btn} ${styles.menuBtn}`} title="Open menu" onClick={onMenuClick}>
+        {openMenu && (
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.menuBtn}`}
+            title="Open menu"
+            aria-label="Open menu"
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              // Safari doesn't focus a clicked button, and the menu gives focus back to whatever had it.
+              e.currentTarget.focus();
+              openMenu();
+            }}
+          >
             <Menu size={18} />
           </button>
         )}

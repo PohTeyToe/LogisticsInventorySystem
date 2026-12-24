@@ -28,7 +28,7 @@ function buildNotifications(
 
   for (const order of orders) {
     const type = order.status === 'Cancelled' ? 'danger' as const
-      : order.status === 'Received' ? 'success' as const
+      : order.status === 'Delivered' ? 'success' as const
       : 'info' as const;
 
     notifications.push({

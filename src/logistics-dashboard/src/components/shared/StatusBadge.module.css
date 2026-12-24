@@ -17,11 +17,11 @@
   border-radius: 50%;
 }
 
-.in, .success, .approved, .received {
+.in, .success, .approved, .delivered {
   background: rgba(63, 185, 80, 0.12);
   color: var(--status-success);
 }
-.in::before, .success::before, .approved::before, .received::before {
+.in::before, .success::before, .approved::before, .delivered::before {
   background: var(--status-success);
 }
 

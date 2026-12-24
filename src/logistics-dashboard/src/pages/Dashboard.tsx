@@ -197,11 +197,11 @@ export default function Dashboard() {
     duration: 800,
   });
   const computedFillRate = useMemo(() => {
-    const receivedOrders = orders.filter((o) => o.status === 'Received');
-    if (receivedOrders.length > 0 && orders.length > 0) {
-      const totalReceived = receivedOrders.reduce((sum, o) => sum + (o.items?.length || 0), 0);
+    const deliveredOrders = orders.filter((o) => o.status === 'Delivered');
+    if (deliveredOrders.length > 0 && orders.length > 0) {
+      const totalDelivered = deliveredOrders.reduce((sum, o) => sum + (o.items?.length || 0), 0);
       const totalOrdered = orders.reduce((sum, o) => sum + (o.items?.length || 0), 0);
-      return totalOrdered > 0 ? (totalReceived / totalOrdered) * 100 : 0;
+      return totalOrdered > 0 ? (totalDelivered / totalOrdered) * 100 : 0;
     }
     if (inventoryItems.length > 0) {
       const inStock = inventoryItems.filter((i) => i.quantity > 0).length;
@@ -429,7 +429,7 @@ export default function Dashboard() {
             <div className={styles.widgetDragHandle} />
             <Card title="Purchase Order Pipeline" noPadding>
               <div className={styles.pipeline}>
-                {(['Pending', 'Approved', 'Shipped', 'Received'] as PurchaseOrderStatus[]).map((status) => (
+                {(['Pending', 'Approved', 'Shipped', 'Delivered'] as PurchaseOrderStatus[]).map((status) => (
                   <div key={status} className={`${styles.pipelineStage} ${styles[`stage${status}`]}`} onClick={() => navigate(`/purchase-orders?status=${status}`)}>
                     <div className={styles.pipelineCount}>{pipelineCounts[status] || 0}</div>
                     <div className={styles.pipelineLabel}>{status}</div>
@@ -443,7 +443,7 @@ export default function Dashboard() {
                     <tr key={o.id}>
                       <td className={`${styles.mono} ${styles.primaryText}`}>PO-{String(o.id).padStart(4, '0')}</td>
                       <td>{o.supplierName}</td>
-                      <td><StatusBadge variant={o.status.toLowerCase() as 'pending' | 'approved' | 'shipped' | 'received'}>{o.status}</StatusBadge></td>
+                      <td><StatusBadge variant={o.status.toLowerCase() as 'pending' | 'approved' | 'shipped' | 'delivered'}>{o.status}</StatusBadge></td>
                       <td className={styles.mono}>{fmtCurrency(o.totalAmount)}</td>
                     </tr>
                   ))}

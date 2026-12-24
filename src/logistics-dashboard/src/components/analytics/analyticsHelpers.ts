@@ -1,6 +1,6 @@
 // Data computation helpers for analytics components
 
-import type { InventoryItem, StockMovement, ValuationReport } from '../../types';
+import type { InventoryItem, StockMovement, StockMovementType, ValuationReport } from '../../types';
 import { CHART_COLORS } from './chartUtils';
 
 // ---------- ABC Analysis ----------
@@ -27,6 +27,15 @@ export function computeAbcAnalysis(items: InventoryItem[]): AbcItem[] {
     const abcClass = idx === 0 ? 'A' : cumulativePct <= 80 ? 'A' : cumulativePct <= 95 ? 'B' : 'C';
     return { ...it, cumulativePct, abcClass };
   });
+}
+
+// ---------- Movement scope ----------
+/** Says how many movements of the given types feed a figure. The API sends only the newest movements, so older ones may exist. */
+export function movementScope(movements: StockMovement[], ...types: StockMovementType[]): string {
+  const count = movements.length;
+  if (count === 0) return 'no movements';
+  const used = movements.filter((m) => types.includes(m.type)).length;
+  return `${used} ${types.join(' or ')} of latest ${count} ${count === 1 ? 'movement' : 'movements'}`;
 }
 
 // ---------- Movement trends ----------

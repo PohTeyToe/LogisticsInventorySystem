@@ -6,10 +6,11 @@ import styles from './TopMovers.module.css';
 
 interface TopMoversProps {
   data: TopMover[];
+  scope: string;
   loading: boolean;
 }
 
-export default function TopMovers({ data, loading }: TopMoversProps) {
+export default function TopMovers({ data, scope, loading }: TopMoversProps) {
   if (loading) {
     return (
       <Card title="Top Movers by Volume" count="Top 10" noPadding>
@@ -19,7 +20,7 @@ export default function TopMovers({ data, loading }: TopMoversProps) {
   }
 
   return (
-    <Card title="Top Movers by Volume" count="Top 10" noPadding>
+    <Card title="Top Movers by Volume" count={`Top 10 from ${scope}`} noPadding>
       <table className={styles.dataTable}>
         <thead>
           <tr>

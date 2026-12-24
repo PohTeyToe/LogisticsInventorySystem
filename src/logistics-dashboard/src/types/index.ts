@@ -50,7 +50,6 @@ export interface CreateInventoryItemRequest {
 }
 
 export interface UpdateInventoryItemRequest {
-  sku?: string;
   name?: string;
   description?: string;
   quantity?: number;
@@ -119,7 +118,7 @@ export interface SupplierPerformance {
   totalSpend: number;
 }
 
-export type PurchaseOrderStatus = 'Pending' | 'Approved' | 'Shipped' | 'Received' | 'Cancelled';
+export type PurchaseOrderStatus = 'Pending' | 'Approved' | 'Shipped' | 'Delivered' | 'Cancelled';
 
 export interface PurchaseOrder {
   id: number;
@@ -135,7 +134,7 @@ export interface PurchaseOrderItem {
   purchaseOrderId: number;
   inventoryItemId?: number;
   itemName: string;
-  itemSKU: string;
+  itemSku: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;

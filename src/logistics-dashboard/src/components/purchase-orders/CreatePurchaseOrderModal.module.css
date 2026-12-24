@@ -155,3 +155,9 @@
   color: var(--status-danger);
   margin-top: 4px;
 }
+
+/* On a phone the item gets its own line. Next to the numbers only its first word fits, and names can repeat. */
+@media (max-width: 640px) {
+  .lineItemRow { grid-template-columns: 1fr 1fr 32px; }
+  .lineItemRow > :first-child { grid-column: 1 / -1; }
+}

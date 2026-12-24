@@ -1,15 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import { getSuppliers } from '../../api/suppliers';
 import { getInventory } from '../../api/inventory';
+import { fetchAllPages } from '../../api/fetchAllPages';
 import { createPurchaseOrder } from '../../api/purchaseOrders';
+import { describeWriteError } from '../../utils/writeError';
 import type { Supplier, InventoryItem } from '../../types';
 import styles from './CreatePurchaseOrderModal.module.css';
 
 interface LineItem {
-  itemName: string;
+  inventoryItemId: number;
   quantity: number;
   unitPrice: number;
 }
@@ -17,43 +19,49 @@ interface LineItem {
 interface CreatePurchaseOrderModalProps {
   open: boolean;
   onClose: () => void;
-  onCreated: () => void;
+  /** After every attempt: a failed one may still have created the order. */
+  onSettled: () => void;
   addToast: (message: string, variant: 'success' | 'danger') => void;
 }
 
-const emptyLine = (): LineItem => ({ itemName: '', quantity: 1, unitPrice: 0 });
+const emptyLine = (): LineItem => ({ inventoryItemId: 0, quantity: 1, unitPrice: 0 });
 
 export default function CreatePurchaseOrderModal({
   open,
   onClose,
-  onCreated,
+  onSettled,
   addToast,
 }: CreatePurchaseOrderModalProps) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [supplierId, setSupplierId] = useState(0);
-  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
   const [lineItems, setLineItems] = useState<LineItem[]>([emptyLine()]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const formRef = useRef(0); // Changes when the form closes, so a late reply cannot touch the next one.
 
   useEffect(() => {
     if (!open) return;
-    // Reset form when opening
+    // Reset form when opening. The last options may be out of date, so offer none until the new ones arrive.
+    setSuppliers([]);
+    setInventoryItems([]);
+    setSupplierId(0);
     setLineItems([emptyLine()]);
-    setExpectedDeliveryDate('');
     setError('');
     setSubmitting(false);
 
-    Promise.all([getSuppliers(), getInventory(1, 200)]).then(
-      ([s, inv]) => {
+    const thisForm = formRef.current;
+    Promise.all([getSuppliers(), fetchAllPages(getInventory)]).then(
+      ([s, { rows, complete }]) => {
+        if (formRef.current !== thisForm) return;
         setSuppliers(s);
-        setInventoryItems(inv.items);
-        if (s.length > 0) setSupplierId(s[0].id);
+        setInventoryItems(rows);
+        if (!complete) setError('Some items may be missing from this list. Close the form and open it again to reload.');
       },
-      () => addToast('Failed to load form data', 'danger'),
+      () => { if (formRef.current === thisForm) setError('Failed to load form data'); },
     );
-  }, [open, addToast]);
+    return () => { formRef.current += 1; };
+  }, [open]);
 
   const updateLine = (index: number, updates: Partial<LineItem>) => {
     setLineItems((prev) =>
@@ -67,10 +75,10 @@ export default function CreatePurchaseOrderModal({
 
   const addLine = () => setLineItems((prev) => [...prev, emptyLine()]);
 
-  const selectInventoryItem = (index: number, itemName: string) => {
-    const match = inventoryItems.find((inv) => inv.name === itemName);
+  const selectInventoryItem = (index: number, inventoryItemId: number) => {
+    const match = inventoryItems.find((inv) => inv.id === inventoryItemId);
     updateLine(index, {
-      itemName,
+      inventoryItemId,
       unitPrice: match ? match.unitPrice : 0,
     });
   };
@@ -83,7 +91,7 @@ export default function CreatePurchaseOrderModal({
       setError('Please select a supplier.');
       return;
     }
-    const validLines = lineItems.filter((li) => li.itemName.trim() !== '');
+    const validLines = lineItems.filter((li) => li.inventoryItemId > 0);
     if (validLines.length === 0) {
       setError('Please add at least one line item.');
       return;
@@ -95,20 +103,31 @@ export default function CreatePurchaseOrderModal({
       }
     }
 
+    const thisForm = formRef.current;
     setSubmitting(true);
     try {
       await createPurchaseOrder({
         supplierId,
-        expectedDeliveryDate: expectedDeliveryDate || undefined,
         items: validLines,
       });
       addToast('Purchase order created successfully', 'success');
-      onCreated();
-      onClose();
-    } catch {
-      addToast('Failed to create purchase order', 'danger');
+      if (formRef.current === thisForm) onClose();
+      else setError('Earlier order: created. Do not enter it again.'); // The toast is hidden behind an open form.
+    } catch (err) {
+      const message = describeWriteError(
+        err,
+        'Order not created. Check the lines, then try again.',
+        'Could not confirm the order. Check the order list before trying again.',
+      );
+      if (formRef.current === thisForm) {
+        setError(message);
+      } else {
+        setError(`Earlier order: ${message}`);
+        addToast(`Earlier order: ${message}`, 'danger');
+      }
     } finally {
-      setSubmitting(false);
+      if (formRef.current === thisForm) setSubmitting(false);
+      onSettled();
     }
   };
 
@@ -137,23 +156,13 @@ export default function CreatePurchaseOrderModal({
           value={supplierId}
           onChange={(e) => setSupplierId(Number(e.target.value))}
         >
+          <option value={0}>Select supplier...</option>
           {suppliers.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
         </select>
-      </div>
-
-      {/* Expected Delivery Date */}
-      <div className={styles.selectField}>
-        <label className={styles.sectionLabel}>Expected Delivery Date</label>
-        <input
-          type="date"
-          className={styles.lineInput}
-          value={expectedDeliveryDate}
-          onChange={(e) => setExpectedDeliveryDate(e.target.value)}
-        />
       </div>
 
       {/* Line Items */}
@@ -173,12 +182,12 @@ export default function CreatePurchaseOrderModal({
             <div key={idx} className={styles.lineItemRow}>
               <select
                 className={styles.select}
-                value={li.itemName}
-                onChange={(e) => selectInventoryItem(idx, e.target.value)}
+                value={li.inventoryItemId}
+                onChange={(e) => selectInventoryItem(idx, Number(e.target.value))}
               >
-                <option value="">Select item...</option>
+                <option value={0}>Select item...</option>
                 {inventoryItems.map((inv) => (
-                  <option key={inv.id} value={inv.name}>
+                  <option key={inv.id} value={inv.id}>
                     {inv.name} ({inv.sku})
                   </option>
                 ))}

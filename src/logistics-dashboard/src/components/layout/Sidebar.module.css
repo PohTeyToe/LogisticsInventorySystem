@@ -248,37 +248,46 @@
   box-shadow: 0 0 6px var(--status-danger);
 }
 
-.backdrop {
-  display: none;
-}
-
-.sidebarOpen {
-  display: flex;
-}
-
 @media (max-width: 1024px) {
   .sidebar {
     display: none;
   }
+}
 
-  .sidebarOpen {
-    display: flex;
-    position: fixed;
-    top: 0;
-    left: 0;
-    height: 100vh;
-    z-index: 200;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.4);
-  }
+/* A modal dialog, so the browser supplies the backdrop, Escape and focus trapping. */
+.drawer {
+  margin: 0;
+  height: 100dvh;
+  max-height: none;
+  border: none;
+  background: none;
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.4);
+}
 
-  .backdrop {
-    display: block;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 199;
-  }
+.drawer::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.drawer .sidebar {
+  display: flex;
+  height: 100%;
+}
+
+.closeBtn {
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  border-color: var(--accent-teal);
+  color: var(--accent-teal);
 }

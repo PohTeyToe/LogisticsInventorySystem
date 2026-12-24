@@ -12,6 +12,7 @@ import { warehouseKeys } from './useWarehouseQueries';
 import { purchaseOrderKeys } from './usePurchaseOrderQueries';
 import { inventoryKeys } from './useInventoryQueries';
 import { categoryKeys } from './useCategoryQueries';
+import { readUnchanged } from './stockWrites';
 
 function getPollInterval(): number {
   const stored = localStorage.getItem('logistics-refresh-interval');
@@ -42,7 +43,7 @@ export function useDashboardMovements() {
   const interval = getPollInterval();
   return useQuery({
     queryKey: stockMovementKeys.list({ limit: 6 }),
-    queryFn: () => getStockMovements({ limit: 6 }),
+    queryFn: (context) => readUnchanged(context, () => getStockMovements({ limit: 6 })),
     refetchInterval: interval || false,
   });
 }
@@ -60,7 +61,8 @@ export function useDashboardOrders() {
   const interval = getPollInterval();
   return useQuery({
     queryKey: purchaseOrderKeys.list(),
-    queryFn: () => getPurchaseOrders(),
+    // The Purchase Orders page shares this list and can join a read that starts here.
+    queryFn: (context) => readUnchanged(context, () => getPurchaseOrders()),
     refetchInterval: interval || false,
   });
 }

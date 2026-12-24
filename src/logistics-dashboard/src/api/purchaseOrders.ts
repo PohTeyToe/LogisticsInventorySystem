@@ -12,7 +12,7 @@ export async function getPurchaseOrder(id: number) {
   return data;
 }
 
-export async function createPurchaseOrder(order: { supplierId: number; expectedDeliveryDate?: string; items: { itemName: string; quantity: number; unitPrice: number }[] }) {
+export async function createPurchaseOrder(order: { supplierId: number; items: { inventoryItemId: number; quantity: number; unitPrice: number }[] }) {
   const { data } = await client.post<PurchaseOrder>('/api/purchaseorder', order);
   return data;
 }
