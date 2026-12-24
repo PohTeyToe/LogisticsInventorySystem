@@ -73,11 +73,18 @@ namespace LogisticsAPI.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteItem(int id)
         {
-            var result = await _inventoryService.DeleteItemAsync(id);
-            if (!result)
-                return NotFound();
+            try
+            {
+                var result = await _inventoryService.DeleteItemAsync(id);
+                if (!result)
+                    return NotFound();
 
-            return NoContent();
+                return NoContent();
+            }
+            catch (DeleteRefusedException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         [HttpGet("low-stock")]

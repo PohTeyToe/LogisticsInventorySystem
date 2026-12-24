@@ -78,7 +78,7 @@ namespace LogisticsAPI.Controllers
 
                 return NoContent();
             }
-            catch (InvalidOperationException ex)
+            catch (DeleteRefusedException ex)
             {
                 return BadRequest(ex.Message);
             }

@@ -108,7 +108,10 @@ namespace LogisticsAPI.Services
                 return false;
 
             if (supplier.PurchaseOrders.Any(po => po.Status != PurchaseOrderStatus.Cancelled && po.Status != PurchaseOrderStatus.Delivered))
-                throw new InvalidOperationException("Cannot delete supplier with active purchase orders.");
+                throw new DeleteRefusedException("Cannot delete supplier with active purchase orders.");
+
+            if (supplier.PurchaseOrders.Any())
+                throw new DeleteRefusedException("Cannot delete a supplier that has past purchase orders.");
 
             _context.Suppliers.Remove(supplier);
             await _context.SaveChangesAsync();

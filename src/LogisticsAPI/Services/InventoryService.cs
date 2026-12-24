@@ -10,12 +10,15 @@ namespace LogisticsAPI.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly INotificationService _notificationService;
         private readonly IMemoryCache _cache;
+        private readonly ILogger<InventoryService>? _logger;
 
-        public InventoryService(IUnitOfWork unitOfWork, INotificationService notificationService, IMemoryCache cache)
+        public InventoryService(IUnitOfWork unitOfWork, INotificationService notificationService, IMemoryCache cache,
+            ILogger<InventoryService>? logger = null)
         {
             _unitOfWork = unitOfWork;
             _notificationService = notificationService;
             _cache = cache;
+            _logger = logger;
         }
 
         public async Task<PaginatedResponse<InventoryItemResponse>> GetItemsAsync(
@@ -118,11 +121,22 @@ namespace LogisticsAPI.Services
             var item = await _unitOfWork.Inventory.GetByIdAsync(id);
             if (item == null) return false;
 
+            if (await _unitOfWork.Inventory.HasHistoryAsync(id))
+                throw new DeleteRefusedException("Cannot delete an item that has stock movements or purchase orders.");
+
             await _unitOfWork.Inventory.DeleteAsync(item);
             await _unitOfWork.SaveChangesAsync();
             InvalidateReportCaches();
 
-            await _notificationService.NotifyInventoryChangedAsync(id, "Deleted");
+            // A failed notification must not report a committed delete as failed.
+            try
+            {
+                await _notificationService.NotifyInventoryChangedAsync(id, "Deleted");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Item {ItemId} was deleted but the notification failed.", id);
+            }
 
             return true;
         }

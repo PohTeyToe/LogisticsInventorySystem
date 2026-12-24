@@ -74,5 +74,11 @@ namespace LogisticsAPI.Repositories
                 .Include(i => i.Warehouse)
                 .FirstOrDefaultAsync(i => i.Id == id);
         }
+
+        public async Task<bool> HasHistoryAsync(int id)
+        {
+            return await _context.StockMovements.AnyAsync(m => m.InventoryItemId == id)
+                || await _context.PurchaseOrderItems.AnyAsync(i => i.InventoryItemId == id);
+        }
     }
 }
