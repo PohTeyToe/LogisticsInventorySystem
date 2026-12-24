@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 
 namespace LogisticsAPI.Middleware
 {
@@ -31,6 +32,7 @@ namespace LogisticsAPI.Middleware
         {
             var statusCode = exception switch
             {
+                DbUpdateConcurrencyException => HttpStatusCode.Conflict,
                 InvalidOperationException => HttpStatusCode.BadRequest,
                 ArgumentException => HttpStatusCode.BadRequest,
                 KeyNotFoundException => HttpStatusCode.NotFound,
@@ -44,7 +46,9 @@ namespace LogisticsAPI.Middleware
             {
                 error = new
                 {
-                    message = exception.Message,
+                    message = exception is DbUpdateConcurrencyException
+                        ? "The record changed while you were editing. Reload and try again."
+                        : exception.Message,
                     statusCode = (int)statusCode
                 }
             };

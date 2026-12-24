@@ -122,6 +122,8 @@ namespace LogisticsAPI.Services
                 {
                     if (item.InventoryItem != null)
                     {
+                        if ((long)item.InventoryItem.Quantity + item.Quantity > int.MaxValue)
+                            throw new InvalidOperationException("Delivery exceeds the maximum stock quantity.");
                         item.InventoryItem.Quantity += item.Quantity;
                         item.InventoryItem.UpdatedAt = DateTime.UtcNow;
                     }

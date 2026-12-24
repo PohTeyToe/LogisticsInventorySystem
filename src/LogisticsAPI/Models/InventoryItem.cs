@@ -19,6 +19,7 @@ namespace LogisticsAPI.Models
         public string? Description { get; set; }
 
         [Range(0, int.MaxValue)]
+        [ConcurrencyCheck]
         public int Quantity { get; set; }
 
         [StringLength(100)]

@@ -63,6 +63,8 @@ namespace LogisticsAPI.Services
             switch (request.Type)
             {
                 case "IN":
+                    if ((long)item.Quantity + request.Quantity > int.MaxValue)
+                        throw new InvalidOperationException("Receipt exceeds the maximum stock quantity.");
                     item.Quantity += request.Quantity;
                     break;
                 case "OUT":
@@ -88,12 +90,20 @@ namespace LogisticsAPI.Services
             _context.StockMovements.Add(movement);
             await _context.SaveChangesAsync();
 
-            await _notificationService.NotifyStockMovementAsync(movement.Id, item.Name, movement.Type, movement.Quantity);
-            await _notificationService.NotifyInventoryChangedAsync(item.Id, "StockMovement");
-            if (item.Quantity <= item.ReorderLevel)
+            // A failed notification must not invite a second receipt after the stock has committed.
+            try
             {
-                await _notificationService.NotifyLowStockAsync(
-                    item.Id, item.Name, item.SKU, item.Quantity, item.ReorderLevel);
+                await _notificationService.NotifyStockMovementAsync(movement.Id, item.Name, movement.Type, movement.Quantity);
+                await _notificationService.NotifyInventoryChangedAsync(item.Id, "StockMovement");
+                if (item.Quantity <= item.ReorderLevel)
+                {
+                    await _notificationService.NotifyLowStockAsync(
+                        item.Id, item.Name, item.SKU, item.Quantity, item.ReorderLevel);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Movement {MovementId} committed but notification failed.", movement.Id);
             }
 
             return new StockMovementResponse

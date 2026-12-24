@@ -100,7 +100,6 @@ namespace LogisticsAPI.Services
             if (request.CurrencyCode != null) item.CurrencyCode = request.CurrencyCode;
             item.UpdatedAt = DateTime.UtcNow;
 
-            await _unitOfWork.Inventory.UpdateAsync(item);
             await _unitOfWork.SaveChangesAsync();
             InvalidateReportCaches();
 

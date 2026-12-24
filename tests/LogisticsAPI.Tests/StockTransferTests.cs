@@ -136,7 +136,7 @@ namespace LogisticsAPI.Tests
 
         [Theory]
         [InlineData("StockMovements")]
-        [InlineData("AuditLogs")] // written by a second save, after the stock change
+        [InlineData("AuditLogs")]
         public async Task Transfer_WhenAWriteFails_RollsEverythingBack(string table)
         {
             using (var command = _connection.CreateCommand())

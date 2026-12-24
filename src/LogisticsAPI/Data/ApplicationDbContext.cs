@@ -157,28 +157,46 @@ namespace LogisticsAPI.Data
 
         public override int SaveChanges()
         {
-            SetTenantIdOnEntities();
-            var auditEntries = CaptureAuditEntries();
-            var result = base.SaveChanges();
-            if (auditEntries.Count > 0)
+            var audits = PrepareAudits();
+            try
             {
-                AuditLogs.AddRange(auditEntries);
-                base.SaveChanges();
+                return base.SaveChanges() - audits.Count;
             }
-            return result;
+            catch
+            {
+                DetachAudits(audits);
+                throw;
+            }
         }
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            SetTenantIdOnEntities();
-            var auditEntries = CaptureAuditEntries();
-            var result = await base.SaveChangesAsync(cancellationToken);
-            if (auditEntries.Count > 0)
+            var audits = PrepareAudits();
+            try
             {
-                AuditLogs.AddRange(auditEntries);
-                await base.SaveChangesAsync(cancellationToken);
+                return await base.SaveChangesAsync(cancellationToken) - audits.Count;
             }
-            return result;
+            catch
+            {
+                DetachAudits(audits);
+                throw;
+            }
+        }
+
+        // One EF save commits the changes and their audit rows together. Keep the original
+        // return count, and remove generated audits on failure so a retry creates them once.
+        private List<AuditLog> PrepareAudits()
+        {
+            SetTenantIdOnEntities();
+            var audits = CaptureAuditEntries();
+            AuditLogs.AddRange(audits);
+            return audits;
+        }
+
+        private void DetachAudits(List<AuditLog> audits)
+        {
+            foreach (var audit in audits)
+                Entry(audit).State = EntityState.Detached;
         }
 
         private List<AuditLog> CaptureAuditEntries()
