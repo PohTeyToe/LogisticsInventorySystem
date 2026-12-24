@@ -44,6 +44,8 @@
 
 .bodyFlush {
   padding: 0;
+  /* The page does not widen for a table, so one without its own wrapper scrolls here. */
+  overflow-x: auto;
 }
 
 @keyframes slideUp {
