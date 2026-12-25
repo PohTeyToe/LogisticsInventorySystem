@@ -25,8 +25,18 @@ export function toCamelCase(key: string): string {
   return result;
 }
 
+/** The fields that hold a moment. The other dates, such as an expiry date, are calendar days without a zone. */
+const MOMENTS = new Set(['timestamp', 'orderDate', 'createdAt', 'updatedAt']);
+
+export const isMoment = (field: string) => MOMENTS.has(toCamelCase(field));
+
+/** The API stores moments in UTC, but the database drops the mark. Without it, the browser would read them as local time. */
+export function markUtc(value: unknown): unknown {
+  return typeof value === 'string' && /T[\d:.]+$/.test(value) ? `${value}Z` : value;
+}
+
 /**
- * Recursively converts all object keys from PascalCase to camelCase.
+ * Recursively converts all object keys from PascalCase to camelCase, and marks moments as UTC.
  */
 export function convertKeysToCamelCase(data: unknown): unknown {
   if (Array.isArray(data)) {
@@ -35,7 +45,7 @@ export function convertKeysToCamelCase(data: unknown): unknown {
   if (data !== null && typeof data === 'object' && !(data instanceof Date)) {
     const converted: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-      converted[toCamelCase(key)] = convertKeysToCamelCase(value);
+      converted[toCamelCase(key)] = isMoment(key) ? markUtc(value) : convertKeysToCamelCase(value);
     }
     return converted;
   }

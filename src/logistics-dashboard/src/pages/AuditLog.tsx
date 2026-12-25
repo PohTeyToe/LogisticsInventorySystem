@@ -7,6 +7,7 @@ import Pagination from '../components/shared/Pagination';
 import ToastContainer from '../components/shared/ToastContainer';
 import { getAuditLogs } from '../api/auditLog';
 import { useToast } from '../hooks/useToastSimple';
+import { isMoment, markUtc } from '../utils/caseConverter';
 import type { AuditLogEntry, AuditAction } from '../types';
 import styles from './AuditLog.module.css';
 
@@ -32,8 +33,9 @@ function parseChanges(changes: string | null): Record<string, ChangeDiff | unkno
   }
 }
 
-function formatValue(val: unknown): string {
+function formatValue(field: string, val: unknown): string {
   if (val === null || val === undefined) return '(null)';
+  if (isMoment(field)) return new Date(String(markUtc(val))).toLocaleString();
   if (typeof val === 'object') return JSON.stringify(val);
   return String(val);
 }
@@ -57,7 +59,7 @@ export default function AuditLog() {
     try {
       const params: Record<string, string | number> = { page, pageSize };
       if (entityType !== 'All') params.entityType = entityType;
-      if (dateFrom) params.from = new Date(dateFrom).toISOString();
+      if (dateFrom) params.from = new Date(dateFrom + 'T00:00:00').toISOString();
       if (dateTo) params.to = new Date(dateTo + 'T23:59:59').toISOString();
       const result = await getAuditLogs(params);
       setLogs(result.items);
@@ -209,11 +211,11 @@ export default function AuditLog() {
                                           <td>{field}</td>
                                           {isUpdateDiff ? (
                                             <>
-                                              <td className={styles.oldValue}>{formatValue(diff.Old)}</td>
-                                              <td className={styles.newValue}>{formatValue(diff.New)}</td>
+                                              <td className={styles.oldValue}>{formatValue(field, diff.Old)}</td>
+                                              <td className={styles.newValue}>{formatValue(field, diff.New)}</td>
                                             </>
                                           ) : (
-                                            <td>{formatValue(value)}</td>
+                                            <td>{formatValue(field, value)}</td>
                                           )}
                                         </tr>
                                       );
