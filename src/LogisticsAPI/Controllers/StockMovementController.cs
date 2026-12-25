@@ -40,11 +40,7 @@ namespace LogisticsAPI.Controllers
                 var movement = await _stockMovementService.RecordMovementAsync(request);
                 return CreatedAtAction(nameof(GetMovements), null, movement);
             }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (InvalidOperationException ex)
+            catch (RefusedException ex)
             {
                 return BadRequest(ex.Message);
             }
@@ -69,11 +65,7 @@ namespace LogisticsAPI.Controllers
                 var result = await _stockMovementService.TransferStockAsync(request);
                 return Ok(result);
             }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (InvalidOperationException ex)
+            catch (RefusedException ex)
             {
                 return BadRequest(ex.Message);
             }

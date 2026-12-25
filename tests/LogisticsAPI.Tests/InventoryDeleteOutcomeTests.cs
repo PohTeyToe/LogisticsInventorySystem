@@ -147,9 +147,8 @@ namespace LogisticsAPI.Tests
             var after = await StoredAsync();
             Assert.Equal(1, after.DeleteAudits);
             Assert.Equal(before.Items + before.Suppliers - 1, after.Items + after.Suppliers);
-            Assert.False(response.IsSuccessStatusCode);
-            using var json = JsonDocument.Parse(body);
-            Assert.Equal(JsonValueKind.Object, json.RootElement.ValueKind); // Not a plain reason.
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode); // Not a refusal.
+            Assert.DoesNotContain("injected", body);
         }
 
         [Fact]
@@ -175,8 +174,8 @@ namespace LogisticsAPI.Tests
             }
         }
 
-        // A refusal changes nothing and gives a plain reason, as SupplierController already does. A 5xx, or
-        // a 400 with an error object, is also what an unknown result looks like, so it does not count.
+        // A refusal changes nothing and gives a plain reason, as SupplierController already does. A 5xx is
+        // what an unknown result looks like, so it does not count.
         private async Task AssertRefusedAsync(string table, int id, string url)
         {
             // Without this the test could pass or fail only because foreign keys are off.

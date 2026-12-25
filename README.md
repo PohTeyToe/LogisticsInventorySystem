@@ -159,6 +159,10 @@ Preview and import reject uneven rows and repeated mapped columns. For duplicate
 
 A successful transfer keeps the same item ID, SKU and quantity. Existing order lines still point to that item. The old shelf and zone are cleared, so assign a new location at the destination.
 
+**When a save fails**
+
+HTTP 400 with a reason, or HTTP 409, means that nothing was saved. HTTP 500 after a save means that the API does not know. Check the history before you send it again.
+
 SignalR hub: `/hubs/inventory`
 
 ## Project Structure

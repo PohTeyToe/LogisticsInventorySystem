@@ -109,7 +109,7 @@ namespace LogisticsAPI.Tests
         [InlineData(99)]
         public async Task Transfer_RefusesASplitWithoutChangingStock(int quantity)
         {
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => TransferAsync(quantity));
+            var error = await Assert.ThrowsAsync<RefusedException>(() => TransferAsync(quantity));
             Assert.Contains("full quantity", error.Message);
             await AssertUntouchedAsync();
             _notifications.VerifyNoOtherCalls();
@@ -121,7 +121,7 @@ namespace LogisticsAPI.Tests
         [InlineData(101)]
         public async Task Transfer_InvalidQuantityChangesNothing(int quantity)
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => TransferAsync(quantity));
+            await Assert.ThrowsAsync<RefusedException>(() => TransferAsync(quantity));
             await AssertUntouchedAsync();
         }
 
@@ -129,7 +129,7 @@ namespace LogisticsAPI.Tests
         public async Task Transfer_RetryCannotMoveTheItemTwice()
         {
             await TransferAsync(100);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => TransferAsync(100));
+            await Assert.ThrowsAsync<RefusedException>(() => TransferAsync(100));
             Assert.Equal(100, await BalanceAsync(_warehouseB));
             Assert.Equal(2, await MovementCountAsync());
         }

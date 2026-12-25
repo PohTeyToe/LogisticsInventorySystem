@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using LogisticsAPI.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace LogisticsAPI.Middleware
@@ -30,35 +31,21 @@ namespace LogisticsAPI.Middleware
 
         private static async Task HandleExceptionAsync(HttpContext context, Exception exception)
         {
-            var statusCode = exception switch
+            // Only a refusal carries text for the user. Any other message can come from the database.
+            var (statusCode, message) = exception switch
             {
-                DbUpdateConcurrencyException => HttpStatusCode.Conflict,
-                InvalidOperationException => HttpStatusCode.BadRequest,
-                ArgumentException => HttpStatusCode.BadRequest,
-                KeyNotFoundException => HttpStatusCode.NotFound,
-                _ => HttpStatusCode.InternalServerError
+                RefusedException => (HttpStatusCode.BadRequest, exception.Message),
+                DbUpdateConcurrencyException =>
+                    (HttpStatusCode.Conflict, "The record changed while you were editing. Reload and try again."),
+                _ when HttpMethods.IsGet(context.Request.Method) =>
+                    (HttpStatusCode.InternalServerError, "The server had a problem. Try again later."),
+                _ => (HttpStatusCode.InternalServerError,
+                    "The server had a problem, so this may or may not have been saved. Check the history before you try again.")
             };
 
             context.Response.ContentType = "application/json";
             context.Response.StatusCode = (int)statusCode;
-
-            var response = new
-            {
-                error = new
-                {
-                    message = exception is DbUpdateConcurrencyException
-                        ? "The record changed while you were editing. Reload and try again."
-                        : exception.Message,
-                    statusCode = (int)statusCode
-                }
-            };
-
-            var json = JsonSerializer.Serialize(response, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-            });
-
-            await context.Response.WriteAsync(json);
+            await context.Response.WriteAsync(JsonSerializer.Serialize(message));
         }
     }
 

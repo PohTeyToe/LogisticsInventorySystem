@@ -53,18 +53,18 @@ namespace LogisticsAPI.Services
         {
             var item = await _context.InventoryItems.FindAsync(request.InventoryItemId);
             if (item == null)
-                throw new ArgumentException("Inventory item not found.");
+                throw new RefusedException("Inventory item not found.");
 
             // Validate sufficient stock for OUT movements
             if (request.Type == "OUT" && item.Quantity < request.Quantity)
-                throw new InvalidOperationException($"Insufficient stock. Available: {item.Quantity}, Requested: {request.Quantity}");
+                throw new RefusedException($"Insufficient stock. Available: {item.Quantity}, Requested: {request.Quantity}");
 
             // Update inventory quantity
             switch (request.Type)
             {
                 case "IN":
                     if ((long)item.Quantity + request.Quantity > int.MaxValue)
-                        throw new InvalidOperationException("Receipt exceeds the maximum stock quantity.");
+                        throw new RefusedException("Receipt exceeds the maximum stock quantity.");
                     item.Quantity += request.Quantity;
                     break;
                 case "OUT":
@@ -142,10 +142,10 @@ namespace LogisticsAPI.Services
         public async Task<StockTransferResponse> TransferStockAsync(StockTransferRequest request)
         {
             if (request.SourceWarehouseId == request.DestinationWarehouseId)
-                throw new ArgumentException("Source and destination warehouses must be different.");
+                throw new RefusedException("Source and destination warehouses must be different.");
 
             if (request.Quantity <= 0)
-                throw new InvalidOperationException("Transfer quantity must be positive.");
+                throw new RefusedException("Transfer quantity must be positive.");
 
             InventoryItem item;
             StockMovement outMovement, inMovement;
@@ -154,23 +154,23 @@ namespace LogisticsAPI.Services
             {
                 var sourceWarehouse = await _context.Warehouses.FindAsync(request.SourceWarehouseId);
                 if (sourceWarehouse == null)
-                    throw new ArgumentException("Source warehouse not found.");
+                    throw new RefusedException("Source warehouse not found.");
 
                 var destinationWarehouse = await _context.Warehouses.FindAsync(request.DestinationWarehouseId);
                 if (destinationWarehouse == null)
-                    throw new ArgumentException("Destination warehouse not found.");
+                    throw new RefusedException("Destination warehouse not found.");
 
                 item = await _context.InventoryItems.SingleOrDefaultAsync(i => i.Id == request.InventoryItemId)
-                    ?? throw new ArgumentException("Inventory item not found.");
+                    ?? throw new RefusedException("Inventory item not found.");
 
                 if (item.WarehouseId != request.SourceWarehouseId)
-                    throw new InvalidOperationException($"Item '{item.Name}' is not located in the source warehouse.");
+                    throw new RefusedException($"Item '{item.Name}' is not located in the source warehouse.");
 
                 if (item.Quantity < request.Quantity)
-                    throw new InvalidOperationException($"Insufficient stock. Available: {item.Quantity}, Requested: {request.Quantity}");
+                    throw new RefusedException($"Insufficient stock. Available: {item.Quantity}, Requested: {request.Quantity}");
 
                 if (item.Quantity != request.Quantity)
-                    throw new InvalidOperationException($"An item can only be stored in one warehouse. Transfer the full quantity ({item.Quantity}).");
+                    throw new RefusedException($"An item can only be stored in one warehouse. Transfer the full quantity ({item.Quantity}).");
 
                 var timestamp = DateTime.UtcNow;
                 var reason = request.Reason ?? $"Inter-warehouse transfer from {sourceWarehouse.Name} to {destinationWarehouse.Name}";

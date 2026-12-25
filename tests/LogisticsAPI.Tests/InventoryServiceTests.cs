@@ -62,7 +62,7 @@ namespace LogisticsAPI.Tests
             _mockRepo.Setup(r => r.GetBySkuAsync("DUP-001"))
                 .ReturnsAsync(new InventoryItem { SKU = "DUP-001" });
 
-            await Assert.ThrowsAsync<InvalidOperationException>(
+            await Assert.ThrowsAsync<RefusedException>(
                 () => _service.CreateItemAsync(request));
         }
 

@@ -95,7 +95,7 @@ namespace LogisticsAPI.Services
                 return false;
 
             if (category.InventoryItems.Any())
-                throw new InvalidOperationException("Cannot delete category with associated inventory items.");
+                throw new RefusedException("Cannot delete category with associated inventory items.");
 
             _context.Categories.Remove(category);
             await _context.SaveChangesAsync();

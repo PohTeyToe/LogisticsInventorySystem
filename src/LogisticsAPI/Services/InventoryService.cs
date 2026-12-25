@@ -43,7 +43,7 @@ namespace LogisticsAPI.Services
             // Check for duplicate SKU
             var existing = await _unitOfWork.Inventory.GetBySkuAsync(request.SKU);
             if (existing != null)
-                throw new InvalidOperationException($"An item with SKU '{request.SKU}' already exists.");
+                throw new RefusedException($"An item with SKU '{request.SKU}' already exists.");
 
             var item = new InventoryItem
             {
@@ -122,7 +122,7 @@ namespace LogisticsAPI.Services
             if (item == null) return false;
 
             if (await _unitOfWork.Inventory.HasHistoryAsync(id))
-                throw new DeleteRefusedException("Cannot delete an item that has stock movements or purchase orders.");
+                throw new RefusedException("Cannot delete an item that has stock movements or purchase orders.");
 
             await _unitOfWork.Inventory.DeleteAsync(item);
             await _unitOfWork.SaveChangesAsync();

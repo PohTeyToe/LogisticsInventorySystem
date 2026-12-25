@@ -49,7 +49,7 @@ namespace LogisticsAPI.Services
         {
             var supplier = await _context.Suppliers.FindAsync(request.SupplierId);
             if (supplier == null)
-                throw new ArgumentException("Supplier not found.");
+                throw new RefusedException("Supplier not found.");
 
             var order = new PurchaseOrder
             {
@@ -62,7 +62,7 @@ namespace LogisticsAPI.Services
             {
                 var inventoryItem = await _context.InventoryItems.FindAsync(itemRequest.InventoryItemId);
                 if (inventoryItem == null)
-                    throw new ArgumentException($"Inventory item with ID {itemRequest.InventoryItemId} not found.");
+                    throw new RefusedException($"Inventory item with ID {itemRequest.InventoryItemId} not found.");
 
                 order.Items.Add(new PurchaseOrderItem
                 {
@@ -110,7 +110,7 @@ namespace LogisticsAPI.Services
             if (!validTransitions.ContainsKey(order.Status) ||
                 !validTransitions[order.Status].Contains(request.Status))
             {
-                throw new InvalidOperationException($"Cannot transition from '{order.Status}' to '{request.Status}'.");
+                throw new RefusedException($"Cannot transition from '{order.Status}' to '{request.Status}'.");
             }
 
             order.Status = request.Status;
@@ -123,7 +123,7 @@ namespace LogisticsAPI.Services
                     if (item.InventoryItem != null)
                     {
                         if ((long)item.InventoryItem.Quantity + item.Quantity > int.MaxValue)
-                            throw new InvalidOperationException("Delivery exceeds the maximum stock quantity.");
+                            throw new RefusedException("Delivery exceeds the maximum stock quantity.");
                         item.InventoryItem.Quantity += item.Quantity;
                         item.InventoryItem.UpdatedAt = DateTime.UtcNow;
                     }
@@ -156,7 +156,7 @@ namespace LogisticsAPI.Services
                 return false;
 
             if (order.Status == PurchaseOrderStatus.Delivered)
-                throw new InvalidOperationException("Cannot delete a delivered order.");
+                throw new RefusedException("Cannot delete a delivered order.");
 
             _context.PurchaseOrders.Remove(order);
             await _context.SaveChangesAsync();

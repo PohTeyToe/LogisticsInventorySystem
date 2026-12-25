@@ -115,7 +115,7 @@ namespace LogisticsAPI.Services
                 return false;
 
             if (warehouse.InventoryItems.Any())
-                throw new InvalidOperationException("Cannot delete warehouse with associated inventory items.");
+                throw new RefusedException("Cannot delete warehouse with associated inventory items.");
 
             _context.Warehouses.Remove(warehouse);
             await _context.SaveChangesAsync();

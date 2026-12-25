@@ -48,7 +48,7 @@ namespace LogisticsAPI.Controllers
                 var order = await _purchaseOrderService.CreateOrderAsync(request);
                 return CreatedAtAction(nameof(GetOrder), new { id = order.Id }, order);
             }
-            catch (ArgumentException ex)
+            catch (RefusedException ex)
             {
                 return BadRequest(ex.Message);
             }
@@ -66,7 +66,7 @@ namespace LogisticsAPI.Controllers
 
                 return Ok(order);
             }
-            catch (InvalidOperationException ex)
+            catch (RefusedException ex)
             {
                 return BadRequest(ex.Message);
             }
@@ -83,7 +83,7 @@ namespace LogisticsAPI.Controllers
 
                 return NoContent();
             }
-            catch (InvalidOperationException ex)
+            catch (RefusedException ex)
             {
                 return BadRequest(ex.Message);
             }

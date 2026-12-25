@@ -96,7 +96,7 @@ namespace LogisticsAPI.Services
                     {
                         Row = rowIndex,
                         Field = "General",
-                        Message = $"Unexpected error: {ex.Message}"
+                        Message = "This row could not be checked, so it was not imported. Try it again."
                     });
                     result.ErrorCount++;
                 }
