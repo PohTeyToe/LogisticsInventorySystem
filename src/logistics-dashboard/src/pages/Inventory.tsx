@@ -23,6 +23,7 @@ import { useItemMovementHistory, stockMovementKeys } from '../hooks/queries/useS
 import { invalidateStock } from '../hooks/queries/stockWrites';
 import { getInventory, getInventoryItem, deleteInventoryItem } from '../api/inventory';
 import { exportToCsv } from '../utils/exportCsv';
+import { CSV_COLUMNS, toCsvRow } from '../utils/inventoryCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
@@ -213,10 +214,7 @@ export default function Inventory() {
   const handleExportCsv = async () => {
     try {
       const allItems = await getAllItems();
-      exportToCsv('inventory.csv', exportHeaders, allItems.map((item) => [
-        item.sku, item.name, item.categoryName, item.warehouseName,
-        item.quantity, item.unitPrice, item.quantity * item.unitPrice,
-      ]));
+      exportToCsv('inventory.csv', [...CSV_COLUMNS], allItems.map(toCsvRow));
     } catch (err) {
       console.error(err);
       addToast('Failed to export inventory', 'danger');
@@ -282,15 +280,15 @@ export default function Inventory() {
                     onChange={() => bulk.toggleSelectAll(items.map((i) => i.id))}
                   />
                 </th>
-                <th>SKU</th>
+                <th className={styles.hideMobile}>SKU</th>
                 <th>Name</th>
                 <th className={styles.hideMobile}>Category</th>
                 <th className={styles.hideMobile}>Warehouse</th>
                 <th>Qty</th>
-                <th>Unit Price</th>
+                <th className={styles.hideMobile}>Unit Price</th>
                 <th className={styles.hideMobile}>Value</th>
-                <th>Status</th>
-                <th></th>
+                <th className={styles.hideMobile}>Status</th>
+                <th className={styles.actionsCell}></th>
               </tr>
             </thead>
             {loading ? (
@@ -310,21 +308,24 @@ export default function Inventory() {
                       onChange={() => bulk.toggleSelect(item.id)}
                     />
                   </td>
-                  <td className={styles.mono}>{item.sku}</td>
-                  <td className={styles.primary}>{item.name}</td>
+                  <td className={`${styles.mono} ${styles.hideMobile}`}>{item.sku}</td>
+                  <td className={`${styles.primary} ${styles.wrapMobile}`}>
+                    {item.name}
+                    <div className={`${styles.mono} ${styles.onlyMobile}`}>{item.sku}</div>
+                  </td>
                   <td className={styles.hideMobile}>{item.categoryName}</td>
                   <td className={styles.hideMobile}>{item.warehouseName}</td>
-                  <td className={styles.mono}>{item.quantity.toLocaleString()}</td>
-                  <td className={styles.mono}>{fmtCurrency(item.unitPrice)}</td>
+                  <td className={`${styles.mono} ${item.quantity <= item.reorderLevel ? styles.lowQty : ''}`}>{item.quantity.toLocaleString()}</td>
+                  <td className={`${styles.mono} ${styles.hideMobile}`}>{fmtCurrency(item.unitPrice)}</td>
                   <td className={`${styles.mono} ${styles.hideMobile}`}>{fmtCurrency(item.quantity * item.unitPrice)}</td>
-                  <td>
+                  <td className={styles.hideMobile}>
                     {item.quantity <= item.reorderLevel ? (
                       <StatusBadge variant="danger">Low Stock</StatusBadge>
                     ) : (
                       <StatusBadge variant="success">In Stock</StatusBadge>
                     )}
                   </td>
-                  <td>
+                  <td className={styles.actionsCell}>
                     <div className={styles.actions}>
                       <button className={styles.actionBtn} onClick={(e) => { e.stopPropagation(); openDetail(item); }} title="View">
                         <Eye size={14} />
@@ -376,16 +377,16 @@ export default function Inventory() {
             <FormField label="Location" value={form.location || ''} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Shelf/Bin location" />
             <FormField label="Reorder Level" type="number" value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: Number(e.target.value) })} />
             <div className={styles.selectField}>
-              <label className={styles.selectLabel}>Category</label>
-              <select className={styles.select} value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value ? Number(e.target.value) : editing!.categoryId })}>
+              <label className={styles.selectLabel} htmlFor="item-category">Category</label>
+              <select id="item-category" className={styles.select} value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value ? Number(e.target.value) : editing!.categoryId })}>
                 {/* The API returns the category and warehouse names without their ids. */}
                 {editing && editing.categoryId === undefined && <option value="">{editing.categoryName || 'None'} (unchanged)</option>}
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div className={styles.selectField}>
-              <label className={styles.selectLabel}>Warehouse</label>
-              <select className={styles.select} value={form.warehouseId ?? ''} onChange={(e) => setForm({ ...form, warehouseId: e.target.value ? Number(e.target.value) : editing!.warehouseId })}>
+              <label className={styles.selectLabel} htmlFor="item-warehouse">Warehouse</label>
+              <select id="item-warehouse" className={styles.select} value={form.warehouseId ?? ''} onChange={(e) => setForm({ ...form, warehouseId: e.target.value ? Number(e.target.value) : editing!.warehouseId })}>
                 {editing && editing.warehouseId === undefined && <option value="">{editing.warehouseName || 'None'} (unchanged)</option>}
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>

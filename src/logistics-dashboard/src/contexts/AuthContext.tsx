@@ -1,5 +1,6 @@
-import { useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback, useEffect, type ReactNode } from 'react';
 import client from '../api/client';
+import { NEW_COPY_KEY } from '../lib/demo';
 import { AuthContext, type AuthContextType, type User } from './authContextDef';
 
 export type { AuthContextType };
@@ -90,11 +91,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const startGuest = useCallback(async () => {
+    // Another tab may be faster. Both then use its copy.
+    const joinOtherTab = () => {
+      const { token, user } = getStoredAuth();
+      if (token && user) setState({ user, token, isAuthenticated: true, isLoading: false });
+      return !!token && !!user;
+    };
+    if (joinOtherTab()) return;
     const { data } = await client.post('/api/auth/guest');
+    if (joinOtherTab()) return;
     const user: User = { email: '', fullName: 'Guest', tenantId: data.tenantId, guest: true };
     storeAuth(data.token, null, user);
     setState({ user, token: data.token, isAuthenticated: true, isLoading: false });
   }, []);
+
+  // When another tab signs in as someone else, or starts a new copy, this page still shows the old data.
+  const { user } = state;
+  useEffect(() => {
+    if (!user) return;
+    const onStorage = ({ key, newValue }: StorageEvent) => {
+      // A new copy can have the number of an old one, so a guest's entry says nothing by being the same.
+      if (key !== USER_KEY || !newValue || (!user.guest && newValue === JSON.stringify(user))) return;
+      if (user.guest && getStoredAuth().user?.guest) sessionStorage.setItem(NEW_COPY_KEY, 'yes');
+      window.location.reload();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [user]);
 
   return (
     <AuthContext.Provider value={{ ...state, login, register, startGuest, logout }}>

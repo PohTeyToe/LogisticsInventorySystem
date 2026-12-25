@@ -17,11 +17,11 @@
   border-radius: 50%;
 }
 
-.in, .success, .approved, .delivered {
+.in, .success, .delivered {
   background: rgba(63, 185, 80, 0.12);
   color: var(--status-success);
 }
-.in::before, .success::before, .approved::before, .delivered::before {
+.in::before, .success::before, .delivered::before {
   background: var(--status-success);
 }
 
@@ -33,11 +33,11 @@
   background: var(--status-danger);
 }
 
-.adjustment {
+.adjustment, .approved {
   background: rgba(88, 166, 255, 0.12);
   color: var(--status-info);
 }
-.adjustment::before { background: var(--status-info); }
+.adjustment::before, .approved::before { background: var(--status-info); }
 
 .pending, .warning {
   background: var(--amber-dim);

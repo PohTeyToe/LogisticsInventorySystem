@@ -115,8 +115,10 @@ export interface Supplier {
 export interface SupplierPerformance {
   totalOrders: number;
   completedOrders: number;
-  onTimeDeliveryRate: number;
-  averageLeadTimeDays: number;
+  /** Null when no delivery had an expected date. */
+  onTimeDeliveryRate: number | null;
+  /** Null when nothing was delivered yet. */
+  averageLeadTimeDays: number | null;
   totalSpend: number;
 }
 

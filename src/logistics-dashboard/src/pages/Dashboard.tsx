@@ -1,7 +1,7 @@
-import { useCallback, useRef, useMemo, useEffect, useState } from 'react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useCallback, useRef, useMemo, useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Package, DollarSign, AlertTriangle, CheckCircle, Eye, ShoppingCart, Lock, Unlock, RotateCcw } from 'lucide-react';
+import { Package, DollarSign, AlertTriangle, ClipboardList, Eye, ShoppingCart, Lock, Unlock, RotateCcw } from 'lucide-react';
 import { useSignalRContext } from '../hooks/useSignalRContext';
 import {
   ResponsiveGridLayout, GRID_GAP, GRID_ROW_HEIGHT, growWidget, layoutsToSave, rowsForHeight, type GridLayouts, type GridLayoutItem,
@@ -13,7 +13,6 @@ import KpiCard from '../components/shared/KpiCard';
 import Card from '../components/shared/Card';
 import StatusBadge from '../components/shared/StatusBadge';
 import Button from '../components/shared/Button';
-import Sparkline from '../components/shared/Sparkline';
 import ReportNotice from '../components/shared/ReportNotice';
 import SkeletonKpiRow from '../components/shared/SkeletonKpiRow';
 import SkeletonTable from '../components/shared/SkeletonTable';
@@ -21,7 +20,7 @@ import ActivityFeed from '../components/shared/ActivityFeed';
 import InventoryHeatmap from '../components/shared/InventoryHeatmap';
 import NotificationCenter from '../components/shared/NotificationCenter';
 import { useAnimatedCounter } from '../hooks/useAnimatedCounter';
-import { useSparklineData } from '../hooks/useSparklineData';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useNotifications } from '../hooks/useNotifications';
 import { useToast } from '../hooks/useToastSimple';
 import ToastContainer from '../components/shared/ToastContainer';
@@ -34,43 +33,46 @@ import {
   useDashboardInventory,
   useDashboardCategories,
 } from '../hooks/queries/useDashboardQueries';
-import { formatCurrency, formatCurrencyCounter as settingsFmtCounter } from '../hooks/useSettings';
+import { formatCurrency, formatCurrencyAxis, formatCurrencyCounter } from '../hooks/useSettings';
+import { movementQuantity, movementTime } from '../utils/movement';
+import { orderNumber } from '../utils/orderNumber';
 import { isAffected, reportFigure, reportTitle, useReportState } from '../utils/reportState';
 import type { PurchaseOrderStatus } from '../types';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer as RechartsContainer } from 'recharts';
 import styles from './Dashboard.module.css';
 
-const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout';
+const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout-v2'; // The first version saved heights that cut the cards off.
 const LOCK_STORAGE_KEY = 'logistics-dashboard-locked';
 const DRAG_HANDLE_HEIGHT = 4; // As in Dashboard.module.css. Counted when locked too, so that unlocking moves nothing.
 
+// Rows high enough for what the cards show at first.
 const DEFAULT_LAYOUTS: GridLayouts = {
   lg: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 5, h: 7, minW: 3, minH: 4 },
-    { i: 'warehouses', x: 5, y: 3, w: 4, h: 7, minW: 2, minH: 4 },
-    { i: 'activity', x: 9, y: 3, w: 3, h: 7, minW: 2, minH: 4 },
-    { i: 'chart', x: 0, y: 10, w: 6, h: 7, minW: 3, minH: 5 },
-    { i: 'pipeline', x: 6, y: 10, w: 6, h: 7, minW: 3, minH: 5 },
-    { i: 'heatmap', x: 0, y: 17, w: 12, h: 6, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 6, h: 9, minW: 3, minH: 4 },
+    { i: 'warehouses', x: 6, y: 3, w: 3, h: 9, minW: 2, minH: 4 },
+    { i: 'activity', x: 9, y: 3, w: 3, h: 9, minW: 2, minH: 4 },
+    { i: 'chart', x: 0, y: 12, w: 6, h: 8, minW: 3, minH: 5 },
+    { i: 'pipeline', x: 6, y: 12, w: 6, h: 8, minW: 3, minH: 5 },
+    { i: 'heatmap', x: 0, y: 20, w: 12, h: 11, minH: 4 },
   ],
   md: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 12, h: 7, minH: 4 },
-    { i: 'warehouses', x: 0, y: 10, w: 6, h: 7, minW: 2, minH: 4 },
-    { i: 'activity', x: 6, y: 10, w: 6, h: 7, minW: 2, minH: 4 },
-    { i: 'chart', x: 0, y: 17, w: 6, h: 7, minW: 3, minH: 5 },
-    { i: 'pipeline', x: 6, y: 17, w: 6, h: 7, minW: 3, minH: 5 },
-    { i: 'heatmap', x: 0, y: 24, w: 12, h: 6, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 12, h: 8, minH: 4 },
+    { i: 'warehouses', x: 0, y: 11, w: 6, h: 9, minW: 2, minH: 4 },
+    { i: 'activity', x: 6, y: 11, w: 6, h: 9, minW: 2, minH: 4 },
+    { i: 'chart', x: 0, y: 20, w: 6, h: 8, minW: 3, minH: 5 },
+    { i: 'pipeline', x: 6, y: 20, w: 6, h: 8, minW: 3, minH: 5 },
+    { i: 'heatmap', x: 0, y: 28, w: 12, h: 11, minH: 4 },
   ],
   sm: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 5, minH: 3 },
-    { i: 'movements', x: 0, y: 5, w: 12, h: 7, minH: 4 },
-    { i: 'warehouses', x: 0, y: 12, w: 12, h: 7, minH: 4 },
-    { i: 'activity', x: 0, y: 19, w: 12, h: 7, minH: 4 },
-    { i: 'chart', x: 0, y: 26, w: 12, h: 7, minH: 5 },
-    { i: 'pipeline', x: 0, y: 33, w: 12, h: 7, minH: 5 },
-    { i: 'heatmap', x: 0, y: 40, w: 12, h: 6, minH: 4 },
+    { i: 'movements', x: 0, y: 5, w: 12, h: 8, minH: 4 },
+    { i: 'warehouses', x: 0, y: 13, w: 12, h: 9, minH: 4 },
+    { i: 'activity', x: 0, y: 22, w: 12, h: 9, minH: 4 },
+    { i: 'chart', x: 0, y: 31, w: 12, h: 8, minH: 5 },
+    { i: 'pipeline', x: 0, y: 39, w: 12, h: 8, minH: 5 },
+    { i: 'heatmap', x: 0, y: 47, w: 12, h: 11, minH: 4 },
   ],
 };
 
@@ -92,10 +94,11 @@ function loadLocked(): boolean {
 
 const fmt = (n: number) => n.toLocaleString();
 const fmtCurrency = (n: number) => formatCurrency(n, 0);
-const fmtCurrencyCounter = (n: number) => settingsFmtCounter(n);
+
+/** A gap already has its own note, which says why there is no figure. */
+const withNote = (figure: ReturnType<typeof reportFigure>, note: string) => ('note' in figure ? figure : { ...figure, note });
 
 export default function Dashboard() {
-  const { onSearchClick } = useOutletContext<{ onSearchClick?: () => void }>();
   const navigate = useNavigate();
   const { toasts, addToast, dismiss } = useToast();
   const toastRef = useRef(addToast);
@@ -104,6 +107,8 @@ export default function Dashboard() {
   // Grid layout state
   const [layouts, setLayouts] = useState<GridLayouts>(loadLayouts);
   const [locked, setLocked] = useState(loadLocked);
+  // Where the sidebar goes away, the cards follow each other at their own height, and there is nothing to arrange.
+  const stacked = useMediaQuery('(max-width: 1024px)');
 
   // The summary cards stack on a narrow window and get taller with a note or larger text, so a number of rows that is
   // set in advance cuts them off. Their widget is shown at least as high as they are now. What is saved stays the user's.
@@ -150,14 +155,15 @@ export default function Dashboard() {
   const { data: inventoryData } = inventoryQuery;
   const { data: categories = [] } = useDashboardCategories();
 
-  const inventoryItems = useMemo(() => inventoryData?.items ?? [], [inventoryData]);
+  const inventoryItems = inventoryData?.rows ?? [];
   const valuation = useReportState(valuationQuery);
   const alerts = useReportState(lowStockQuery);
   const loading = valuation.gap === 'Loading';
   // Why a list is not there yet. Without it, an empty list would look like a real one.
   const movementsGap = useReportState(movementsQuery).gap;
   const warehousesGap = useReportState(warehousesQuery).gap;
-  const ordersGap = useReportState(ordersQuery).gap;
+  const orderList = useReportState(ordersQuery);
+  const ordersGap = orderList.gap;
   const inventoryGap = useReportState(inventoryQuery).gap;
 
   // SignalR: real-time updates — invalidate React Query caches on server events
@@ -207,9 +213,7 @@ export default function Dashboard() {
 
   // Stable formatters for animated counters (avoid new refs each render)
   const fmtItems = useCallback((n: number) => fmt(Math.round(n)), []);
-  const fmtValue = useCallback((n: number) => fmtCurrencyCounter(n), []);
   const fmtCount = useCallback((n: number) => String(Math.round(n)), []);
-  const fmtPercent = useCallback((n: number) => `${n.toFixed(1)}%`, []);
 
   // Animated counters
   const totalItems = useAnimatedCounter({
@@ -219,7 +223,7 @@ export default function Dashboard() {
   });
   const totalValue = useAnimatedCounter({
     target: report?.totalValue || 0,
-    formatter: fmtValue,
+    formatter: formatCurrencyCounter,
     enabled: !loading,
   });
   const lowStockCounter = useAnimatedCounter({
@@ -228,31 +232,13 @@ export default function Dashboard() {
     enabled: !loading,
     duration: 800,
   });
-  const computedFillRate = useMemo(() => {
-    const deliveredOrders = orders.filter((o) => o.status === 'Delivered');
-    if (deliveredOrders.length > 0 && orders.length > 0) {
-      const totalDelivered = deliveredOrders.reduce((sum, o) => sum + (o.items?.length || 0), 0);
-      const totalOrdered = orders.reduce((sum, o) => sum + (o.items?.length || 0), 0);
-      return totalOrdered > 0 ? (totalDelivered / totalOrdered) * 100 : 0;
-    }
-    if (inventoryItems.length > 0) {
-      const inStock = inventoryItems.filter((i) => i.quantity > 0).length;
-      return (inStock / inventoryItems.length) * 100;
-    }
-    return 0;
-  }, [orders, inventoryItems]);
-
-  const fillRate = useAnimatedCounter({
-    target: computedFillRate,
-    formatter: fmtPercent,
+  const openOrders = orders.filter((o) => ['Pending', 'Approved', 'Shipped'].includes(o.status));
+  const openOrderCounter = useAnimatedCounter({
+    target: openOrders.length,
+    formatter: fmtCount,
     enabled: !loading,
+    duration: 800,
   });
-
-  // Sparkline data
-  const sparkItems = useSparklineData({ currentValue: report?.totalItems || 0, seed: 'totalItems' });
-  const sparkValue = useSparklineData({ currentValue: report?.totalValue || 0, seed: 'totalValue' });
-  const sparkAlerts = useSparklineData({ currentValue: lowStock.length, seed: 'lowStock' });
-  const sparkFillRate = useSparklineData({ currentValue: computedFillRate, seed: 'fillRate', volatility: 0.05 });
 
   const { notifications, markRead, markAllRead, dismissNotification } = useNotifications({
     lowStock,
@@ -283,16 +269,147 @@ export default function Dashboard() {
     ? `Last updated: ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
     : '';
 
+  const widgets: { key: string; className?: string; content: ReactNode }[] = [
+    {
+      key: 'kpi',
+      className: styles.kpiWidget,
+      content: loading ? <SkeletonKpiRow /> : (
+        <div className={styles.kpiRow} ref={kpiRowRef}>
+          <KpiCard {...withNote(reportFigure('Total Items', valuation, totalItems), `in ${chartData.length} ${chartData.length === 1 ? 'category' : 'categories'}`)} icon={<Package size={18} />} variant="teal" delay={50} />
+          <KpiCard {...withNote(reportFigure('Inventory Value', valuation, totalValue), 'Quantity in stock × unit price')} icon={<DollarSign size={18} />} variant="blue" delay={100} />
+          <KpiCard {...withNote(reportFigure('Low Stock Alerts', alerts, lowStockCounter), 'At or below the reorder level')} icon={<AlertTriangle size={18} />} variant="amber" delay={150} />
+          <KpiCard {...withNote(reportFigure('Open Purchase Orders', orderList, openOrderCounter), `${fmtCurrency(openOrders.reduce((sum, o) => sum + o.totalAmount, 0))} not delivered yet`)} icon={<ClipboardList size={18} />} variant="green" delay={200} />
+        </div>
+      ),
+    },
+    {
+      key: 'movements',
+      content: loading ? (
+        <Card title="Recent Stock Movements" noPadding><SkeletonTable rows={5} cols={6} standalone /></Card>
+      ) : (
+        <Card title="Recent Stock Movements" noPadding>
+          <table className={styles.dataTable}>
+            <thead><tr><th className={styles.wideOnly}>Time</th><th>Item</th><th className={styles.wideOnly}>SKU</th><th>Type</th><th>Qty</th><th className={styles.wideOnly}>Reason</th></tr></thead>
+            <tbody>
+              {movements.length === 0 && <tr><td colSpan={6} className={styles.empty}>{movementsGap ?? 'No recent movements'}</td></tr>}
+              {movements.map((m) => (
+                <tr key={m.id}>
+                  <td className={`${styles.mono} ${styles.wideOnly}`}>{movementTime(m.timestamp)}</td>
+                  <td className={`${styles.primaryText} ${styles.wrapMobile}`}>{m.itemName}</td>
+                  <td className={`${styles.mono} ${styles.wideOnly}`}>{m.itemSku}</td>
+                  <td><StatusBadge variant={m.type === 'IN' ? 'in' : m.type === 'OUT' ? 'out' : 'adjustment'}>{m.type}</StatusBadge></td>
+                  <td className={styles.mono}>{movementQuantity(m)}</td>
+                  <td className={styles.wideOnly}>{m.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      ),
+    },
+    {
+      key: 'warehouses',
+      content: (
+        <Card title="Warehouse Utilization" noPadding>
+          <div className={styles.warehouseList}>
+            {warehouses.map((w) => {
+              const pct = Math.round(w.utilizationPercentage || 0);
+              const level = pct > 85 ? 'high' : pct > 60 ? 'mid' : 'low';
+              return (
+                <div key={w.id} className={styles.warehouseItem} onClick={() => navigate('/warehouses')}>
+                  <div className={styles.warehouseHeader}>
+                    <span className={styles.warehouseName}>{w.name}</span>
+                    <span className={styles.mono}>{w.itemCount || 0} items</span>
+                  </div>
+                  <div className={styles.utilBar} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${w.name} utilization`}>
+                    <div className={`${styles.utilFill} ${styles[level]}`} style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className={styles.warehouseMeta}>
+                    <span>{w.isActive ? 'Active' : 'Inactive'}</span>
+                    <span>{pct}% utilized</span>
+                  </div>
+                </div>
+              );
+            })}
+            {warehouses.length === 0 && <div className={styles.emptyState}>{warehousesGap ?? 'No warehouses configured'}</div>}
+          </div>
+        </Card>
+      ),
+    },
+    {
+      key: 'activity',
+      content: (
+        <Card title="Activity Feed" noPadding><ActivityFeed movements={movements} orders={orders} maxItems={5} emptyText={movementsGap ?? ordersGap} /></Card>
+      ),
+    },
+    {
+      key: 'chart',
+      content: (
+        <Card title={reportTitle('Inventory Value by Category', valuation)}>
+          {chartData.length > 0 ? (
+            <RechartsContainer width="100%" height={240}>
+              <BarChart data={chartData} layout="vertical">
+                <XAxis type="number" tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} tickFormatter={formatCurrencyAxis} />
+                <YAxis type="category" dataKey="name" width={85} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: 'var(--text-primary)' }} formatter={(value) => [fmtCurrency(Number(value)), 'Value']} />
+                <Bar dataKey="value" fill="var(--chart-color-1)" radius={[0, 3, 3, 0]} />
+              </BarChart>
+            </RechartsContainer>
+          ) : <div className={styles.emptyState}>{valuation.gap ?? 'No category data available'}</div>}
+        </Card>
+      ),
+    },
+    {
+      key: 'pipeline',
+      content: (
+        <Card title="Purchase Order Pipeline" noPadding>
+          <div className={styles.pipeline}>
+            {(['Pending', 'Approved', 'Shipped', 'Delivered'] as PurchaseOrderStatus[]).map((status) => (
+              <div key={status} className={`${styles.pipelineStage} ${styles[`stage${status}`]}`} onClick={() => navigate(`/purchase-orders?status=${status}`)}>
+                <div className={styles.pipelineCount}>{ordersGap ? '–' : pipelineCounts[status] || 0}</div>
+                <div className={styles.pipelineLabel}>{status}</div>
+              </div>
+            ))}
+          </div>
+          <table className={styles.dataTable}>
+            <thead><tr><th>PO Number</th><th>Supplier</th><th>Status</th><th>Total</th></tr></thead>
+            <tbody>
+              {orders.slice(0, 3).map((o) => (
+                <tr key={o.id}>
+                  <td className={`${styles.mono} ${styles.primaryText}`}>{orderNumber(o.id)}</td>
+                  <td className={styles.wrapMobile}>{o.supplierName}</td>
+                  <td><StatusBadge variant={o.status.toLowerCase() as 'pending' | 'approved' | 'shipped' | 'delivered'}>{o.status}</StatusBadge></td>
+                  <td className={styles.mono}>{fmtCurrency(o.totalAmount)}</td>
+                </tr>
+              ))}
+              {orders.length === 0 && <tr><td colSpan={4} className={styles.empty}>{ordersGap ?? 'No purchase orders'}</td></tr>}
+            </tbody>
+          </table>
+        </Card>
+      ),
+    },
+    {
+      key: 'heatmap',
+      content: (
+        <Card title="Inventory Heatmap">
+          {inventoryItems.length > 0 && categories.length > 0 && warehouses.length > 0
+            ? <InventoryHeatmap items={inventoryItems} categories={categories} warehouses={warehouses} />
+            : <div className={styles.emptyState}>{inventoryGap ?? 'No items yet'}</div>}
+        </Card>
+      ),
+    },
+  ];
+
   return (
     <>
-      <Header title="Operations Dashboard" connection={signalRStatus} subtitle={lastUpdatedStr} onSearchClick={onSearchClick} notificationSlot={notificationSlot} />
+      <Header title="Operations Dashboard" connection={signalRStatus} subtitle={lastUpdatedStr} notificationSlot={notificationSlot} />
       <main className={styles.content}>
         <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />
         {lowStock.length > 0 && (
           <div className={styles.alertBar} role="alert">
             <AlertTriangle size={18} className={styles.alertIcon} />
             <div className={styles.alertText}>
-              <strong>{lowStock.length} items</strong> are below reorder threshold.
+              <strong>{lowStock.length} {lowStock.length === 1 ? 'item' : 'items'}</strong> at or below the reorder level.
             </div>
             <Button variant="danger" size="sm" onClick={() => navigate('/reports')}>Review Alerts</Button>
           </div>
@@ -303,29 +420,31 @@ export default function Dashboard() {
             <table className={styles.dataTable}>
               <thead>
                 <tr>
-                  <th>SKU</th>
+                  <th className={styles.hideMobile}>SKU</th>
                   <th>Item</th>
-                  <th>Warehouse</th>
+                  <th className={styles.hideMobile}>Warehouse</th>
                   <th>Current Qty</th>
-                  <th>Reorder Level</th>
+                  <th className={styles.hideMobile}>Reorder Level</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {lowStock.slice(0, 5).map((item) => (
                   <tr key={item.itemId}>
-                    <td className={styles.mono}>{item.sku}</td>
-                    <td className={styles.primaryText}>{item.name}</td>
-                    <td>{item.warehouseName}</td>
+                    <td className={`${styles.mono} ${styles.hideMobile}`}>{item.sku}</td>
+                    <td className={`${styles.primaryText} ${styles.wrapMobile}`}>{item.name}</td>
+                    <td className={styles.hideMobile}>{item.warehouseName}</td>
                     <td className={styles.mono}>
                       <StatusBadge variant="out">{item.currentQuantity}</StatusBadge>
                     </td>
-                    <td className={styles.mono}>{item.reorderLevel}</td>
+                    <td className={`${styles.mono} ${styles.hideMobile}`}>{item.reorderLevel}</td>
                     <td>
                       <div className={styles.alertActions}>
-                        <Button variant="ghost" size="sm" onClick={() => navigate(`/inventory?search=${encodeURIComponent(item.sku)}`)}>
-                          <Eye size={13} /> View
-                        </Button>
+                        <span className={styles.hideMobile}>
+                          <Button variant="ghost" size="sm" onClick={() => navigate(`/inventory?search=${encodeURIComponent(item.sku)}`)}>
+                            <Eye size={13} /> View
+                          </Button>
+                        </span>
                         <Button variant="primary" size="sm" onClick={() => navigate(`/purchase-orders?item=${item.itemId}&quantity=${Math.max(1, item.reorderLevel - item.currentQuantity)}`)}>
                           <ShoppingCart size={13} /> Create PO
                         </Button>
@@ -338,157 +457,46 @@ export default function Dashboard() {
           </Card>
         )}
 
-        <div className={styles.gridControls}>
-          <Button variant="ghost" size="sm" onClick={handleToggleLock} title={locked ? 'Unlock layout to drag and resize widgets' : 'Lock layout'}>
-            {locked ? <Lock size={14} /> : <Unlock size={14} />}
-            {locked ? 'Unlock Layout' : 'Lock Layout'}
-          </Button>
-          {!locked && (
-            <Button variant="ghost" size="sm" onClick={handleResetLayout}>
-              <RotateCcw size={14} /> Reset Layout
-            </Button>
-          )}
-        </div>
-
-        <ResponsiveGridLayout
-          className={`${styles.gridLayout} ${locked ? styles.gridLocked : ''}`}
-          layouts={shownLayouts}
-          breakpoints={{ lg: 1200, md: 996, sm: 0 }}
-          cols={{ lg: 12, md: 12, sm: 12 }}
-          rowHeight={GRID_ROW_HEIGHT}
-          isDraggable={!locked}
-          isResizable={!locked}
-          onLayoutChange={handleLayoutChange}
-          draggableHandle={`.${styles.widgetDragHandle}`}
-          compactType="vertical"
-          margin={[GRID_GAP, GRID_GAP]}
-        >
-          <div key="kpi" className={`${styles.gridWidget} ${styles.kpiWidget}`}>
-            <div className={styles.widgetDragHandle} />
-            {loading ? <SkeletonKpiRow /> : (
-              <div className={styles.kpiRow} ref={kpiRowRef}>
-                <KpiCard {...reportFigure('Total Items', valuation, totalItems)} icon={<Package size={18} />} variant="teal" sparkline={!valuation.gap && <Sparkline data={sparkItems} color="var(--chart-color-1)" filled />} delay={50} />
-                <KpiCard {...reportFigure('Inventory Value', valuation, totalValue)} icon={<DollarSign size={18} />} variant="blue" sparkline={!valuation.gap && <Sparkline data={sparkValue} color="var(--chart-color-2)" filled />} delay={100} />
-                <KpiCard {...reportFigure('Low Stock Alerts', alerts, lowStockCounter)} icon={<AlertTriangle size={18} />} variant="amber" sparkline={!alerts.gap && <Sparkline data={sparkAlerts} color="var(--chart-color-3)" filled />} delay={150} />
-                <KpiCard {...reportFigure('Order Fill Rate', { gap: ordersGap ?? inventoryGap, outdated: false }, fillRate)} icon={<CheckCircle size={18} />} variant="green" sparkline={!ordersGap && !inventoryGap && <Sparkline data={sparkFillRate} color="var(--chart-color-4)" filled />} delay={200} />
-              </div>
-            )}
+        {stacked ? (
+          <div className={styles.stack}>
+            {widgets.map(({ key, className, content }) => <div key={key} className={className}>{content}</div>)}
           </div>
+        ) : (
+          <>
+            <div className={styles.gridControls}>
+              <Button variant="ghost" size="sm" onClick={handleToggleLock} title={locked ? 'Unlock layout to drag and resize widgets' : 'Lock layout'}>
+                {locked ? <Lock size={14} /> : <Unlock size={14} />}
+                {locked ? 'Unlock Layout' : 'Lock Layout'}
+              </Button>
+              {!locked && (
+                <Button variant="ghost" size="sm" onClick={handleResetLayout}>
+                  <RotateCcw size={14} /> Reset Layout
+                </Button>
+              )}
+            </div>
 
-          <div key="movements" className={styles.gridWidget}>
-            <div className={styles.widgetDragHandle} />
-            {loading ? (
-              <Card title="Recent Stock Movements" count="24h" noPadding><SkeletonTable rows={5} cols={6} standalone /></Card>
-            ) : (
-              <Card title="Recent Stock Movements" count="24h" noPadding>
-                <table className={styles.dataTable}>
-                  <thead><tr><th>Time</th><th>Item</th><th>SKU</th><th>Type</th><th>Qty</th><th>Reason</th></tr></thead>
-                  <tbody>
-                    {movements.length === 0 && <tr><td colSpan={6} className={styles.empty}>{movementsGap ?? 'No recent movements'}</td></tr>}
-                    {movements.map((m) => (
-                      <tr key={m.id}>
-                        <td className={styles.mono}>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-                        <td className={styles.primaryText}>{m.itemName}</td>
-                        <td className={styles.mono}>{m.itemSku}</td>
-                        <td><StatusBadge variant={m.type === 'IN' ? 'in' : m.type === 'OUT' ? 'out' : 'adjustment'}>{m.type}</StatusBadge></td>
-                        <td className={styles.mono}>{m.type === 'IN' ? '+' : m.type === 'OUT' ? '-' : '±'}{m.quantity}</td>
-                        <td>{m.reason}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Card>
-            )}
-          </div>
-
-          <div key="warehouses" className={styles.gridWidget}>
-            <div className={styles.widgetDragHandle} />
-            <Card title="Warehouse Utilization" noPadding>
-              <div className={styles.warehouseList}>
-                {warehouses.map((w) => {
-                  const pct = Math.round(w.utilizationPercentage || 0);
-                  const level = pct > 85 ? 'high' : pct > 60 ? 'mid' : 'low';
-                  return (
-                    <div key={w.id} className={styles.warehouseItem} onClick={() => navigate('/warehouses')}>
-                      <div className={styles.warehouseHeader}>
-                        <span className={styles.warehouseName}>{w.name}</span>
-                        <span className={styles.mono}>{w.itemCount || 0} items</span>
-                      </div>
-                      <div className={styles.utilBar} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${w.name} utilization`}>
-                        <div className={`${styles.utilFill} ${styles[level]}`} style={{ width: `${pct}%` }} />
-                      </div>
-                      <div className={styles.warehouseMeta}>
-                        <span>{w.isActive ? 'Active' : 'Inactive'}</span>
-                        <span>{pct}% utilized</span>
-                      </div>
-                    </div>
-                  );
-                })}
-                {warehouses.length === 0 && <div className={styles.emptyState}>{warehousesGap ?? 'No warehouses configured'}</div>}
-              </div>
-            </Card>
-          </div>
-
-          <div key="activity" className={styles.gridWidget}>
-            <div className={styles.widgetDragHandle} />
-            <Card title="Activity Feed" noPadding><ActivityFeed movements={movements} orders={orders} emptyText={movementsGap ?? ordersGap} /></Card>
-          </div>
-
-          <div key="chart" className={styles.gridWidget}>
-            <div className={styles.widgetDragHandle} />
-            <Card title={reportTitle('Inventory Value by Category', valuation)}>
-              {chartData.length > 0 ? (
-                <RechartsContainer width="100%" height={180}>
-                  <BarChart data={chartData}>
-                    <XAxis dataKey="name" tickFormatter={(name: string) => name.split(' ')[0]} tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
-                    <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: 'var(--text-primary)' }} formatter={(value) => [fmtCurrency(Number(value)), 'Value']} />
-                    <Bar dataKey="value" fill="var(--chart-color-1)" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </RechartsContainer>
-              ) : <div className={styles.emptyState}>{valuation.gap ?? 'No category data available'}</div>}
-            </Card>
-          </div>
-
-          <div key="pipeline" className={styles.gridWidget}>
-            <div className={styles.widgetDragHandle} />
-            <Card title="Purchase Order Pipeline" noPadding>
-              <div className={styles.pipeline}>
-                {(['Pending', 'Approved', 'Shipped', 'Delivered'] as PurchaseOrderStatus[]).map((status) => (
-                  <div key={status} className={`${styles.pipelineStage} ${styles[`stage${status}`]}`} onClick={() => navigate(`/purchase-orders?status=${status}`)}>
-                    <div className={styles.pipelineCount}>{ordersGap ? '–' : pipelineCounts[status] || 0}</div>
-                    <div className={styles.pipelineLabel}>{status}</div>
-                  </div>
-                ))}
-              </div>
-              <table className={styles.dataTable}>
-                <thead><tr><th>PO Number</th><th>Supplier</th><th>Status</th><th>Total</th></tr></thead>
-                <tbody>
-                  {orders.slice(0, 3).map((o) => (
-                    <tr key={o.id}>
-                      <td className={`${styles.mono} ${styles.primaryText}`}>PO-{String(o.id).padStart(4, '0')}</td>
-                      <td>{o.supplierName}</td>
-                      <td><StatusBadge variant={o.status.toLowerCase() as 'pending' | 'approved' | 'shipped' | 'delivered'}>{o.status}</StatusBadge></td>
-                      <td className={styles.mono}>{fmtCurrency(o.totalAmount)}</td>
-                    </tr>
-                  ))}
-                  {orders.length === 0 && <tr><td colSpan={4} className={styles.empty}>{ordersGap ?? 'No purchase orders'}</td></tr>}
-                </tbody>
-              </table>
-            </Card>
-          </div>
-
-          <div key="heatmap" className={styles.gridWidget}>
-            <div className={styles.widgetDragHandle} />
-            {!loading && inventoryItems.length > 0 && categories.length > 0 && warehouses.length > 0 ? (
-              <Card title="Inventory Heatmap">
-                <InventoryHeatmap items={inventoryItems} categories={categories} warehouses={warehouses} onCellClick={() => navigate('/inventory')} />
-              </Card>
-            ) : (
-              <Card title="Inventory Heatmap"><div className={styles.emptyState}>Loading heatmap data...</div></Card>
-            )}
-          </div>
-        </ResponsiveGridLayout>
+            <ResponsiveGridLayout
+              className={`${styles.gridLayout} ${locked ? styles.gridLocked : ''}`}
+              layouts={shownLayouts}
+              breakpoints={{ lg: 1200, md: 996, sm: 0 }}
+              cols={{ lg: 12, md: 12, sm: 12 }}
+              rowHeight={GRID_ROW_HEIGHT}
+              isDraggable={!locked}
+              isResizable={!locked}
+              onLayoutChange={handleLayoutChange}
+              draggableHandle={`.${styles.widgetDragHandle}`}
+              compactType="vertical"
+              margin={[GRID_GAP, GRID_GAP]}
+            >
+              {widgets.map(({ key, className = '', content }) => (
+                <div key={key} className={`${styles.gridWidget} ${className}`}>
+                  <div className={styles.widgetDragHandle} />
+                  {content}
+                </div>
+              ))}
+            </ResponsiveGridLayout>
+          </>
+        )}
       </main>
       <ToastContainer toasts={toasts} dismiss={dismiss} />
     </>

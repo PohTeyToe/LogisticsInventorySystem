@@ -1,5 +1,8 @@
 import { useState, useMemo, useCallback } from 'react';
 import type { LowStockAlert, PurchaseOrder, StockMovement } from '../types';
+import { movementQuantity } from '../utils/movement';
+import { orderNumber } from '../utils/orderNumber';
+import { formatCurrency } from './useSettings';
 import type { Notification } from '../components/shared/NotificationCenter';
 
 interface UseNotificationsOptions {
@@ -13,15 +16,16 @@ function buildNotifications(
   orders: PurchaseOrder[],
   movements: StockMovement[],
 ): Notification[] {
-  const notifications: Notification[] = [];
+  // What is low now comes first. Everything else has a time.
+  const current: Notification[] = [];
+  const dated: (Notification & { timestamp: string })[] = [];
 
   for (const alert of lowStock) {
-    notifications.push({
+    current.push({
       id: `low-stock-${alert.itemId}`,
       type: 'warning',
       title: `Low stock: ${alert.name}`,
       message: `${alert.currentQuantity}/${alert.reorderLevel} units remaining at ${alert.warehouseName}`,
-      timestamp: new Date().toISOString(),
       read: false,
     });
   }
@@ -31,11 +35,11 @@ function buildNotifications(
       : order.status === 'Delivered' ? 'success' as const
       : 'info' as const;
 
-    notifications.push({
+    dated.push({
       id: `po-${order.id}`,
       type,
-      title: `PO-${order.id} ${order.status}`,
-      message: `${order.supplierName} — $${order.totalAmount.toLocaleString()}`,
+      title: `${orderNumber(order.id)} ordered`,
+      message: `${order.supplierName} — ${formatCurrency(order.totalAmount)}, now ${order.status.toLowerCase()}`,
       timestamp: order.orderDate,
       read: false,
     });
@@ -47,21 +51,18 @@ function buildNotifications(
       : movement.type === 'OUT' ? 'Stock Out'
       : 'Adjustment';
 
-    notifications.push({
+    dated.push({
       id: `mov-${movement.id}`,
       type,
       title: `${label}: ${movement.itemName}`,
-      message: `${movement.quantity} units — ${movement.reason || movement.itemSku}`,
+      message: `${movementQuantity(movement)} units — ${movement.reason || movement.itemSku}`,
       timestamp: movement.timestamp,
       read: false,
     });
   }
 
-  notifications.sort(
-    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-  );
-
-  return notifications.slice(0, 20);
+  dated.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  return [...current, ...dated].slice(0, 20);
 }
 
 export function useNotifications({ lowStock, orders, movements }: UseNotificationsOptions) {

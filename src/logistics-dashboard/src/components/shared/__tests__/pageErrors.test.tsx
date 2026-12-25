@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 const pages = vi.hoisted(() => ({ settings: 0, items: 0, itemsFail: false }))
 
 vi.mock('../../../contexts/SignalRContext', () => ({ SignalRProvider: ({ children }: { children: ReactNode }) => children }))
-vi.mock('../../../api/client', () => ({ default: { get: async () => ({ data: [] }) }, getTenantId: () => '1' }))
+vi.mock('../../../api/client', () => ({ default: { get: async () => ({ data: [] }) } }))
 vi.mock('../../../pages/Settings', () => ({ default: () => { pages.settings++; throw new Error('Synthetic fault') } }))
 vi.mock('../../../pages/Inventory', () => ({
   default: () => {

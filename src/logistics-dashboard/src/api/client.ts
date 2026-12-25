@@ -1,4 +1,5 @@
 import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { NEW_COPY_KEY } from '../lib/demo';
 import { convertKeysToCamelCase } from '../utils/caseConverter';
 
 // In dev mode, use relative URL so requests go through Vite's proxy (avoids CORS).
@@ -25,6 +26,7 @@ client.interceptors.request.use((config) => {
   const token = localStorage.getItem('auth_token');
   if (token) {
     config.headers['Authorization'] = `Bearer ${token}`;
+    visitsAsGuest = isGuest();
   }
 
   return config;
@@ -49,13 +51,17 @@ client.interceptors.response.use(
   }
 );
 
+/** Whose sign-in this tab sent last. Kept here, because another tab may have cleared the stored one. */
+let visitsAsGuest = false;
+
 /** Shared by all requests that are refused at the same time, because the API takes a refresh token once. */
 let renewal: Promise<boolean> | undefined;
 
 /** Gets a new token for an expired one. Without one, it ends the sign-in, unless the API could not be reached. */
 async function renew(refused: string): Promise<boolean> {
   const token = localStorage.getItem('auth_token');
-  if (token && refused !== `Bearer ${token}`) return true; // Renewed since, perhaps in another tab.
+  // Dealt with since, perhaps in another tab: renewed, or cleared, and then the page is about to change.
+  if (refused !== (token ? `Bearer ${token}` : 'undefined')) return token !== null;
   const refreshToken = localStorage.getItem('auth_refresh_token');
   if (!refreshToken) return signInAgain();
   try {
@@ -72,11 +78,12 @@ async function renew(refused: string): Promise<boolean> {
 }
 
 function signInAgain() {
-  const guest = isGuest();
   ['auth_token', 'auth_refresh_token', 'auth_user', 'tenantId'].forEach((key) => localStorage.removeItem(key));
   // A guest has nothing to sign in with. Loading the page again starts a new visit.
-  if (guest) window.location.reload();
-  else window.location.href = '/login';
+  if (visitsAsGuest) {
+    sessionStorage.setItem(NEW_COPY_KEY, 'yes');
+    window.location.reload();
+  } else window.location.href = '/login';
   return false;
 }
 
@@ -89,7 +96,3 @@ function isGuest(): boolean {
 }
 
 export default client;
-
-export function getTenantId(): string {
-  return localStorage.getItem('tenantId') || DEFAULT_TENANT;
-}

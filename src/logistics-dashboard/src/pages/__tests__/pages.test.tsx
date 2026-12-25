@@ -69,7 +69,6 @@ vi.mock('../../api/client', () => ({
     put: vi.fn().mockResolvedValue({ data: {} }),
     delete: vi.fn().mockResolvedValue({}),
   },
-  getTenantId: vi.fn().mockReturnValue('1'),
 }))
 
 // Mock recharts to avoid SVG rendering issues in jsdom
@@ -94,6 +93,7 @@ vi.mock('recharts', () => ({
 
 import { getInventory } from '../../api/inventory'
 import type { InventoryItem } from '../../types'
+import { AuthProvider } from '../../contexts/AuthContext'
 import Dashboard from '../Dashboard'
 import Inventory from '../Inventory'
 import Analytics from '../Analytics'
@@ -181,7 +181,7 @@ describe('Page smoke tests', () => {
   })
 
   it('Settings renders without crashing', async () => {
-    renderInRouter(<Settings />)
+    renderInRouter(<AuthProvider><Settings /></AuthProvider>)
     expect(await screen.findByText('Settings')).toBeInTheDocument()
   })
 

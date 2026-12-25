@@ -89,6 +89,17 @@ export default function CsvImport() {
             )}
           </div>
 
+          <dl className={styles.columnHelp}>
+            <dt>Required columns</dt>
+            <dd><code>SKU</code> <code>Name</code> <code>Quantity</code> <code>UnitPrice</code></dd>
+            <dt>Optional columns</dt>
+            <dd><code>Description</code> <code>Category</code> <code>Warehouse</code> <code>Location</code></dd>
+          </dl>
+          <p className={styles.uploadHint}>
+            A row with a known SKU updates that item, and any other row adds one. A category or warehouse has to exist already.
+            The CSV export on the Items page has these columns.
+          </p>
+
           {file && (
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               <Button variant="ghost" size="md" onClick={() => handleImport(true)} disabled={loading}>

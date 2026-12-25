@@ -75,3 +75,22 @@ it('starts a new visit for a guest, who has nothing to renew', async () => {
   expect([sent, stored.size, page.href]).toEqual([['get /a'], 0, '/inventory'])
   expect(reload).toHaveBeenCalledOnce()
 })
+
+it('never sends a guest to the sign-in page, however many requests are refused, or when another tab was first', async () => {
+  const reload = vi.fn()
+  Object.assign(page, { reload })
+  stored = new Map([['auth_token', 'old'], ['auth_user', '{"guest":true}'], ['tenantId', '7']])
+  const late = client.get('/late')
+  await expect(client.get('/a')).rejects.toThrow('401')
+  await expect(late).rejects.toThrow('401')
+  await expect(client.get('/b')).rejects.toThrow('401') // Sent without a sign-in, before the page has loaded again.
+  expect([stored.size, page.href]).toEqual([0, '/inventory'])
+
+  // As in a second tab: its request was under way when the first tab cleared the sign-in.
+  stored = new Map([['auth_token', 'old'], ['auth_user', '{"guest":true}']])
+  const underWay = client.get('/c')
+  await Promise.resolve()
+  stored.clear()
+  await expect(underWay).rejects.toThrow('401')
+  expect(page.href).toBe('/inventory')
+})

@@ -19,7 +19,7 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 
 The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard says so while it waits. All data and accounts reset on every restart.
 
-A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. Their sign-in opens only the copy it was made for. `Demo__GuestAccess=true` turns this on. It is off by default.
+A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. Their sign-in opens only the copy it was made for. Each new account also gets its own organisation with the sample data, so nobody who registers sees or changes the data of another. `Demo__GuestAccess=true` turns this on. It is off by default.
 
 ## Architecture
 
@@ -68,9 +68,9 @@ graph TB
 - **Real-time inventory updates** — SignalR pushes stock changes to connected dashboard clients
 - **Purchase order pipeline** — full lifecycle workflow: Pending → Approved → Shipped → Delivered
 - **Warehouse management** — multiple warehouses with capacity tracking and utilization metrics
-- **Stock movements** — track IN/OUT/ADJUSTMENT operations with complete audit trail
+- **Stock movements** — IN, OUT and ADJUSTMENT records. A delivered order, an edited quantity and a CSV import each add one
 - **CSV bulk import** — upload inventory data with row-level validation and error reporting
-- **Analytics dashboard** — ABC analysis, movement trends, top movers, sparkline KPIs
+- **Analytics dashboard** — ABC analysis, movement trends, top movers
 - **Reports** — inventory valuation by category/warehouse, low-stock alerts, PDF/CSV export
 - **JWT authentication** — register, login, token refresh with protected routes
 - **Command palette** — Ctrl+K quick navigation across the entire application
@@ -84,7 +84,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (262 cases), Vitest + RTL (430 tests), Playwright E2E |
+| Testing | xUnit (268 cases), Vitest + RTL (434 tests), Playwright E2E |
 | CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -153,9 +153,9 @@ All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. F
 
 **Inventory CSV imports**
 
-Include exactly one each of `SKU`, `Name`, `Quantity` and `UnitPrice`. Match the spelling and case. Omitting `Description` or `Location` preserves its current value. An empty cell clears it. An explicit numeric zero is valid.
+Include exactly one each of `SKU`, `Name`, `Quantity` and `UnitPrice`. `Description`, `Location`, `Category` and `Warehouse` are optional. Match the spelling and case. Omitting `Description` or `Location` preserves its current value. An empty cell clears it. `Category` and `Warehouse` take the name of an existing one. An unknown name is a row error, and an empty cell changes nothing. The CSV export of the items page has these columns. An explicit numeric zero is valid.
 
-An upload holds at most 1 MB and 2,000 rows, for reservations too. The public demo also stops taking uploads once a copy has 10,000 items and reservations.
+An upload holds at most 1 MB and 2,000 rows, for reservations too. The public demo also stops taking uploads once a copy has 10,000 items, stock movements and reservations.
 
 Preview and import reject uneven rows and repeated mapped columns. For duplicate SKUs in one file, the first valid row takes precedence and later duplicates are reported. The comparison ignores case and trailing spaces.
 
@@ -192,7 +192,7 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 262 xUnit cases (107 [Fact] + 33 [Theory])
+├── tests/LogisticsAPI.Tests/      # 268 xUnit cases (113 [Fact] + 33 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands

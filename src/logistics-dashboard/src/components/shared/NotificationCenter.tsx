@@ -8,7 +8,8 @@ export interface Notification {
   type: 'warning' | 'danger' | 'success' | 'info';
   title: string;
   message: string;
-  timestamp: string;
+  /** Undefined for something that is so now, without a time when it began. */
+  timestamp?: string;
   read: boolean;
 }
 
@@ -114,7 +115,7 @@ export default function NotificationCenter({
                       <div className={styles.message}>{notif.message}</div>
                     </div>
                     <div className={styles.meta}>
-                      <span className={styles.timestamp}>{timeAgo(notif.timestamp)}</span>
+                      <span className={styles.timestamp}>{notif.timestamp ? timeAgo(notif.timestamp) : 'Now'}</span>
                       <button
                         className={styles.dismissBtn}
                         onClick={(e) => {

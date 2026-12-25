@@ -38,3 +38,9 @@
 .positive { color: var(--status-success) !important; }
 .negative { color: var(--status-danger) !important; }
 .neutral { color: var(--text-muted) !important; }
+
+@media (max-width: 640px) {
+  .hideMobile { display: none; }
+  .dataTable td, .dataTable thead th { padding-left: 10px; padding-right: 10px; }
+  .dataTable td.name { white-space: normal; }
+}

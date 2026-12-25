@@ -124,7 +124,7 @@ describe('Dashboard live updates', () => {
     await pass(100)
     const page = () => document.body.textContent
     expect(page()).not.toMatch(/No warehouses|No recent|No purchase orders|0\.0%/)
-    expect(screen.getByText('Order Fill Rate')).toBeInTheDocument()
+    expect(screen.getByText('Open Purchase Orders')).toBeInTheDocument()
 
     await act(async () => server.replies.forEach((reply) => reply()))
     await pass(100)

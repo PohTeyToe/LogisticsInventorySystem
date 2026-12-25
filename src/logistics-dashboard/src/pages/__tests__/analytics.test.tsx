@@ -42,15 +42,17 @@ vi.mock('recharts', () => {
   const Nothing = () => null
   return {
     ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    ComposedChart: Chart, AreaChart: Chart, Treemap: Nothing,
-    Bar: Nothing, Line: Nothing, Area: Nothing, XAxis: Nothing, YAxis: Nothing, Tooltip: Nothing,
+    ComposedChart: Chart, BarChart: Chart,
+    Bar: Nothing, Line: Nothing, XAxis: Nothing, YAxis: Nothing, Tooltip: Nothing,
   }
 })
 
 import Analytics from '../Analytics'
+import { computeMovementTrends } from '../../components/analytics/analyticsHelpers'
+import type { StockMovement } from '../../types'
 
 const makeItems = (count: number) => Array.from({ length: count }, (_, n) => ({
-  id: n + 1, sku: `SYN-${n + 1}`, name: `Item ${n + 1}`, quantity: (n + 1) % 2, unitPrice: n + 1,
+  id: n + 1, sku: `SYN-${n + 1}`, name: `Item ${n + 1}`, quantity: (n + 1) % 2, unitPrice: n + 1, reorderLevel: 0,
 }))
 
 // Oldest first, a day apart. The first is a large OUT, and the rest take turns: OUT 2, IN 1, ADJUSTMENT 9.
@@ -114,27 +116,36 @@ describe('Analytics with every inventory size', () => {
 
 describe('Analytics says which movements its figures cover', () => {
   // Each label must sit in its own card.
-  const card = (title: string) => screen.getByText(title).parentElement!.parentElement!.textContent
+  const card = (title: string) => screen.getByText(title, { selector: 'div' }).parentElement!.parentElement!.textContent
   const heading = (title: string) => screen.getByText(title).textContent
 
-  // Stock value is 400, so turnover is OUT units / 4. The oldest movement alone adds 250.
+  // The oldest movement alone adds 1,000 units out.
   it.each([
-    [0, 'no movements', 'no movements', 'no movements', '0.00', false],
-    [1, '1 OUT of latest 1 movement', '0 IN of latest 1 movement', '1 IN or OUT of latest 1 movement', '250.00', true],
-    [49, '17 OUT of latest 49 movements', '16 IN of latest 49 movements', '33 IN or OUT of latest 49 movements', '258.00', true],
-    [50, '18 OUT of latest 50 movements', '16 IN of latest 50 movements', '34 IN or OUT of latest 50 movements', '258.50', true],
-    [51, '17 OUT of latest 50 movements', '17 IN of latest 50 movements', '34 IN or OUT of latest 50 movements', '8.50', false],
-  ])('with %i recorded: %s', async (count, outScope, inScope, bothScope, turnover, oldestCounted) => {
+    [0, 'no movements', 'no movements', 'no movements', '0', '0', '', false],
+    [1, '1 OUT of latest 1 movement', '0 IN of latest 1 movement', '1 IN or OUT of latest 1 movement', '1,000', '0', 'Top 1 from ', true],
+    [49, '17 OUT of latest 49 movements', '16 IN of latest 49 movements', '33 IN or OUT of latest 49 movements', '1,032', '16', 'Top 2 from ', true],
+    [50, '18 OUT of latest 50 movements', '16 IN of latest 50 movements', '34 IN or OUT of latest 50 movements', '1,034', '16', 'Top 2 from ', true],
+    [51, '17 OUT of latest 50 movements', '17 IN of latest 50 movements', '34 IN or OUT of latest 50 movements', '34', '17', 'Top 1 from ', false],
+  ])('with %i recorded: %s', async (count, outScope, inScope, bothScope, out, received, top, oldestCounted) => {
     server.movements = makeMovements(count)
     renderPage()
 
-    await screen.findByText(turnover)
-    expect(card('Inventory Turnover')).toBe(`Inventory Turnover${turnover}${outScope}`)
-    await waitFor(() => expect(card('Avg Days to Restock')).toBe(`Avg Days to Restock${count > 2 ? '3d' : 'N/A'}${inScope}`))
-    expect(/movement/.test(`${card('Stock Accuracy')}${card('Carrying Cost')}`)).toBe(false)
+    await screen.findByText('Units Out', { selector: 'div' })
+    await waitFor(() => expect(card('Units Out')).toBe(`Units Out${out}${outScope}`))
+    await waitFor(() => expect(card('Units In')).toBe(`Units In${received}${inScope}`))
+    expect(/movement/.test(`${card('Above Reorder Level')}${card('Inventory Value')}`)).toBe(false)
     expect(heading('Stock Movement Trends')).toBe(`Stock Movement Trends${bothScope}`)
-    expect(heading('Top Movers by Volume')).toBe(`Top Movers by VolumeTop 10 from ${bothScope}`)
+    expect(heading('Top Movers by Volume')).toBe(`Top Movers by Volume${top}${bothScope}`)
     expect(screen.queryByText('OLDEST') !== null).toBe(oldestCounted)
+  })
+
+  it('has one bar for each day, also for the days between without any', () => {
+    const at = (day: number, type: 'IN' | 'OUT' | 'ADJUSTMENT', quantity: number) =>
+      ({ type, quantity, timestamp: new Date(2026, 9, day, 23, 30).toISOString() }) as StockMovement
+    expect(computeMovementTrends([at(4, 'OUT', 5), at(4, 'IN', 2), at(3, 'ADJUSTMENT', 99), at(1, 'IN', 7), at(1, 'IN', 1)])).toEqual([
+      { date: 'Oct 1', inQty: 8, outQty: 0 }, { date: 'Oct 2', inQty: 0, outQty: 0 },
+      { date: 'Oct 3', inQty: 0, outQty: 0 }, { date: 'Oct 4', inQty: 2, outQty: 5 },
+    ])
   })
 
   it('ranks Top Movers by the IN and OUT units of the newest 50 only', async () => {
@@ -148,21 +159,21 @@ describe('Analytics says which movements its figures cover', () => {
   it('follows the newest 50 through each refresh', async () => {
     server.movements = makeMovements(1)
     const { client } = renderPage()
-    await screen.findByText('250.00')
+    await screen.findByText('1,000')
 
     const receipts = makeMovements(51).slice(1).map((m) => ({ ...m, type: 'IN' }))
     server.movements = [...server.movements, ...receipts]
     void client.invalidateQueries({ queryKey: ['stockMovements'] })
 
-    await waitFor(() => expect(card('Inventory Turnover')).toBe('Inventory Turnover0.000 OUT of latest 50 movements'))
-    expect(heading('Top Movers by Volume')).toBe('Top Movers by VolumeTop 10 from 50 IN or OUT of latest 50 movements')
+    await waitFor(() => expect(card('Units Out')).toBe('Units Out00 OUT of latest 50 movements'))
+    expect(heading('Top Movers by Volume')).toBe('Top Movers by VolumeTop 1 from 50 IN or OUT of latest 50 movements')
 
     // Still 50 movements, but a different mix.
     const sales = [1, 2, 3].map((n) => ({ ...receipts[0], id: 100 + n, type: 'OUT', quantity: 400, timestamp: `2026-12-0${n}T00:00:00Z` }))
     server.movements = [...server.movements, ...sales]
     void client.invalidateQueries({ queryKey: ['stockMovements'] })
 
-    await waitFor(() => expect(card('Inventory Turnover')).toBe('Inventory Turnover300.003 OUT of latest 50 movements'))
+    await waitFor(() => expect(card('Units Out')).toBe('Units Out1,2003 OUT of latest 50 movements'))
   })
 })
 
@@ -174,7 +185,7 @@ describe('Analytics when something fails', () => {
     expect(await screen.findByText(/Could not load: inventory items\./)).toBeInTheDocument()
     expect(server.pages).toEqual([1, 2])
     expect(screen.queryByText('No inventory data for ABC analysis')).not.toBeInTheDocument()
-    expect(screen.queryByText('Stock Accuracy')).not.toBeInTheDocument()
+    expect(screen.queryByText('Above Reorder Level')).not.toBeInTheDocument()
     expect(await screen.findByText('Mover')).toBeInTheDocument()
 
     server.beforePage = () => {}
@@ -201,7 +212,7 @@ describe('Analytics when something fails', () => {
     server.down = []
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('50.2%')).toBeInTheDocument()
-    expect(screen.getByText('$100')).toBeInTheDocument() // A quarter of the 400 in stock.
+    expect(screen.getByText('$400')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -218,14 +229,14 @@ describe('Analytics when something fails', () => {
 
   it.each([
     ['/api/stockmovement', 'stock movements', ['Top Movers by Volume', 'Stock Movement Trends'], 'ABC Analysis (Pareto)'],
-    ['/api/report/valuation', 'inventory valuation', ['Category Value Distribution'], 'Top Movers by Volume'],
+    ['/api/report/valuation', 'inventory valuation', ['Above Reorder Level'], 'Top Movers by Volume'],
   ])('%s: hides only the charts that need it', async (url, name, hidden, kept) => {
     server.down = [url]
     renderPage()
 
     expect(await screen.findByText(new RegExp(`Could not load: ${name}\\.`))).toBeInTheDocument()
     hidden.forEach((title) => expect(screen.queryByText(title)).not.toBeInTheDocument())
-    expect(screen.queryByText('Carrying Cost')).not.toBeInTheDocument()
+    expect(screen.queryByText('Inventory Value')).not.toBeInTheDocument()
     expect(screen.getByText(kept)).toBeInTheDocument()
   })
 
@@ -261,7 +272,7 @@ describe('Analytics when something fails', () => {
 
     expect(await screen.findByText('Mover')).toBeInTheDocument()
     await screen.findByText(/SYN-201/)
-    expect(screen.queryByText('Carrying Cost')).not.toBeInTheDocument()
+    expect(screen.queryByText('Inventory Value')).not.toBeInTheDocument()
   })
 
   it('says so while offline, and loads once the connection returns', async () => {
@@ -272,9 +283,8 @@ describe('Analytics when something fails', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
     expect(screen.queryByText('No inventory data for ABC analysis')).not.toBeInTheDocument()
     expect(screen.queryByText('No movement data available')).not.toBeInTheDocument()
-    expect(screen.queryByText('No category data available')).not.toBeInTheDocument()
     expect(screen.queryByText('No movement data')).not.toBeInTheDocument()
-    expect(screen.queryByText('Stock Accuracy')).not.toBeInTheDocument()
+    expect(screen.queryByText('Above Reorder Level')).not.toBeInTheDocument()
 
     onlineManager.setOnline(true)
     expect(await screen.findByText('50.2%')).toBeInTheDocument()

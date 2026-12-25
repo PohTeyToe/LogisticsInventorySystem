@@ -25,40 +25,9 @@ describe('KpiCard', () => {
     expect(screen.getByTestId('icon')).toBeInTheDocument()
   })
 
-  it('renders trend indicator when provided (up)', () => {
-    render(
-      <KpiCard
-        {...defaultProps}
-        trend={{ direction: 'up', text: '+12% this week' }}
-      />,
-    )
-    expect(screen.getByText('+12% this week')).toBeInTheDocument()
-  })
-
-  it('renders trend indicator when provided (down)', () => {
-    render(
-      <KpiCard
-        {...defaultProps}
-        trend={{ direction: 'down', text: '-5% this week' }}
-      />,
-    )
-    expect(screen.getByText('-5% this week')).toBeInTheDocument()
-  })
-
-  it('does not render trend when not provided', () => {
-    const { container } = render(<KpiCard {...defaultProps} />)
-    // Trend SVGs are only rendered when trend prop is given
-    expect(container.querySelectorAll('svg')).toHaveLength(0)
-  })
-
-  it('renders sparkline slot when provided', () => {
-    render(
-      <KpiCard
-        {...defaultProps}
-        sparkline={<div data-testid="sparkline">chart</div>}
-      />,
-    )
-    expect(screen.getByTestId('sparkline')).toBeInTheDocument()
+  it('renders the note', () => {
+    render(<KpiCard {...defaultProps} note="in 6 categories" />)
+    expect(screen.getByText('in 6 categories')).toBeInTheDocument()
   })
 
   it('applies animation delay style', () => {

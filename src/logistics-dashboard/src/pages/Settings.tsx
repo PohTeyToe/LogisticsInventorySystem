@@ -3,62 +3,21 @@ import { Sun, Moon, Monitor, RefreshCw, Wifi, WifiOff, Info } from 'lucide-react
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import StatusBadge from '../components/shared/StatusBadge';
-import { getTenantId } from '../api/client';
+import { useAuth } from '../hooks/useAuth';
+import { getPageSize, getRefreshInterval } from '../hooks/useSettings';
 import useTheme from '../hooks/useTheme';
+import { workspaceName } from '../lib/demo';
 import styles from './Settings.module.css';
 
-type RefreshInterval = '15' | '30' | '60' | 'off';
-type PageSize = '10' | '20' | '50' | '100';
-type Currency = 'USD' | 'EUR' | 'GBP' | 'CAD';
-
-function getStored<T extends string>(key: string, fallback: T): T {
-  const val = localStorage.getItem(key);
-  return (val as T) || fallback;
-}
-
 export default function Settings() {
+  const { user } = useAuth();
   const { theme, preference, setTheme } = useTheme();
 
-  const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>(() =>
-    getStored('logistics-refresh-interval', '30')
-  );
-  const [pageSize, setPageSize] = useState<PageSize>(() =>
-    getStored('logistics-page-size', '20')
-  );
-  const [currency, setCurrency] = useState<Currency>(() =>
-    getStored('logistics-currency', 'USD')
-  );
-  const [lowStockAlerts, setLowStockAlerts] = useState(() =>
-    localStorage.getItem('logistics-low-stock-alerts') !== 'false'
-  );
-  const [browserNotifs, setBrowserNotifs] = useState(() =>
-    localStorage.getItem('logistics-browser-notifs') === 'true'
-  );
+  const [refreshInterval, setRefreshInterval] = useState(getRefreshInterval);
+  const [pageSize, setPageSize] = useState(() => getPageSize());
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking');
 
   const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '(dev proxy)' : 'http://localhost:7001');
-  const tenantId = getTenantId();
-
-  // Persist settings
-  useEffect(() => {
-    localStorage.setItem('logistics-refresh-interval', refreshInterval);
-  }, [refreshInterval]);
-
-  useEffect(() => {
-    localStorage.setItem('logistics-page-size', pageSize);
-  }, [pageSize]);
-
-  useEffect(() => {
-    localStorage.setItem('logistics-currency', currency);
-  }, [currency]);
-
-  useEffect(() => {
-    localStorage.setItem('logistics-low-stock-alerts', String(lowStockAlerts));
-  }, [lowStockAlerts]);
-
-  useEffect(() => {
-    localStorage.setItem('logistics-browser-notifs', String(browserNotifs));
-  }, [browserNotifs]);
 
   // Check API connectivity
   const checkApi = useCallback(async () => {
@@ -80,17 +39,6 @@ export default function Settings() {
       .catch(() => { if (!cancelled) setApiStatus('offline'); });
     return () => { cancelled = true; };
   }, []);
-
-  // Browser notifications permission
-  const handleBrowserNotifs = (enabled: boolean) => {
-    if (enabled && 'Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission().then((perm) => {
-        setBrowserNotifs(perm === 'granted');
-      });
-    } else {
-      setBrowserNotifs(enabled);
-    }
-  };
 
   return (
     <>
@@ -152,78 +100,36 @@ export default function Settings() {
           {/* Data & Display */}
           <Card title="Data & Display">
             <div className={styles.section}>
-              <label className={styles.label}>Auto-refresh interval</label>
+              <label className={styles.label}>Dashboard refresh</label>
               <div className={styles.segmented}>
-                {(['15', '30', '60', 'off'] as const).map((val) => (
+                {[15, 30, 60, 0].map((seconds) => (
                   <button
-                    key={val}
-                    className={`${styles.segBtn} ${refreshInterval === val ? styles.segActive : ''}`}
-                    onClick={() => setRefreshInterval(val)}
+                    key={seconds}
+                    className={`${styles.segBtn} ${refreshInterval === seconds ? styles.segActive : ''}`}
+                    onClick={() => {
+                      setRefreshInterval(seconds);
+                      localStorage.setItem('logistics-refresh-interval', seconds ? String(seconds) : 'off');
+                    }}
                   >
-                    {val === 'off' ? 'Off' : `${val}s`}
+                    {seconds ? `${seconds}s` : 'Off'}
                   </button>
                 ))}
               </div>
 
               <label className={styles.label}>Items per page</label>
               <div className={styles.segmented}>
-                {(['10', '20', '50', '100'] as const).map((val) => (
+                {[10, 20, 50, 100].map((rows) => (
                   <button
-                    key={val}
-                    className={`${styles.segBtn} ${pageSize === val ? styles.segActive : ''}`}
-                    onClick={() => setPageSize(val)}
+                    key={rows}
+                    className={`${styles.segBtn} ${pageSize === rows ? styles.segActive : ''}`}
+                    onClick={() => {
+                      setPageSize(rows);
+                      localStorage.setItem('logistics-page-size', String(rows));
+                    }}
                   >
-                    {val}
+                    {rows}
                   </button>
                 ))}
-              </div>
-
-              <label className={styles.label}>Currency format</label>
-              <div className={styles.segmented}>
-                {(['USD', 'EUR', 'GBP', 'CAD'] as const).map((val) => (
-                  <button
-                    key={val}
-                    className={`${styles.segBtn} ${currency === val ? styles.segActive : ''}`}
-                    onClick={() => setCurrency(val)}
-                  >
-                    {val}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          {/* Notifications */}
-          <Card title="Notifications">
-            <div className={styles.section}>
-              <div className={styles.toggleRow}>
-                <div className={styles.toggleInfo}>
-                  <span className={styles.toggleLabel}>Low stock alerts on dashboard</span>
-                  <span className={styles.toggleDesc}>Show warning banner when items fall below reorder point</span>
-                </div>
-                <button
-                  className={`${styles.toggle} ${lowStockAlerts ? styles.toggleOn : ''}`}
-                  onClick={() => setLowStockAlerts(!lowStockAlerts)}
-                  role="switch"
-                  aria-checked={lowStockAlerts}
-                >
-                  <span className={styles.toggleKnob} />
-                </button>
-              </div>
-
-              <div className={styles.toggleRow}>
-                <div className={styles.toggleInfo}>
-                  <span className={styles.toggleLabel}>Browser notifications</span>
-                  <span className={styles.toggleDesc}>Get notified about critical stock events</span>
-                </div>
-                <button
-                  className={`${styles.toggle} ${browserNotifs ? styles.toggleOn : ''}`}
-                  onClick={() => handleBrowserNotifs(!browserNotifs)}
-                  role="switch"
-                  aria-checked={browserNotifs}
-                >
-                  <span className={styles.toggleKnob} />
-                </button>
               </div>
             </div>
           </Card>
@@ -236,8 +142,8 @@ export default function Settings() {
                 <code className={styles.configValue}>{apiUrl}</code>
               </div>
               <div className={styles.configRow}>
-                <span className={styles.configLabel}>Tenant</span>
-                <code className={styles.configValue}>Tenant {tenantId}</code>
+                <span className={styles.configLabel}>Workspace</span>
+                <span className={styles.configValue}>{workspaceName(user)}</span>
               </div>
               <div className={styles.configRow}>
                 <span className={styles.configLabel}>Connectivity</span>

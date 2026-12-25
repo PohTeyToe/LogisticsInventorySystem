@@ -75,5 +75,5 @@
 @media (max-width: 640px) {
   .kpiRow { grid-template-columns: 1fr; }
   .content { padding: 12px; }
-  .pipeline { flex-direction: column; }
+  .pipeline { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
 }

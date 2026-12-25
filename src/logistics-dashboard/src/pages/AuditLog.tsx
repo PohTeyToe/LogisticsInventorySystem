@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { Fragment, useEffect, useState, useCallback } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
@@ -142,7 +142,7 @@ export default function AuditLog() {
                   <th style={{ width: 40 }}></th>
                   <th>Timestamp</th>
                   <th>Entity Type</th>
-                  <th>Entity ID</th>
+                  <th className={styles.hideMobile}>Entity ID</th>
                   <th>Action</th>
                   <th className={styles.hideMobile}>User</th>
                 </tr>
@@ -159,8 +159,8 @@ export default function AuditLog() {
                     const parsed = parseChanges(log.changes);
                     const hasChanges = parsed !== null;
                     return (
-                      <>
-                        <tr key={log.id}>
+                      <Fragment key={log.id}>
+                        <tr>
                           <td>
                             {hasChanges && (
                               <button
@@ -174,9 +174,10 @@ export default function AuditLog() {
                           </td>
                           <td className={styles.mono}>
                             {new Date(log.timestamp).toLocaleString()}
+                            <div className={styles.onlyMobile}>{log.userId || '-'}</div>
                           </td>
                           <td className={styles.primary}>{log.entityType}</td>
-                          <td className={styles.mono}>{log.entityId}</td>
+                          <td className={`${styles.mono} ${styles.hideMobile}`}>{log.entityId}</td>
                           <td>
                             <span className={`${styles.badge} ${ACTION_BADGE[log.action] || ''}`}>
                               {log.action}
@@ -185,7 +186,7 @@ export default function AuditLog() {
                           <td className={styles.hideMobile}>{log.userId || '-'}</td>
                         </tr>
                         {expanded && hasChanges && (
-                          <tr key={`${log.id}-changes`} className={styles.changesRow}>
+                          <tr className={styles.changesRow}>
                             <td colSpan={6}>
                               <div className={styles.changesWrap}>
                                 <table className={styles.changesTable}>
@@ -226,7 +227,7 @@ export default function AuditLog() {
                             </td>
                           </tr>
                         )}
-                      </>
+                      </Fragment>
                     );
                   })}
                 </tbody>

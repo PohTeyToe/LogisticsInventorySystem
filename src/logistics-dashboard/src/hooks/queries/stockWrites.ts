@@ -10,9 +10,10 @@ export function invalidateStock(queryClient: QueryClient) {
   for (const view of ['inventory', 'reports', 'stockMovements']) {
     void queryClient.invalidateQueries({ queryKey: [view] });
   }
-  // Utilization depends on stock, but the pages that write stock only list warehouse names.
+  // Utilization and the number of items depend on stock, but the pages that write stock only list the names.
   // Refetch on the next visit instead of once per write, to stay within the API's rate limit.
   void queryClient.invalidateQueries({ queryKey: ['warehouses'], refetchType: 'none' });
+  void queryClient.invalidateQueries({ queryKey: ['categories'], refetchType: 'none' });
 }
 
 /** Query options for the lists that people check when a write gets no reply. */

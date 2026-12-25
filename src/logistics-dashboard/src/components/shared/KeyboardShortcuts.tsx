@@ -27,17 +27,6 @@ const groups: ShortcutGroup[] = [
       { keys: 'Escape', description: 'Close modal / drawer / dialog' },
     ],
   },
-  {
-    title: 'Sidebar Pages',
-    shortcuts: [
-      { keys: 'G then D', description: 'Go to Dashboard' },
-      { keys: 'G then I', description: 'Go to Inventory' },
-      { keys: 'G then R', description: 'Go to Reports' },
-      { keys: 'G then A', description: 'Go to Analytics' },
-      { keys: 'G then W', description: 'Go to Warehouses' },
-      { keys: 'G then S', description: 'Go to Settings' },
-    ],
-  },
 ];
 
 interface Props {

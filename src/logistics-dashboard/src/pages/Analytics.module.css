@@ -26,13 +26,6 @@
   margin-bottom: 20px;
 }
 
-.chartGridFull {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
 /* Responsive */
 @media (max-width: 1280px) {
   .chartGrid { grid-template-columns: 1fr; }

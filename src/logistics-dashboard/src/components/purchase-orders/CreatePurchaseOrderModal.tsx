@@ -157,8 +157,8 @@ export default function CreatePurchaseOrderModal({
     >
       {/* Supplier */}
       <div className={styles.selectField}>
-        <label className={styles.sectionLabel}>Supplier</label>
-        <select
+        <label className={styles.sectionLabel} htmlFor="order-supplier">Supplier</label>
+        <select id="order-supplier"
           className={styles.select}
           value={supplierId}
           onChange={(e) => setSupplierId(Number(e.target.value))}
@@ -189,6 +189,7 @@ export default function CreatePurchaseOrderModal({
             <div key={idx} className={styles.lineItemRow}>
               <select
                 className={styles.select}
+                aria-label="Item"
                 value={li.inventoryItemId}
                 onChange={(e) => selectInventoryItem(idx, Number(e.target.value))}
               >
@@ -203,6 +204,7 @@ export default function CreatePurchaseOrderModal({
                 type="number"
                 className={styles.lineInput}
                 min={1}
+                aria-label="Quantity"
                 value={li.quantity}
                 onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
               />
@@ -211,6 +213,7 @@ export default function CreatePurchaseOrderModal({
                 className={styles.lineInput}
                 step="0.01"
                 min={0}
+                aria-label="Unit price"
                 value={li.unitPrice}
                 onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) })}
               />

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AxiosError, type AxiosResponse } from 'axios'
 
-vi.mock('../../../lib/demo', () => ({ DEMO: true }))
+vi.mock('../../../lib/demo', () => ({ DEMO: true, NEW_COPY_KEY: 'new-copy' }))
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 import client from '../../../api/client'
@@ -78,6 +78,45 @@ it('keeps a stored sign-in, and waits while the client replaces one that is refu
   await pass(10_000)
   expect(screen.queryByText('Ann')).not.toBeInTheDocument()
   expect(post).not.toHaveBeenCalled()
+
+  // The renewal got no answer at first, so the sign-in was kept. It works later, and the page opens.
+  get.mockResolvedValue({ data: {} })
+  await pass(5_000)
+  expect(screen.getByText('Ann')).toBeInTheDocument()
+})
+
+const store = (token: string, user: object) => {
+  localStorage.setItem('auth_token', token)
+  localStorage.setItem('auth_user', JSON.stringify(user))
+}
+
+it('joins the copy of another tab that was faster', async () => {
+  const theirs = { email: '', fullName: 'Guest of the other tab', tenantId: 9, guest: true }
+  post.mockImplementation(async () => {
+    store('their-token', theirs)
+    return { data: { token: 'guest-token', tenantId: 7 } }
+  })
+  open()
+  await pass(0)
+  expect(screen.getByText('Guest of the other tab')).toBeInTheDocument()
+  expect(localStorage.getItem('auth_token')).toBe('their-token')
+})
+
+it('loads again with a word about it when another tab started a new copy, even one with the same number', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { reload })
+  sessionStorage.clear()
+  open()
+  await pass(0)
+  const user = localStorage.getItem('auth_user')
+  const say = (newValue: string | null) => window.dispatchEvent(new StorageEvent('storage', { key: 'auth_user', newValue }))
+
+  say(null) // The other tab found out that the copy has ended. The new one follows.
+  expect(reload).not.toHaveBeenCalled()
+  say(user)
+  expect(reload).toHaveBeenCalledOnce()
+  expect(sessionStorage.getItem('new-copy')).not.toBeNull()
+  vi.unstubAllGlobals()
 })
 
 it('starts no guest on the sign-in page', async () => {

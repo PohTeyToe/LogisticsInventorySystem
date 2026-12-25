@@ -30,13 +30,14 @@ export function useInventoryItem(id: number) {
 }
 
 /** Every item, read page by page. `complete` is false when the list kept changing and some may be missing. */
-export function useAllInventoryItems() {
+export function useAllInventoryItems(refreshMs = 0) {
   return useQuery({
     queryKey: [...inventoryKeys.all, 'all-items'] as const,
     queryFn: ({ signal }) => fetchAllPages((page, pageSize) => {
       signal.throwIfAborted(); // Leaving the page or refreshing stops the remaining requests.
       return getInventory(page, pageSize);
     }),
+    refetchInterval: refreshMs || false,
   });
 }
 

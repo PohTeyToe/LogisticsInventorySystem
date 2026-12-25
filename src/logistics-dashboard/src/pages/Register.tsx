@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { DEMO } from '../lib/demo';
 import styles from './Register.module.css';
 
 export default function Register() {
@@ -26,8 +27,10 @@ export default function Register() {
       await register(email, password, fullName || undefined);
       navigate('/', { replace: true });
     } catch (err: unknown) {
-      const resp = (err as { response?: { data?: { error?: string; errors?: string[] } } })?.response?.data;
-      const msg = resp?.error || resp?.errors?.join(', ') || 'Registration failed. Please try again.';
+      const response = (err as { response?: { status?: number; data?: { error?: string; errors?: string[] } } })?.response;
+      const resp = response?.data;
+      const msg = resp?.error || resp?.errors?.join(', ')
+        || (response?.status === 429 ? 'Too many new accounts from your network. Try again in ten minutes.' : 'Registration failed. Please try again.');
       setError(msg);
     }
   }
@@ -43,7 +46,7 @@ export default function Register() {
         </div>
 
         <h1 className={styles.title}>Create an account</h1>
-        <p className={styles.subtitle}>Get started with LogisticsPulse</p>
+        <p className={styles.subtitle}>You get your own copy of the sample data. Nobody else can see or change it.</p>
 
         {error && <div className={styles.error}>{error}</div>}
 
@@ -109,6 +112,8 @@ export default function Register() {
             {isLoading ? 'Creating account...' : 'Create account'}
           </button>
         </form>
+
+        {DEMO && <p className={styles.footer}>This is a public demo. Accounts and data are cleared whenever its server restarts.</p>}
 
         <div className={styles.footer}>
           Already have an account? <Link to="/login">Sign in</Link>

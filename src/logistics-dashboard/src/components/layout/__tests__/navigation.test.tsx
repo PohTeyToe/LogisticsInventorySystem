@@ -1,12 +1,12 @@
 import { lazy, Suspense } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, within, fireEvent } from '@testing-library/react'
+import { act, cleanup, render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 
 vi.mock('../../../api/client', () => ({
   default: { get: async () => ({ data: [] }) },
-  getTenantId: () => '1',
 }))
 vi.mock('../../../hooks/useAuth', () => ({ useAuth: () => ({ user: null, logout: () => {} }) }))
 
@@ -54,7 +54,7 @@ const StillDownloading = lazy(() => new Promise<never>(() => {}))
 
 function openMenu() {
   render(
-    <MemoryRouter initialEntries={['/reports', '/inventory']}>
+    <QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/reports', '/inventory']}>
       <Routes>
         <Route element={<Layout />}>
           <Route path="/reports" element={<Page title="Reports page" />} />
@@ -62,7 +62,7 @@ function openMenu() {
           <Route path="/categories" element={<Suspense><StillDownloading /></Suspense>} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter></QueryClientProvider>,
   )
   // Like Safari, fireEvent does not focus the button it clicks.
   fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
@@ -129,16 +129,14 @@ describe('Mobile menu', () => {
 })
 
 describe('Header', () => {
-  it('has no menu button outside Layout, and keeps its own search box', () => {
-    render(<MemoryRouter><Header title="Alone" /></MemoryRouter>)
-    expect(screen.queryByRole('button', { name: 'Open menu' })).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox')).toBeInTheDocument()
-  })
+  it('offers the search of Layout on every page, and no box that does nothing outside it', () => {
+    openMenu().close()
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(screen.getByPlaceholderText('Search pages and items...')).toBeInTheDocument()
+    cleanup()
 
-  it('uses its own menu handler when given one', () => {
-    const onMenuClick = vi.fn()
-    render(<MemoryRouter><Header title="Alone" onMenuClick={onMenuClick} /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
-    expect(onMenuClick).toHaveBeenCalledOnce()
+    render(<MemoryRouter><Header title="Alone" /></MemoryRouter>)
+    expect(screen.getAllByRole('button').map((button) => button.title)).toEqual(['Settings'])
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 })

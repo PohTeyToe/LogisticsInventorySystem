@@ -116,20 +116,6 @@ button.searchWrap:hover {
   color: var(--text-muted);
 }
 
-.search {
-  background: transparent;
-  border: none;
-  padding: 0;
-  color: var(--text-primary);
-  font-size: 13px;
-  width: 100%;
-  outline: none;
-  font-family: var(--font-ui);
-}
-
-.search::placeholder { color: var(--text-muted); }
-.search:focus { border-color: var(--accent-teal); }
-
 .btn {
   width: 34px;
   height: 34px;
@@ -187,5 +173,6 @@ button.searchWrap:hover {
   .titles { flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
   .title { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; }
   .connection, .connection.connected { padding: 0; border: none; background: none; }
-  .searchWrap { display: none; }
+  .searchWrap { width: 34px; height: 34px; flex-shrink: 0; padding: 0; }
+  .searchPlaceholder, .kbd { display: none; }
 }

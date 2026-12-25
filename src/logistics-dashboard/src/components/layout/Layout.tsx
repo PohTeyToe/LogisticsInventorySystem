@@ -4,17 +4,16 @@ import Sidebar from './Sidebar';
 import { useCommandPalette } from '../../hooks/useCommandPalette';
 import CommandPalette from '../shared/CommandPalette';
 import KeyboardShortcuts from '../shared/KeyboardShortcuts';
-import { getLowStockReport } from '../../api/reports';
-import client from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { useDashboardLowStock } from '../../hooks/queries/useDashboardQueries';
+import { NEW_COPY_KEY } from '../../lib/demo';
 import styles from './Layout.module.css';
 
 export default function Layout() {
   const { user } = useAuth();
   const { isOpen, open, close } = useCommandPalette();
-  const [lowStockCount, setLowStockCount] = useState(0);
-  const [apiConnected, setApiConnected] = useState(false);
-  const [apiLatency, setApiLatency] = useState<number | undefined>(undefined);
+  const { data: lowStock = [] } = useDashboardLowStock();
+  const [replacesCopy] = useState(() => sessionStorage.getItem(NEW_COPY_KEY) !== null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -35,37 +34,23 @@ export default function Layout() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleShortcuts]);
 
-  useEffect(() => {
-    getLowStockReport()
-      .then((alerts) => setLowStockCount(alerts.length))
-      .catch(() => setLowStockCount(0));
-
-    const start = performance.now();
-    client.get('/api/report/valuation')
-      .then(() => {
-        setApiLatency(Math.round(performance.now() - start));
-        setApiConnected(true);
-      })
-      .catch(() => {
-        setApiConnected(false);
-        setApiLatency(undefined);
-      });
-  }, []);
+  // Said once. Loading the page again shows the usual line.
+  useEffect(() => sessionStorage.removeItem(NEW_COPY_KEY), []);
 
   return (
     <div className={styles.layout}>
       <a href="#main-content" className={styles.skipNav}>Skip to content</a>
       <Sidebar
-        apiConnected={apiConnected}
-        apiLatency={apiLatency}
-        lowStockCount={lowStockCount}
+        lowStockCount={lowStock.length}
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
       />
       <div className={styles.mainArea} id="main-content" tabIndex={-1}>
         {user?.guest && (
           <p className={styles.guestNote}>
-            <strong>Try anything.</strong> This is your own copy of the sample data.
+            {replacesCopy
+              ? <><strong>Your earlier demo copy has ended.</strong> This is a new one, without your changes.</>
+              : <><strong>Try anything.</strong> This is your own copy of the sample data.</>}
           </p>
         )}
         <Outlet context={{ onSearchClick: open, onMenuClick: () => setMobileNavOpen(true) }} />

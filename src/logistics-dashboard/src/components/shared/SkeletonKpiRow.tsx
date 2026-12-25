@@ -1,10 +1,5 @@
 import Skeleton from './Skeleton';
-
-const containerStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(4, 1fr)',
-  gap: '16px',
-};
+import styles from '../../styles/shared.module.css';
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-card)',
@@ -26,7 +21,7 @@ const valueStyle: React.CSSProperties = {
 
 export default function SkeletonKpiRow() {
   return (
-    <div style={containerStyle}>
+    <div className={styles.kpiRow}>
       {Array.from({ length: 4 }, (_, i) => (
         <div key={i} style={cardStyle}>
           <div style={headerStyle}>

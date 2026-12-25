@@ -30,7 +30,7 @@ function Gate({ children }: { children: ReactNode }) {
 
   const prepare = useCallback(async () => {
     // A read behind the sign-in also finds out whether the stored one still works. A restarted API knows none of them,
-    // and the client then renews it or starts over.
+    // and the client then renews it or starts over. If it could do neither yet, the next try gives it another chance.
     await client.get(arrivedSignedIn ? '/api/category' : '/api/health', { timeout: REQUEST_MS });
     if (asGuest) await startGuest();
   }, [arrivedSignedIn, asGuest, startGuest]);
@@ -45,7 +45,6 @@ function Gate({ children }: { children: ReactNode }) {
         (error: unknown) => {
           if (cancelled) return;
           const status = isAxiosError(error) ? error.response?.status : undefined;
-          if (status === 401) return; // The page is about to start over or open the sign-in page.
           if (status === 429 || Date.now() - started > GIVE_UP_MS) setAttempt((n) => -Math.abs(n) - 1);
           else timer = setTimeout(tryOnce, RETRY_MS);
         },

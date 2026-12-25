@@ -1,5 +1,9 @@
 import { ArrowDownToLine, ArrowUpFromLine, RefreshCw, ClipboardList } from 'lucide-react';
 import type { StockMovement, PurchaseOrder } from '../../types';
+import { formatCurrency } from '../../hooks/useSettings';
+import { movementQuantity } from '../../utils/movement';
+import { orderNumber } from '../../utils/orderNumber';
+import { timeAgo } from '../../utils/timeAgo';
 import styles from './ActivityFeed.module.css';
 
 interface ActivityFeedProps {
@@ -15,25 +19,6 @@ interface FeedItem {
   title: string;
   detail: string;
   timestamp: string;
-}
-
-function timeAgo(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffSeconds = Math.floor(diffMs / 1000);
-
-  if (diffSeconds < 60) return 'Just now';
-
-  const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) return `${diffMinutes}m ago`;
-
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-
-  if (diffHours < 48) return 'Yesterday';
-
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 const iconMap = {
@@ -58,7 +43,7 @@ export default function ActivityFeed({ movements, orders, maxItems = 20, emptyTe
       id: `mov-${m.id}`,
       type: m.type,
       title: `${m.type === 'IN' ? 'Stock In' : m.type === 'OUT' ? 'Stock Out' : 'Adjustment'}: ${m.itemName}`,
-      detail: `${m.quantity} units — ${m.reason || m.itemSku}`,
+      detail: `${movementQuantity(m)} units — ${m.reason || m.itemSku}`,
       timestamp: m.timestamp,
     });
   }
@@ -67,8 +52,8 @@ export default function ActivityFeed({ movements, orders, maxItems = 20, emptyTe
     items.push({
       id: `po-${o.id}`,
       type: 'PO',
-      title: `PO #${o.id} — ${o.status}`,
-      detail: `${o.supplierName} · $${o.totalAmount.toLocaleString()}`,
+      title: `${orderNumber(o.id)} ordered`,
+      detail: `${o.supplierName} · ${formatCurrency(o.totalAmount)} · now ${o.status.toLowerCase()}`,
       timestamp: o.orderDate,
     });
   }

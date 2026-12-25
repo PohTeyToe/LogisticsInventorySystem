@@ -20,16 +20,16 @@ export default function TopMovers({ data, scope, loading }: TopMoversProps) {
   }
 
   return (
-    <Card title="Top Movers by Volume" count={`Top 10 from ${scope}`} noPadding>
+    <Card title="Top Movers by Volume" count={data.length > 0 ? `Top ${data.length} from ${scope}` : scope} noPadding>
       <table className={styles.dataTable}>
         <thead>
           <tr>
-            <th>SKU</th>
+            <th className={styles.hideMobile}>SKU</th>
             <th>Name</th>
-            <th>IN Count</th>
-            <th>OUT Count</th>
-            <th>Net Change</th>
-            <th>Status</th>
+            <th>Units In</th>
+            <th>Units Out</th>
+            <th>Net<span className={styles.hideMobile}> Change</span></th>
+            <th className={styles.hideMobile}>Direction</th>
           </tr>
         </thead>
         <tbody>
@@ -38,14 +38,14 @@ export default function TopMovers({ data, scope, loading }: TopMoversProps) {
           )}
           {data.map((m) => (
             <tr key={m.sku}>
-              <td className={`${styles.mono} ${styles.primaryText}`}>{m.sku}</td>
-              <td className={styles.primaryText}>{m.name}</td>
-              <td className={`${styles.mono} ${styles.positive}`}>+{m.inCount}</td>
-              <td className={`${styles.mono} ${styles.negative}`}>-{m.outCount}</td>
+              <td className={`${styles.mono} ${styles.primaryText} ${styles.hideMobile}`}>{m.sku}</td>
+              <td className={`${styles.primaryText} ${styles.name}`}>{m.name}</td>
+              <td className={`${styles.mono} ${m.unitsIn ? styles.positive : styles.neutral}`}>{m.unitsIn ? `+${m.unitsIn.toLocaleString()}` : 0}</td>
+              <td className={`${styles.mono} ${m.unitsOut ? styles.negative : styles.neutral}`}>{m.unitsOut ? `-${m.unitsOut.toLocaleString()}` : 0}</td>
               <td className={`${styles.mono} ${m.netChange > 0 ? styles.positive : m.netChange < 0 ? styles.negative : styles.neutral}`}>
-                {m.netChange > 0 ? '+' : ''}{m.netChange}
+                {m.netChange > 0 ? '+' : ''}{m.netChange.toLocaleString()}
               </td>
-              <td>
+              <td className={styles.hideMobile}>
                 <StatusBadge variant={m.netChange > 0 ? 'in' : m.netChange < 0 ? 'out' : 'adjustment'}>
                   {m.netChange > 0 ? 'Net In' : m.netChange < 0 ? 'Net Out' : 'Balanced'}
                 </StatusBadge>

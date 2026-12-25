@@ -12,7 +12,6 @@ interface InventoryHeatmapProps {
   items: InventoryItem[];
   categories: Category[];
   warehouses: Warehouse[];
-  onCellClick?: (categoryId: number, warehouseId: number) => void;
 }
 
 function getCellColor(cell: CellData | undefined): string {
@@ -28,7 +27,6 @@ export default function InventoryHeatmap({
   items,
   categories,
   warehouses,
-  onCellClick,
 }: InventoryHeatmapProps) {
   const matrix = useMemo(() => {
     const map = new Map<string, CellData>();
@@ -89,11 +87,10 @@ export default function InventoryHeatmap({
                 <div
                   key={`cell-${cat.id}-${wh.id}`}
                   className={styles.cell}
-                  style={{ backgroundColor: getCellColor(cell), cursor: onCellClick ? 'pointer' : 'default' }}
+                  style={{ backgroundColor: getCellColor(cell) }}
                   title={tooltipText}
-                  onClick={() => onCellClick?.(cat.id, wh.id)}
                 >
-                  {cell ? cell.totalQty : ''}
+                  {cell ? cell.totalQty.toLocaleString() : ''}
                 </div>
               );
             })}
@@ -103,7 +100,7 @@ export default function InventoryHeatmap({
 
       {/* Legend */}
       <div className={styles.legend}>
-        <span className={styles.legendLabel}>Low</span>
+        <span className={styles.legendLabel}>Units in stock, colored by reorder level: low</span>
         <div className={styles.legendBar}>
           <div
             className={styles.legendSegment}
@@ -122,7 +119,7 @@ export default function InventoryHeatmap({
             style={{ backgroundColor: 'rgba(63, 185, 80, 0.7)' }}
           />
         </div>
-        <span className={styles.legendLabel}>High</span>
+        <span className={styles.legendLabel}>high</span>
       </div>
     </div>
   );

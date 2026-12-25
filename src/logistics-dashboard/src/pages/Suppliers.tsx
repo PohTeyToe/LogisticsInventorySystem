@@ -23,6 +23,7 @@ import { useBulkDelete } from '../hooks/useBulkDelete';
 import { useTableSort } from '../hooks/useTableSort';
 import { usePagination } from '../hooks/usePagination';
 import type { Supplier, SupplierPerformance } from '../types';
+import { formatCurrency } from '../hooks/useSettings';
 import styles from './CrudPage.module.css';
 
 type SortKey = 'name' | 'contactEmail' | 'phone';
@@ -192,7 +193,7 @@ export default function Suppliers() {
                   />
                 </th>
                 <th className={styles.sortable} onClick={() => toggleSort('name')}>Name{getSortIndicator('name')}</th>
-                <th className={styles.sortable} onClick={() => toggleSort('contactEmail')}>Email{getSortIndicator('contactEmail')}</th>
+                <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('contactEmail')}>Email{getSortIndicator('contactEmail')}</th>
                 <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('phone')}>Phone{getSortIndicator('phone')}</th>
                 <th className={styles.hideMobile}>Address</th>
                 <th></th>
@@ -215,8 +216,11 @@ export default function Suppliers() {
                       onChange={() => bulk.toggleSelect(item.id)}
                     />
                   </td>
-                  <td className={styles.primary}>{item.name}</td>
-                  <td>{item.contactEmail || '-'}</td>
+                  <td className={`${styles.primary} ${styles.wrapMobile}`}>
+                    {item.name}
+                    <div className={`${styles.subMobile} ${styles.onlyMobile}`}>{item.contactEmail}</div>
+                  </td>
+                  <td className={styles.hideMobile}>{item.contactEmail || '-'}</td>
                   <td className={`${styles.mono} ${styles.hideMobile}`}>{item.phone || '-'}</td>
                   <td className={styles.hideMobile}>{item.address || '-'}</td>
                   <td>
@@ -284,18 +288,18 @@ export default function Suppliers() {
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Completed</div>
               </div>
               <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: perfData.onTimeDeliveryRate >= 80 ? 'var(--status-success)' : perfData.onTimeDeliveryRate >= 50 ? 'var(--amber)' : 'var(--status-danger)' }}>
-                  {perfData.onTimeDeliveryRate}%
+                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: perfData.onTimeDeliveryRate === null ? 'var(--text-muted)' : perfData.onTimeDeliveryRate >= 80 ? 'var(--status-success)' : perfData.onTimeDeliveryRate >= 50 ? 'var(--amber)' : 'var(--status-danger)' }}>
+                  {perfData.onTimeDeliveryRate === null ? '—' : `${perfData.onTimeDeliveryRate}%`}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>On-Time Rate</div>
               </div>
               <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: 'var(--text-primary)' }}>{perfData.averageLeadTimeDays}d</div>
+                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: 'var(--text-primary)' }}>{perfData.averageLeadTimeDays === null ? '—' : `${perfData.averageLeadTimeDays} days`}</div>
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Avg Lead Time</div>
               </div>
               <div style={{ gridColumn: '1 / -1', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
                 <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: 'var(--accent-teal)' }}>
-                  ${perfData.totalSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatCurrency(perfData.totalSpend, 2)}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Total Spend</div>
               </div>

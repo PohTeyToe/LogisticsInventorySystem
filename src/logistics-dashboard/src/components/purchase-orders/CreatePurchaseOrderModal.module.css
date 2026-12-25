@@ -160,4 +160,6 @@
 @media (max-width: 640px) {
   .lineItemRow { grid-template-columns: 1fr 1fr 32px; }
   .lineItemRow > :first-child { grid-column: 1 / -1; }
+  /* The item list says what it is. Its heading would stand between the section's title and the other headings. */
+  .lineItemRow > .lineFieldLabel:first-child { display: none; }
 }

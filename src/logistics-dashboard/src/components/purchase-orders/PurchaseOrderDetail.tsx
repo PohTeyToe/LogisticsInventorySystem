@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import StatusBadge from '../shared/StatusBadge';
 import { getPurchaseOrder } from '../../api/purchaseOrders';
+import { orderNumber } from '../../utils/orderNumber';
 import type { PurchaseOrder } from '../../types';
 import styles from './PurchaseOrderDetail.module.css';
 
@@ -48,7 +49,7 @@ export default function PurchaseOrderDetail({ orderId }: PurchaseOrderDetailProp
     <div className={styles.root}>
       {/* Header */}
       <div className={styles.headerArea}>
-        <h3 className={styles.poNumber}>PO-{String(order.id).padStart(4, '0')}</h3>
+        <h3 className={styles.poNumber}>{orderNumber(order.id)}</h3>
         <div className={styles.badges}>
           <span className={styles.supplierBadge}>{order.supplierName}</span>
           <StatusBadge variant={statusVariant}>{order.status}</StatusBadge>
@@ -122,7 +123,7 @@ export default function PurchaseOrderDetail({ orderId }: PurchaseOrderDetailProp
                 <tr key={li.id}>
                   <td>{li.itemName}</td>
                   <td className={styles.mono}>{li.itemSku}</td>
-                  <td className={styles.mono}>{li.quantity}</td>
+                  <td className={styles.mono}>{li.quantity.toLocaleString()}</td>
                   <td className={styles.mono}>{formatCurrency(li.unitPrice)}</td>
                   <td className={styles.mono}>{formatCurrency(li.lineTotal)}</td>
                 </tr>

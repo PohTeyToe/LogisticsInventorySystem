@@ -9,8 +9,6 @@ interface HeaderProps {
   /** Shows whether live updates are arriving. */
   connection?: ConnectionStatus;
   subtitle?: string;
-  onSearchClick?: () => void;
-  onMenuClick?: () => void;
   notificationSlot?: ReactNode;
 }
 
@@ -25,11 +23,11 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(
   (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform
 );
 
-export default function Header({ title, connection, subtitle, onSearchClick, onMenuClick, notificationSlot }: HeaderProps) {
+export default function Header({ title, connection, subtitle, notificationSlot }: HeaderProps) {
   const navigate = useNavigate();
-  // Layout offers its menu to every page, so pages don't have to pass it on. Null outside Layout.
-  const layout = useOutletContext<{ onMenuClick?: () => void } | null>();
-  const openMenu = onMenuClick ?? layout?.onMenuClick;
+  // Layout offers its menu and search to every page, so pages don't have to pass them on. Null outside Layout.
+  const layout = useOutletContext<{ onSearchClick?: () => void; onMenuClick?: () => void } | null>();
+  const openMenu = layout?.onMenuClick;
 
   return (
     <header className={styles.header}>
@@ -64,21 +62,12 @@ export default function Header({ title, connection, subtitle, onSearchClick, onM
         </div>
       </div>
       <div className={styles.right}>
-        {onSearchClick ? (
-          <button className={styles.searchWrap} onClick={onSearchClick} type="button">
+        {layout?.onSearchClick && (
+          <button className={styles.searchWrap} onClick={layout.onSearchClick} type="button" aria-label="Search">
             <Search size={14} className={styles.searchIcon} />
-            <span className={styles.searchPlaceholder}>Search items, SKUs, orders...</span>
+            <span className={styles.searchPlaceholder}>Search pages and items</span>
             <kbd className={styles.kbd}>{isMac ? '\u2318K' : 'Ctrl+K'}</kbd>
           </button>
-        ) : (
-          <div className={styles.searchWrap}>
-            <Search size={14} className={styles.searchIcon} />
-            <input
-              type="text"
-              className={styles.search}
-              placeholder="Search items, SKUs, orders..."
-            />
-          </div>
         )}
         {notificationSlot}
         <button className={styles.btn} title="Settings" onClick={() => navigate('/settings')}>

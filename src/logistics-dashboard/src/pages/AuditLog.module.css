@@ -187,10 +187,11 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.hideMobile {}
+.onlyMobile { display: none; }
 
 @media (max-width: 640px) {
   .toolbar { flex-direction: column; }
   .filters { width: 100%; }
   .hideMobile { display: none; }
+  .onlyMobile { display: block; white-space: normal; overflow-wrap: anywhere; }
 }

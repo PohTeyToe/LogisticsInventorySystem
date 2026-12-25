@@ -187,13 +187,6 @@
   white-space: nowrap;
 }
 
-/* ── Price Trend ── */
-.sparklineWrap {
-  display: flex;
-  align-items: center;
-  padding: 4px 0;
-}
-
 /* ── Movement History Table ── */
 .movementTable {
   width: 100%;

@@ -1,7 +1,7 @@
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { InventoryItem, StockMovement } from '../../types';
+import { movementQuantity } from '../../utils/movement';
 import StatusBadge from './StatusBadge';
-import Sparkline from './Sparkline';
 import styles from './InventoryDetail.module.css';
 
 interface InventoryDetailProps {
@@ -53,15 +53,6 @@ export default function InventoryDetail({ item, movements, notice }: InventoryDe
   else if (item.quantity <= item.reorderLevel * 3) gaugeStatus = 'adequate';
   else gaugeStatus = 'healthy';
 
-  // Synthetic price trend data
-  const priceHistory = useMemo(() => {
-    const seed = item.id * 7 + 13;
-    return Array.from({ length: 7 }, (_, i) => {
-      const noise = Math.sin(seed + i * 2.1) * 0.15;
-      return +(item.unitPrice * (1 + noise)).toFixed(2);
-    });
-  }, [item.id, item.unitPrice]);
-
   return (
     <div className={styles.root}>
       {/* Header area */}
@@ -111,11 +102,11 @@ export default function InventoryDetail({ item, movements, notice }: InventoryDe
         <dl className={styles.detailList}>
           <div className={styles.detailRow}>
             <dt className={styles.detailLabel}>Category</dt>
-            <dd className={styles.detailValue}>{item.categoryName}</dd>
+            <dd className={styles.detailValue}>{item.categoryName || 'None'}</dd>
           </div>
           <div className={styles.detailRow}>
             <dt className={styles.detailLabel}>Warehouse</dt>
-            <dd className={styles.detailValue}>{item.warehouseName}</dd>
+            <dd className={styles.detailValue}>{item.warehouseName || 'None'}</dd>
           </div>
           <div className={styles.detailRow}>
             <dt className={styles.detailLabel}>Location</dt>
@@ -189,14 +180,6 @@ export default function InventoryDetail({ item, movements, notice }: InventoryDe
         </div>
       </section>
 
-      {/* Price Trend */}
-      <section className={styles.section}>
-        <h4 className={styles.sectionTitle}>Price Trend</h4>
-        <div className={styles.sparklineWrap}>
-          <Sparkline data={priceHistory} color="#58A6FF" filled width={200} height={40} />
-        </div>
-      </section>
-
       {/* Movement History */}
       <section className={styles.section}>
         <h4 className={styles.sectionTitle}>Movement History</h4>
@@ -220,7 +203,7 @@ export default function InventoryDetail({ item, movements, notice }: InventoryDe
                   <td>
                     <StatusBadge variant={movementVariant(m.type)}>{m.type}</StatusBadge>
                   </td>
-                  <td className={styles.mono}>{m.quantity}</td>
+                  <td className={styles.mono}>{movementQuantity(m)}</td>
                   <td>{m.reason || '—'}</td>
                 </tr>
               ))}

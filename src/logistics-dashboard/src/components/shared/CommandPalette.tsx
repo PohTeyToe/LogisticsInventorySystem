@@ -11,8 +11,9 @@ import {
   ClipboardList,
   ArrowUpDown,
   Upload,
-  Plus,
-  FileSpreadsheet,
+  TrendingUp,
+  History,
+  Settings,
 } from 'lucide-react';
 import { getInventory } from '../../api/inventory';
 import type { InventoryItem } from '../../types';
@@ -35,6 +36,7 @@ interface ResultItem {
 const PAGE_ITEMS = [
   { id: 'nav-dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/' },
   { id: 'nav-reports', label: 'Reports', icon: BarChart3, path: '/reports' },
+  { id: 'nav-analytics', label: 'Analytics', icon: TrendingUp, path: '/analytics' },
   { id: 'nav-inventory', label: 'Items', icon: Package, path: '/inventory' },
   { id: 'nav-categories', label: 'Categories', icon: Tags, path: '/categories' },
   { id: 'nav-warehouses', label: 'Warehouses', icon: Warehouse, path: '/warehouses' },
@@ -42,12 +44,8 @@ const PAGE_ITEMS = [
   { id: 'nav-purchase-orders', label: 'Purchase Orders', icon: ClipboardList, path: '/purchase-orders' },
   { id: 'nav-stock-movements', label: 'Stock Movements', icon: ArrowUpDown, path: '/stock-movements' },
   { id: 'nav-import', label: 'CSV Import', icon: Upload, path: '/import' },
-];
-
-const QUICK_ACTIONS = [
-  { id: 'action-create-po', label: 'Create Purchase Order', icon: Plus, path: '/purchase-orders' },
-  { id: 'action-import-csv', label: 'Import CSV', icon: FileSpreadsheet, path: '/import' },
-  { id: 'action-reports', label: 'View Reports', icon: BarChart3, path: '/reports' },
+  { id: 'nav-audit-log', label: 'Audit Log', icon: History, path: '/audit-log' },
+  { id: 'nav-settings', label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
 const EMPTY_RESULTS: InventoryItem[] = [];
@@ -60,6 +58,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [inventoryResults, setInventoryResults] = useState<InventoryItem[]>(EMPTY_RESULTS);
+  const [searchedFor, setSearchedFor] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [prevOpen, setPrevOpen] = useState(open);
 
@@ -102,6 +101,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
       } catch {
         setInventoryResults(EMPTY_RESULTS);
       }
+      setSearchedFor(query);
     }, 300);
 
     return () => {
@@ -131,29 +131,11 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
       });
     }
 
-    // Quick Actions
-    const filteredActions = q
-      ? QUICK_ACTIONS.filter((a) => a.label.toLowerCase().includes(q))
-      : QUICK_ACTIONS;
-
-    for (const a of filteredActions) {
-      results.push({
-        id: a.id,
-        section: 'Quick Actions',
-        icon: a.icon,
-        label: a.label,
-        action: () => {
-          navigate(a.path);
-          onClose();
-        },
-      });
-    }
-
     // Inventory items (from API search)
     for (const item of inventoryResults) {
       results.push({
         id: `inv-${item.id}`,
-        section: 'Inventory',
+        section: 'Items',
         icon: Package,
         label: item.name,
         sublabel: item.sku,
@@ -224,7 +206,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
             ref={inputRef}
             className={styles.searchInput}
             type="text"
-            placeholder="Search pages, actions, inventory..."
+            placeholder="Search pages and items..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -233,7 +215,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
         <div className={styles.results}>
           {results.length === 0 ? (
-            <div className={styles.empty}>No results found</div>
+            <div className={styles.empty}>{query.length >= 2 && searchedFor !== query ? 'Searching...' : 'No results found'}</div>
           ) : (
             sections.map((section) => (
               <div key={section.title}>

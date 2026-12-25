@@ -12,6 +12,7 @@ import ExportDropdown from '../components/shared/ExportDropdown';
 import CreateMovementModal from '../components/stock-movements/CreateMovementModal';
 import { checkedList } from '../hooks/queries/stockWrites';
 import { useStockMovementsList, stockMovementKeys } from '../hooks/queries/useStockMovementQueries';
+import { movementQuantity, movementTime } from '../utils/movement';
 import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
 import { useToast } from '../hooks/useToastSimple';
@@ -122,7 +123,7 @@ export default function StockMovements() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.sortable} onClick={() => toggleSort('timestamp')}>Timestamp{getSortIndicator('timestamp')}</th>
+                <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('timestamp')}>Timestamp{getSortIndicator('timestamp')}</th>
                 <th>Item</th>
                 <th className={styles.hideMobile}>SKU</th>
                 <th className={styles.sortable} onClick={() => toggleSort('type')}>Type{getSortIndicator('type')}</th>
@@ -139,10 +140,10 @@ export default function StockMovements() {
               )}
               {paginatedItems.map((m) => (
                 <tr key={m.id}>
-                  <td className={`${styles.mono} ${styles.wrapMobile}`}>{new Date(m.timestamp).toLocaleString()}</td>
+                  <td className={`${styles.mono} ${styles.hideMobile}`}>{new Date(m.timestamp).toLocaleString()}</td>
                   <td className={`${styles.primary} ${styles.wrapMobile}`}>
                     {m.itemName}
-                    <div className={`${styles.mono} ${styles.onlyMobile}`}>{m.itemSku}</div>
+                    <div className={`${styles.subMobile} ${styles.onlyMobile}`}>{movementTime(m.timestamp)}</div>
                   </td>
                   <td className={`${styles.mono} ${styles.hideMobile}`}>{m.itemSku}</td>
                   <td>
@@ -150,7 +151,7 @@ export default function StockMovements() {
                       {m.type}
                     </StatusBadge>
                   </td>
-                  <td className={styles.mono}>{m.type === 'IN' ? '+' : m.type === 'OUT' ? '-' : ''}{m.quantity}</td>
+                  <td className={styles.mono}>{movementQuantity(m)}</td>
                   <td className={styles.hideMobile}>{m.reason || '-'}</td>
                 </tr>
               ))}

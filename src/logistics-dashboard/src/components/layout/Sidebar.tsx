@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, BarChart3, Package, Tags, Warehouse as WarehouseIcon,
-  Users, ClipboardList, ArrowUpDown, Upload, ChevronDown, TrendingUp, Settings, History, LogIn, LogOut, X
+  Users, ClipboardList, ArrowUpDown, Upload, TrendingUp, Settings, History, LogIn, LogOut, X
 } from 'lucide-react';
-import { getTenantId } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { useSignalRContext } from '../../hooks/useSignalRContext';
+import { workspaceName } from '../../lib/demo';
 import styles from './Sidebar.module.css';
 
 const navGroups = [
@@ -45,14 +46,13 @@ const navGroups = [
 
 interface SidebarProps {
   lowStockCount?: number;
-  apiLatency?: number;
-  apiConnected?: boolean;
   mobileOpen?: boolean;
   onClose?: () => void;
 }
 
-export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true, mobileOpen, onClose }: SidebarProps) {
+export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
+  const { status } = useSignalRContext();
   const navigate = useNavigate();
   const { key: locationKey } = useLocation();
   const drawerRef = useRef<HTMLDialogElement>(null);
@@ -96,12 +96,9 @@ export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true
         )}
       </div>
 
-      <div className={styles.tenantSwitcher}>
-        <div className={styles.tenantLabel}>Organization</div>
-        <div className={styles.tenantName}>
-          {user?.guest ? 'Your demo copy' : `Tenant ${getTenantId()}`}
-          <ChevronDown size={14} />
-        </div>
+      <div className={styles.workspace}>
+        <div className={styles.workspaceLabel}>Workspace</div>
+        <div className={styles.workspaceName}>{workspaceName(user)}</div>
       </div>
 
       <nav className={styles.nav} aria-label="Site navigation">
@@ -154,9 +151,8 @@ export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true
           </div>
         )}
         <div className={styles.systemStatus}>
-          <div className={`${styles.statusDot} ${apiConnected ? styles.connected : styles.disconnected}`} />
-          {apiConnected ? `API Connected` : 'Disconnected'}
-          {apiLatency !== undefined && ` · ${apiLatency}ms`}
+          <div className={`${styles.statusDot} ${status === 'connected' ? styles.connected : styles.disconnected}`} />
+          {status === 'connected' ? 'Live updates on' : status === 'disconnected' ? 'Live updates off' : 'Connecting...'}
         </div>
       </div>
     </aside>

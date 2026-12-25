@@ -126,8 +126,8 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
         {error && <div className={styles.errorMsg}>{error}</div>}
 
         <div className={styles.selectField}>
-          <label className={styles.selectLabel}>Movement Type</label>
-          <select
+          <label className={styles.selectLabel} htmlFor="movement-type">Movement Type</label>
+          <select id="movement-type"
             className={styles.select}
             value={form.type}
             onChange={(e) => setForm({ ...form, type: e.target.value as StockMovementType })}
@@ -139,8 +139,8 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
         </div>
 
         <div className={styles.selectField}>
-          <label className={styles.selectLabel}>Inventory Item</label>
-          <select
+          <label className={styles.selectLabel} htmlFor="movement-item">Inventory Item</label>
+          <select id="movement-item"
             className={styles.select}
             value={form.inventoryItemId}
             onChange={(e) => setForm({ ...form, inventoryItemId: Number(e.target.value) })}
@@ -170,8 +170,8 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
         />
 
         <div className={styles.selectField}>
-          <label className={styles.selectLabel}>Notes</label>
-          <textarea
+          <label className={styles.selectLabel} htmlFor="movement-notes">Notes</label>
+          <textarea id="movement-notes"
             className={styles.textarea}
             value={form.notes}
             onChange={(e) => setForm({ ...form, notes: e.target.value })}

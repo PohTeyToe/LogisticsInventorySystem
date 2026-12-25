@@ -211,7 +211,7 @@ describe('Ordering and receiving stock', () => {
 
   it('receives a shipped order with the status the API knows', async () => {
     renderPage(<PurchaseOrders />)
-    fireEvent.click(within(await screen.findByRole('row', { name: /PO-0009/ })).getByRole('button', { name: /Delivered/ }))
+    fireEvent.click(within(await screen.findByRole('row', { name: /PO-0009/ })).getByRole('button', { name: 'Deliver' }))
 
     await screen.findByText('Order advanced to Delivered')
     expect(server.statuses).toEqual(['Delivered'])
@@ -221,7 +221,7 @@ describe('Ordering and receiving stock', () => {
     let release = () => {}
     server.reply = new Promise((resolve) => { release = resolve })
     renderPage(<PurchaseOrders />)
-    const button = within(await screen.findByRole('row', { name: /PO-0009/ })).getByRole('button', { name: /Delivered/ })
+    const button = within(await screen.findByRole('row', { name: /PO-0009/ })).getByRole('button', { name: 'Deliver' })
     fireEvent.click(button)
     fireEvent.click(button)
     await waitFor(() => expect(button).toBeDisabled())
@@ -234,7 +234,7 @@ describe('Ordering and receiving stock', () => {
   it('offers no second delivery while the list may still show the old status', async () => {
     server.putError = new AxiosError('Network Error')
     renderPage(<PurchaseOrders />)
-    const button = () => within(screen.getByRole('row', { name: /PO-0009/ })).queryByRole('button', { name: /Delivered/ })
+    const button = () => within(screen.getByRole('row', { name: /PO-0009/ })).queryByRole('button', { name: 'Deliver' })
     await screen.findByRole('row', { name: /PO-0009/ })
     server.ordersError = new AxiosError('Network Error')
     fireEvent.click(button()!)
@@ -256,7 +256,7 @@ describe('Ordering and receiving stock', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const at = (here: boolean) => <QueryClientProvider client={client}><MemoryRouter><Visit here={here} /></MemoryRouter></QueryClientProvider>
     const view = render(at(true))
-    const button = async () => within(await screen.findByRole('row', { name: /PO-0009/ })).getByRole('button', { name: /Delivered/ })
+    const button = async () => within(await screen.findByRole('row', { name: /PO-0009/ })).getByRole('button', { name: 'Deliver' })
     fireEvent.click(await button())
     view.rerender(at(false))
     view.rerender(at(true))
@@ -271,7 +271,7 @@ describe('Ordering and receiving stock', () => {
     server.putError = new AxiosError('Network Error')
     renderPage(<PurchaseOrders />)
     const row = await screen.findByRole('row', { name: /PO-0009/ })
-    fireEvent.click(within(row).getByRole('button', { name: /Delivered/ }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Deliver' }))
 
     await screen.findByText(/Could not confirm the change/)
     await waitFor(() => expect(within(screen.getByRole('row', { name: /PO-0009/ })).queryByRole('button')).not.toBeInTheDocument())

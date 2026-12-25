@@ -38,8 +38,8 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - `make docker-up` / `make docker-down` — Docker Compose (SQL Server + API + Frontend)
 
 ## Testing
-- **API:** `dotnet test` — 246 xUnit cases
-- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (430 tests)
+- **API:** `dotnet test` — 268 xUnit cases
+- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (434 tests)
 - Tests must pass before committing
 
 ## Docker

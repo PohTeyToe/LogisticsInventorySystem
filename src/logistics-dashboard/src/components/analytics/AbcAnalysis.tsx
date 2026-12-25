@@ -3,6 +3,8 @@ import {
   ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from 'recharts';
 import { getVar, fmtCurrency, CHART_COLORS, ABC_COLORS } from './chartUtils';
+import { formatCurrencyAxis } from '../../hooks/useSettings';
+import ChartLegend from './ChartLegend';
 import type { AbcItem } from './analyticsHelpers';
 import styles from './AbcAnalysis.module.css';
 
@@ -10,6 +12,9 @@ interface AbcAnalysisProps {
   data: AbcItem[];
   loading: boolean;
 }
+
+/** More bars than this would be thinner than a pixel on a phone. */
+const MAX_BARS = 100;
 
 export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
   if (loading) {
@@ -20,28 +25,32 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
     );
   }
 
+  const classes = (['A', 'B', 'C'] as const).map((abcClass) => {
+    const items = data.filter((item) => item.abcClass === abcClass);
+    const share = items.reduce((sum, item) => sum + item.value, 0) / data.reduce((sum, item) => sum + item.value, 0);
+    return { color: ABC_COLORS[abcClass], label: `Class ${abcClass}: ${items.length} ${items.length === 1 ? 'item' : 'items'}, ${Math.round(share * 100)}% of value` };
+  });
+
   return (
-    <Card title="ABC Analysis (Pareto)">
+    <Card title="ABC Analysis (Pareto)" count={data.length > MAX_BARS ? `Top ${MAX_BARS} of ${data.length} items` : `${data.length} items`}>
       {data.length > 0 ? (
         <>
           <ResponsiveContainer width="100%" height={300}>
-            <ComposedChart data={data.slice(0, 25)} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+            <ComposedChart data={data.slice(0, MAX_BARS)} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
+              {/* Too many items for labels. The name is in the tooltip. */}
               <XAxis
                 dataKey="sku"
-                tick={{ fill: getVar('--text-muted'), fontSize: 9, fontFamily: 'JetBrains Mono' }}
+                tick={false}
                 axisLine={false}
-                tickLine={false}
-                interval={0}
-                angle={-45}
-                textAnchor="end"
-                height={60}
+                height={24}
+                label={{ value: 'Items, highest value first', fill: getVar('--text-muted'), fontSize: 11 }}
               />
               <YAxis
                 yAxisId="value"
                 tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }}
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                tickFormatter={formatCurrencyAxis}
               />
               <YAxis
                 yAxisId="pct"
@@ -55,6 +64,7 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
               <Tooltip
                 contentStyle={{ background: getVar('--bg-surface'), border: `1px solid ${getVar('--border-muted')}`, borderRadius: 8, fontSize: 12 }}
                 labelStyle={{ color: getVar('--text-primary') }}
+                labelFormatter={(sku, rows) => `${rows?.[0]?.payload?.name ?? ''} (${sku})`}
                 formatter={(value, name) => {
                   if (name === 'cumulativePct') return [`${Number(value).toFixed(1)}%`, 'Cumulative'];
                   return [fmtCurrency(Number(value)), 'Value'];
@@ -92,24 +102,7 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
               />
             </ComposedChart>
           </ResponsiveContainer>
-          <div className={styles.abcLegend}>
-            <div className={styles.legendItem}>
-              <span className={styles.legendDot} style={{ background: ABC_COLORS.A }} />
-              Class A (80% value)
-            </div>
-            <div className={styles.legendItem}>
-              <span className={styles.legendDot} style={{ background: ABC_COLORS.B }} />
-              Class B (15% value)
-            </div>
-            <div className={styles.legendItem}>
-              <span className={styles.legendDot} style={{ background: ABC_COLORS.C }} />
-              Class C (5% value)
-            </div>
-            <div className={styles.legendItem}>
-              <span className={styles.legendDot} style={{ background: CHART_COLORS[2], borderRadius: '50%' }} />
-              Cumulative %
-            </div>
-          </div>
+          <ChartLegend entries={[...classes, { color: CHART_COLORS[2], label: 'Running share of value', line: true }]} />
         </>
       ) : (
         <div className={styles.emptyState}>No inventory data for ABC analysis</div>

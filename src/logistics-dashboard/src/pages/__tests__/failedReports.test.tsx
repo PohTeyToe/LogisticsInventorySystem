@@ -97,9 +97,10 @@ function renderPage(element: ReactNode, client = testClient()) {
   return { client, show: (next: ReactNode) => rerender(wrap(next)) }
 }
 
-/** The label, figure and note of a summary card. Waits for the number animation. */
+/** The label, figure and note of a summary card, without the note that only explains the figure. Waits for the number animation. */
 const shows = (label: string, figure: string) =>
-  waitFor(() => expect(screen.getByText(label).parentElement!.parentElement!.textContent).toBe(label + figure))
+  waitFor(() => expect(screen.getByText(label).parentElement!.parentElement!.textContent!
+    .replace(/(in \d+ categor(y|ies)|At or below the reorder level|Quantity in stock × unit price)$/, '')).toBe(label + figure))
 const tryAgain = () => screen.getByRole('button', { name: 'Try again' })
 const status = () => screen.getByRole('status')
 const noNotice = () => {

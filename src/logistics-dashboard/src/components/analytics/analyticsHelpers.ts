@@ -1,7 +1,6 @@
 // Data computation helpers for analytics components
 
-import type { InventoryItem, StockMovement, StockMovementType, ValuationReport } from '../../types';
-import { CHART_COLORS } from './chartUtils';
+import type { InventoryItem, StockMovement, StockMovementType } from '../../types';
 
 // ---------- ABC Analysis ----------
 export interface AbcItem {
@@ -20,6 +19,7 @@ export function computeAbcAnalysis(items: InventoryItem[]): AbcItem[] {
   const totalValue = valued.reduce((s, v) => s + v.value, 0);
   if (totalValue === 0) return [];
 
+  // Class A is the first 80% of the value, B the next 15% and C the rest.
   let cumulative = 0;
   return valued.map((it, idx) => {
     cumulative += it.value;
@@ -45,61 +45,52 @@ export interface MovementTrend {
   outQty: number;
 }
 
+const DAY_MS = 86_400_000;
+
+/** Units per local day, oldest first. Days without any are zero, or two days a week apart would look like neighbors. */
 export function computeMovementTrends(movements: StockMovement[]): MovementTrend[] {
-  const byDate = new Map<string, { inQty: number; outQty: number }>();
+  const byDay = new Map<number, MovementTrend>();
+  const at = (time: number) => {
+    const day = new Date(time).setHours(0, 0, 0, 0);
+    if (!byDay.has(day)) {
+      byDay.set(day, { date: new Date(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), inQty: 0, outQty: 0 });
+    }
+    return byDay.get(day)!;
+  };
   for (const m of movements) {
-    const date = new Date(m.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const entry = byDate.get(date) || { inQty: 0, outQty: 0 };
-    if (m.type === 'IN') entry.inQty += m.quantity;
-    else if (m.type === 'OUT') entry.outQty += m.quantity;
-    byDate.set(date, entry);
+    if (m.type === 'IN') at(Date.parse(m.timestamp)).inQty += m.quantity;
+    else if (m.type === 'OUT') at(Date.parse(m.timestamp)).outQty += m.quantity;
   }
-  return Array.from(byDate.entries())
-    .map(([date, vals]) => ({ date, ...vals }))
-    .reverse();
+  const days = [...byDay.keys()];
+  // Noon, because a day is an hour shorter or longer when the clocks change.
+  for (let time = Math.min(...days) + DAY_MS / 2; time < Math.max(...days); time += DAY_MS) at(time);
+  return [...byDay].sort(([a], [b]) => a - b).map(([, trend]) => trend);
 }
 
 // ---------- Top movers ----------
 export interface TopMover {
   sku: string;
   name: string;
-  inCount: number;
-  outCount: number;
+  unitsIn: number;
+  unitsOut: number;
   netChange: number;
 }
 
 export function computeTopMovers(movements: StockMovement[]): TopMover[] {
   const map = new Map<string, TopMover>();
   for (const m of movements) {
-    const existing = map.get(m.itemSku) || { sku: m.itemSku, name: m.itemName, inCount: 0, outCount: 0, netChange: 0 };
+    if (m.type === 'ADJUSTMENT') continue; // A new count, not units that moved.
+    const existing = map.get(m.itemSku) || { sku: m.itemSku, name: m.itemName, unitsIn: 0, unitsOut: 0, netChange: 0 };
     if (m.type === 'IN') {
-      existing.inCount += m.quantity;
+      existing.unitsIn += m.quantity;
       existing.netChange += m.quantity;
-    } else if (m.type === 'OUT') {
-      existing.outCount += m.quantity;
+    } else {
+      existing.unitsOut += m.quantity;
       existing.netChange -= m.quantity;
     }
     map.set(m.itemSku, existing);
   }
   return Array.from(map.values())
-    .sort((a, b) => (b.inCount + b.outCount) - (a.inCount + a.outCount))
+    .sort((a, b) => (b.unitsIn + b.unitsOut) - (a.unitsIn + a.unitsOut))
     .slice(0, 10);
-}
-
-// ---------- Treemap data ----------
-export interface TreemapNode {
-  name: string;
-  size: number;
-  fill: string;
-  [key: string]: unknown;
-}
-
-export function computeCategoryTreemap(report: ValuationReport): TreemapNode[] {
-  return (report.categoryBreakdown || [])
-    .filter((c) => c.totalValue > 0)
-    .map((c, i) => ({
-      name: c.categoryName,
-      size: c.totalValue,
-      fill: CHART_COLORS[i % CHART_COLORS.length],
-    }));
 }

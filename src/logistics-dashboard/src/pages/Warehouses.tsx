@@ -171,9 +171,9 @@ export default function Warehouses() {
                 </th>
                 <th className={styles.sortable} onClick={() => toggleSort('name')}>Name{getSortIndicator('name')}</th>
                 <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('address')}>Address{getSortIndicator('address')}</th>
-                <th className={styles.sortable} onClick={() => toggleSort('capacity')}>Capacity{getSortIndicator('capacity')}</th>
+                <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('capacity')}>Capacity{getSortIndicator('capacity')}</th>
                 <th>Utilization</th>
-                <th>Status</th>
+                <th className={styles.hideMobile}>Status</th>
                 <th></th>
               </tr>
             </thead>
@@ -194,9 +194,9 @@ export default function Warehouses() {
                       onChange={() => bulk.toggleSelect(item.id)}
                     />
                   </td>
-                  <td className={styles.primary}>{item.name}</td>
+                  <td className={`${styles.primary} ${styles.wrapMobile}`}>{item.name}</td>
                   <td className={styles.hideMobile}>{item.address || '-'}</td>
-                  <td className={styles.mono}>{item.capacity.toLocaleString()}</td>
+                  <td className={`${styles.mono} ${styles.hideMobile}`}>{item.capacity.toLocaleString()}</td>
                   <td>
                     <div className={styles.utilBarWrap}>
                       <div className={styles.utilBarBg}>
@@ -211,7 +211,7 @@ export default function Warehouses() {
                       <span className={styles.mono}>{Math.round(item.utilizationPercentage)}%</span>
                     </div>
                   </td>
-                  <td>
+                  <td className={styles.hideMobile}>
                     <StatusBadge variant={item.isActive ? 'success' : 'danger'}>
                       {item.isActive ? 'Active' : 'Inactive'}
                     </StatusBadge>
