@@ -7,7 +7,7 @@ import { SignalRProvider } from './SignalRContext';
 /** The cache and live connection of one user. The next user in this tab gets new ones. */
 export default function UserSession({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  return <Session key={user?.email}>{children}</Session>;
+  return <Session key={user?.guest ? `guest ${user.tenantId}` : user?.email}>{children}</Session>;
 }
 
 function Session({ children }: { children: ReactNode }) {

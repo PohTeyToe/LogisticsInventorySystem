@@ -20,26 +20,44 @@
   color: var(--text-primary);
 }
 
-.liveIndicator {
+.titles {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+
+.connection {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 11px;
   font-family: var(--font-data);
-  color: var(--status-success);
-  background: rgba(63, 185, 80, 0.1);
+  color: var(--text-muted);
   padding: 3px 10px;
   border-radius: 20px;
-  border: 1px solid rgba(63, 185, 80, 0.2);
+  border: 1px solid var(--border-subtle);
 }
 
-.liveDot {
+.connection.connected {
+  color: var(--status-success);
+  background: rgba(63, 185, 80, 0.1);
+  border-color: rgba(63, 185, 80, 0.2);
+}
+
+.connection.connecting,
+.connection.reconnecting {
+  color: var(--amber);
+}
+
+.connectionDot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--status-success);
-  animation: pulse-dot 1.5s infinite;
+  background: currentColor;
 }
+
+.connected .connectionDot { animation: pulse-dot 1.5s infinite; }
 
 .subtitle {
   font-size: 11px;
@@ -163,5 +181,11 @@ button.searchWrap:hover {
 @media (max-width: 640px) {
   .header { padding: 0 12px; gap: 8px; }
   .left, .right { gap: 8px; }
+  .left { min-width: 0; }
+
+  /* The title takes the first line, and everything else shares the second. */
+  .titles { flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+  .title { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .connection, .connection.connected { padding: 0; border: none; background: none; }
   .searchWrap { display: none; }
 }

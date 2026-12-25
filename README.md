@@ -1,5 +1,7 @@
 # LogisticsInventorySystem
 
+**[Open the live dashboard](https://logistics-dashboard-pi.vercel.app)**. No account needed: you get your own copy of the sample data to try.
+
 [![Build & Deploy](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/azure-deploy.yml/badge.svg)](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/azure-deploy.yml)
 [![Frontend CI](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/frontend-ci.yml)
 [![CodeQL](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/codeql.yml/badge.svg)](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/codeql.yml)
@@ -11,11 +13,13 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 
 | Service | URL |
 |-|-|
+| Dashboard | [logistics-dashboard-pi.vercel.app](https://logistics-dashboard-pi.vercel.app) |
 | API (Swagger) | [logistics-inventory-api.onrender.com/swagger](https://logistics-inventory-api.onrender.com/swagger) |
 | Health Check | [logistics-inventory-api.onrender.com/api/health](https://logistics-inventory-api.onrender.com/api/health) |
-| Dashboard | [Run it with Docker](#run-with-docker) |
 
-The API sleeps when nobody uses it, so the first request can take a minute. Its data resets on every restart.
+The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard says so while it waits. All data and accounts reset on every restart.
+
+A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. `Demo__GuestAccess=true` turns this on. It is off by default.
 
 ## Architecture
 
@@ -41,7 +45,7 @@ graph TB
 
     subgraph Infrastructure
         Azure[Azure App Service]
-        Vercel[Vercel — Preview]
+        Vercel[Vercel — Dashboard]
         Docker[Docker Compose]
     end
 
@@ -70,7 +74,7 @@ graph TB
 - **Reports** — inventory valuation by category/warehouse, low-stock alerts, PDF/CSV export
 - **JWT authentication** — register, login, token refresh with protected routes
 - **Command palette** — Ctrl+K quick navigation across the entire application
-- **Rate limiting** — 100 requests/minute fixed-window policy on all API endpoints
+- **Rate limiting** — 100 requests/minute per visitor, fixed-window policy on all API endpoints
 - **Docker-ready** — single `docker compose up` for SQL Server, API, and frontend
 
 ## Tech Stack
@@ -80,7 +84,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (246 cases), Vitest + RTL (415 tests), Playwright E2E |
+| Testing | xUnit (254 cases), Vitest + RTL (426 tests), Playwright E2E |
 | CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -186,7 +190,7 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 246 xUnit cases (96 [Fact] + 31 [Theory])
+├── tests/LogisticsAPI.Tests/      # 254 xUnit cases (102 [Fact] + 32 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands

@@ -108,7 +108,10 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy(GuestWorkspace.AccountOnly, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => !context.User.HasClaim(claim => claim.Type == GuestWorkspace.Claim))));
 
 // In-memory caching
 builder.Services.AddMemoryCache();
@@ -148,6 +151,7 @@ builder.Services.AddCors(options =>
                   "http://localhost:5173",
                   "http://localhost:4173",
                   "https://logistics-inventory-api.onrender.com",
+                  "https://logistics-dashboard-pi.vercel.app",
                   "https://logistics-inventory-api.azurewebsites.net",
                   "https://logistics-inventory-ui.azurewebsites.net",
                   "https://logistics-inventory-api-abdallah.azurewebsites.net",
@@ -162,16 +166,30 @@ builder.Services.AddCors(options =>
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>("database");
 
-// Rate limiting
+// Rate limiting, per visitor. Behind a proxy every caller has the proxy's address, so the setting names the header that
+// holds the real one. Only name a header that the proxy always overwrites. Otherwise callers could invent addresses.
+var clientAddressHeader = builder.Configuration["RateLimit:ClientAddressHeader"];
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("fixed", opt =>
+    options.AddPolicy("fixed", context =>
     {
-        opt.PermitLimit = 100;
-        opt.Window = TimeSpan.FromMinutes(1);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        opt.QueueLimit = 10;
+        var client = string.IsNullOrEmpty(clientAddressHeader) ? null : context.Request.Headers[clientAddressHeader].FirstOrDefault();
+        client ??= context.Connection.RemoteIpAddress?.ToString() ?? "";
+        // Each guest start writes a whole copy of the sample data.
+        return context.Request.Path.StartsWithSegments("/api/auth/guest")
+            ? RateLimitPartition.GetFixedWindowLimiter("guest:" + client, _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(10)
+            })
+            : RateLimitPartition.GetFixedWindowLimiter(client, _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 100,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 10
+            });
     });
 });
 

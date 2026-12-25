@@ -66,3 +66,12 @@ it('leaves the page and the sign-in alone for a wrong password', async () => {
   await expect(client.post('/api/auth/login', {})).rejects.toThrow('401')
   expect([sent, stored.size, page.href]).toEqual([['post /api/auth/login'], 3, '/inventory'])
 })
+
+it('starts a new visit for a guest, who has nothing to renew', async () => {
+  const reload = vi.fn()
+  Object.assign(page, { reload })
+  stored = new Map([['auth_token', 'old'], ['auth_user', '{"guest":true}'], ['tenantId', '7']])
+  await expect(client.get('/a')).rejects.toThrow('401')
+  expect([sent, stored.size, page.href]).toEqual([['get /a'], 0, '/inventory'])
+  expect(reload).toHaveBeenCalledOnce()
+})

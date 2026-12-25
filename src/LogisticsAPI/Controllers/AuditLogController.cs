@@ -9,7 +9,7 @@ namespace LogisticsAPI.Controllers
     [ApiController]
     [Route("api/[controller]")]
     [Produces("application/json", "application/xml")]
-    [Authorize]
+    [Authorize(Policy = GuestWorkspace.AccountOnly)] // It repeats whole records, so guests may not read it.
     public class AuditLogController : ControllerBase
     {
         private readonly ApplicationDbContext _context;

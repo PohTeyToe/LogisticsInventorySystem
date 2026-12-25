@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Plus, Search } from 'lucide-react';
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import Header from '../components/layout/Header';
@@ -50,7 +51,10 @@ const accessor = (item: PurchaseOrder, key: SortKey) => {
 export default function PurchaseOrders() {
   const [filter, setFilter] = useState<PurchaseOrderStatus | 'All'>('All');
   const [search, setSearch] = useState('');
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  // A link here can start an order for one item.
+  const [link, setLink] = useSearchParams();
+  const linkedItemId = Number(link.get('item')) || undefined;
+  const [createModalOpen, setCreateModalOpen] = useState(linkedItemId !== undefined);
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const { toasts, addToast, dismiss } = useToast();
   const queryClient = useQueryClient();
@@ -225,7 +229,12 @@ export default function PurchaseOrders() {
         </Card>
         <CreatePurchaseOrderModal
           open={createModalOpen}
-          onClose={() => setCreateModalOpen(false)}
+          onClose={() => {
+            setCreateModalOpen(false);
+            if (linkedItemId) setLink({}, { replace: true });
+          }}
+          itemId={linkedItemId}
+          quantity={Number(link.get('quantity')) || undefined}
           onSettled={refreshOrders}
           addToast={addToast}
         />

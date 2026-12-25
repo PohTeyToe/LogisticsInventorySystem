@@ -23,8 +23,11 @@ namespace LogisticsAPI.Data
             context.Tenants.Add(tenant);
             await context.SaveChangesAsync();
 
-            var tenantId = tenant.Id;
+            await AddSampleDataAsync(context, tenant.Id, withContactEmails: true);
+        }
 
+        public static async Task AddSampleDataAsync(ApplicationDbContext context, int tenantId, bool withContactEmails)
+        {
             // Categories
             var categories = new[]
             {
@@ -41,8 +44,8 @@ namespace LogisticsAPI.Data
             // Warehouses
             var warehouses = new[]
             {
-                new Warehouse { Name = "Main Distribution Center", Address = "100 Industrial Blvd, Toronto, ON M5V 2T6", Capacity = 1000, TenantId = tenantId },
-                new Warehouse { Name = "Overflow Storage B", Address = "450 Logistics Dr, Markham, ON L3R 5Z2", Capacity = 500, TenantId = tenantId },
+                new Warehouse { Name = "Main Distribution Center", Address = "100 Industrial Blvd, Toronto, ON M5V 2T6", Capacity = 10000, TenantId = tenantId },
+                new Warehouse { Name = "Overflow Storage B", Address = "450 Logistics Dr, Markham, ON L3R 5Z2", Capacity = 8000, TenantId = tenantId },
                 new Warehouse { Name = "Cold Storage Unit", Address = "22 Commerce St, Mississauga, ON L5B 1M8", Capacity = 200, TenantId = tenantId },
                 new Warehouse { Name = "Hazmat Bay", Address = "88 Restricted Access Rd, Brampton, ON L6T 4E2", Capacity = 150, TenantId = tenantId }
             };
@@ -58,6 +61,8 @@ namespace LogisticsAPI.Data
                 new Supplier { Name = "SafeGuard Equipment Inc.", ContactEmail = "info@safeguardequip.ca", Phone = "905-555-0404", Address = "310 Safety Blvd, Oakville, ON", TenantId = tenantId },
                 new Supplier { Name = "PackRight Solutions", ContactEmail = "bulk@packright.com", Phone = "416-555-0505", Address = "78 Corrugated Lane, Etobicoke, ON", TenantId = tenantId }
             };
+            if (!withContactEmails)
+                foreach (var supplier in suppliers) supplier.ContactEmail = null;
             context.Suppliers.AddRange(suppliers);
             await context.SaveChangesAsync();
 

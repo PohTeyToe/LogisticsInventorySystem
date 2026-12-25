@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using LogisticsAPI.Data;
 using LogisticsAPI.DTOs;
 using LogisticsAPI.Models;
 using Microsoft.AspNetCore.Identity;
@@ -84,10 +85,30 @@ namespace LogisticsAPI.Controllers
             return Ok(authResponse);
         }
 
+        /// <summary>
+        /// Lets a visitor try the app without an account, in a private copy of the sample data.
+        /// Answers 404 unless Demo:GuestAccess is on. The token has no email and cannot be renewed.
+        /// </summary>
+        [HttpPost("guest")]
+        public async Task<IActionResult> Guest([FromServices] ApplicationDbContext context)
+        {
+            if (!_configuration.GetValue<bool>("Demo:GuestAccess"))
+                return NotFound();
+
+            if (await GuestWorkspace.CreateAsync(context) is not int tenantId)
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new { error = "Too many people are trying the demo right now. Please try again later." });
+
+            var expiration = DateTime.UtcNow.Add(GuestWorkspace.Lifetime);
+            var token = CreateToken(expiration,
+                new Claim("tenant_id", tenantId.ToString()),
+                new Claim(GuestWorkspace.Claim, "true"));
+            return Ok(new { token, expiration, tenantId });
+        }
+
         private async Task<AuthResponse> GenerateAuthResponse(ApplicationUser user)
         {
             var jwtSettings = _configuration.GetSection("Jwt");
-            var credentials = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256);
 
             var claims = new List<Claim>
             {
@@ -103,14 +124,6 @@ namespace LogisticsAPI.Controllers
             var expirationMinutes = int.TryParse(jwtSettings["ExpirationMinutes"], out var mins) ? mins : 60;
             var expiration = DateTime.UtcNow.AddMinutes(expirationMinutes);
 
-            var token = new JwtSecurityToken(
-                issuer: jwtSettings["Issuer"] ?? "LogisticsAPI",
-                audience: jwtSettings["Audience"] ?? "LogisticsDashboard",
-                claims: claims,
-                expires: expiration,
-                signingCredentials: credentials
-            );
-
             var refreshToken = GenerateRefreshToken();
             user.RefreshToken = HashToken(refreshToken);
             user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(7);
@@ -118,13 +131,24 @@ namespace LogisticsAPI.Controllers
 
             return new AuthResponse
             {
-                Token = new JwtSecurityTokenHandler().WriteToken(token),
+                Token = CreateToken(expiration, claims.ToArray()),
                 RefreshToken = refreshToken,
                 Expiration = expiration,
                 Email = user.Email!,
                 FullName = user.FullName,
                 TenantId = user.TenantId
             };
+        }
+
+        private string CreateToken(DateTime expiration, params Claim[] claims)
+        {
+            var jwtSettings = _configuration.GetSection("Jwt");
+            return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+                issuer: jwtSettings["Issuer"] ?? "LogisticsAPI",
+                audience: jwtSettings["Audience"] ?? "LogisticsDashboard",
+                claims: claims,
+                expires: expiration,
+                signingCredentials: new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256)));
         }
 
         private static string GenerateRefreshToken()

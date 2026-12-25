@@ -29,8 +29,9 @@ namespace LogisticsAPI.Controllers
 
         [HttpGet("low-stock")]
         public async Task<ActionResult<IEnumerable<LowStockAlert>>> GetLowStockAlerts(
-            [FromQuery] int threshold = 10)
+            [FromQuery] int threshold = 0)
         {
+            // Without a threshold, each item's own reorder level decides.
             var alerts = await _reportingService.GetLowStockAlertsAsync(threshold);
             return Ok(alerts);
         }

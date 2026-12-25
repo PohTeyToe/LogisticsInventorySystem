@@ -158,7 +158,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
         label: item.name,
         sublabel: item.sku,
         action: () => {
-          navigate('/inventory');
+          navigate(`/inventory?search=${encodeURIComponent(item.sku)}`);
           onClose();
         },
       });

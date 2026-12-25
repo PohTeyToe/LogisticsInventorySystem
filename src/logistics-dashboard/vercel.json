@@ -5,7 +5,10 @@
   "rewrites": [
     { "source": "/(.*)", "destination": "/" }
   ],
-  "env": {
-    "VITE_API_URL": "https://logistics-inventory-api-abdallah.azurewebsites.net"
+  "build": {
+    "env": {
+      "VITE_API_URL": "https://logistics-inventory-api.onrender.com",
+      "VITE_DEMO": "true"
+    }
   }
 }

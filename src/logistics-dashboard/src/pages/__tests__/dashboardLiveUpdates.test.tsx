@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // Synthetic API. Only which reads are sent matters here: the real one counts them all against one limit.
 // With `hold` on, a reply waits in `replies`.
-const server = vi.hoisted(() => ({ reads: [] as string[], hold: false, replies: [] as (() => void)[] }))
+const server = vi.hoisted(() => ({ lowStock: 0, reads: [] as string[], hold: false, replies: [] as (() => void)[] }))
 
 vi.mock('../../api/client', () => ({
   default: {
@@ -17,6 +17,8 @@ vi.mock('../../api/client', () => ({
           return { data: { totalItems: 0, totalValue: 0, categoryBreakdown: [], warehouseBreakdown: [] } }
         case '/api/inventory':
           return { data: { items: [], totalCount: 0, page: 1, pageSize: 100, totalPages: 0 } }
+        case '/api/report/low-stock':
+          return { data: Array.from({ length: server.lowStock }, (_, itemId) => ({ itemId, sku: `S${itemId}`, name: `Item ${itemId}` })) }
         default:
           return { data: [] }
       }
@@ -67,6 +69,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  server.lowStock = 0
   server.reads = []
   server.hold = false
   server.replies = []
@@ -80,6 +83,19 @@ afterEach(() => {
 })
 
 describe('Dashboard live updates', () => {
+  it('announces a low stock item that comes up, but not the ones on the first list', async () => {
+    server.lowStock = 6
+    renderPage()
+    await pass(100)
+    expect(screen.getByText('6 items')).toBeInTheDocument()
+    expect(screen.queryByText(/new low stock alert/)).not.toBeInTheDocument()
+
+    server.lowStock = 7
+    act(() => send('InventoryUpdated'))
+    await pass(1000)
+    expect(screen.getByText('1 new low stock alert detected')).toBeInTheDocument()
+  })
+
   it('reads each view once for a delivery of 27 order lines', async () => {
     renderPage()
     await pass(100)

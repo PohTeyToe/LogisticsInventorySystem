@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { DEMO } from '../lib/demo';
 import styles from './Login.module.css';
 
 export default function Login() {
-  const { login, isLoading } = useAuth();
+  const { login, startGuest, user, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
@@ -24,6 +25,16 @@ export default function Login() {
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
         'Login failed. Please try again.';
       setError(msg);
+    }
+  }
+
+  async function lookAround() {
+    setError('');
+    try {
+      if (!user?.guest) await startGuest();
+      navigate('/', { replace: true });
+    } catch {
+      setError('The guest demo did not start. Please try again in a moment.');
     }
   }
 
@@ -79,6 +90,13 @@ export default function Login() {
         <div className={styles.footer}>
           Don&apos;t have an account? <Link to="/register">Create one</Link>
         </div>
+
+        {DEMO && (
+          <div className={styles.footer}>
+            <button type="button" className={styles.guest} onClick={lookAround}>Look around as a guest</button>
+            <p className={styles.note}>This is a public demo. Accounts and data are cleared whenever its server restarts.</p>
+          </div>
+        )}
       </div>
     </div>
   );

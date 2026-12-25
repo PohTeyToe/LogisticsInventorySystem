@@ -1,14 +1,8 @@
 import { useState, useCallback, type ReactNode } from 'react';
 import client from '../api/client';
-import { AuthContext, type AuthContextType } from './authContextDef';
+import { AuthContext, type AuthContextType, type User } from './authContextDef';
 
 export type { AuthContextType };
-
-interface User {
-  email: string;
-  fullName?: string;
-  tenantId: number;
-}
 
 interface AuthState {
   user: User | null;
@@ -20,6 +14,7 @@ interface AuthState {
 const TOKEN_KEY = 'auth_token';
 const REFRESH_TOKEN_KEY = 'auth_refresh_token';
 const USER_KEY = 'auth_user';
+const TENANT_KEY = 'tenantId';
 
 function getStoredAuth(): { token: string | null; user: User | null } {
   const token = localStorage.getItem(TOKEN_KEY);
@@ -35,16 +30,19 @@ function getStoredAuth(): { token: string | null; user: User | null } {
   return { token, user };
 }
 
-function storeAuth(token: string, refreshToken: string, user: User) {
+function storeAuth(token: string, refreshToken: string | null, user: User) {
   localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  else localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
+  localStorage.setItem(TENANT_KEY, String(user.tenantId)); // The API refuses requests that name another tenant.
 }
 
 function clearAuth() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(TENANT_KEY);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -91,8 +89,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const startGuest = useCallback(async () => {
+    const { data } = await client.post('/api/auth/guest');
+    const user: User = { email: '', fullName: 'Guest', tenantId: data.tenantId, guest: true };
+    storeAuth(data.token, null, user);
+    setState({ user, token: data.token, isAuthenticated: true, isLoading: false });
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout }}>
+    <AuthContext.Provider value={{ ...state, login, register, startGuest, logout }}>
       {children}
     </AuthContext.Provider>
   );

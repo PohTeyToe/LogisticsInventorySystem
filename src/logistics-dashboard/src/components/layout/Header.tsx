@@ -1,22 +1,31 @@
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Settings, Search, Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { ConnectionStatus } from '../../hooks/useSignalR';
 import styles from './Header.module.css';
 
 interface HeaderProps {
   title: string;
-  showLive?: boolean;
+  /** Shows whether live updates are arriving. */
+  connection?: ConnectionStatus;
   subtitle?: string;
   onSearchClick?: () => void;
   onMenuClick?: () => void;
   notificationSlot?: ReactNode;
 }
 
+const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
+  connected: 'Live',
+  connecting: 'Connecting',
+  reconnecting: 'Reconnecting',
+  disconnected: 'Offline',
+};
+
 const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(
   (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform
 );
 
-export default function Header({ title, showLive = false, subtitle, onSearchClick, onMenuClick, notificationSlot }: HeaderProps) {
+export default function Header({ title, connection, subtitle, onSearchClick, onMenuClick, notificationSlot }: HeaderProps) {
   const navigate = useNavigate();
   // Layout offers its menu to every page, so pages don't have to pass it on. Null outside Layout.
   const layout = useOutletContext<{ onMenuClick?: () => void } | null>();
@@ -41,16 +50,18 @@ export default function Header({ title, showLive = false, subtitle, onSearchClic
             <Menu size={18} />
           </button>
         )}
-        <h1 className={styles.title}>{title}</h1>
-        {showLive && (
-          <div className={styles.liveIndicator}>
-            <div className={styles.liveDot} />
-            LIVE
-          </div>
-        )}
-        {subtitle && (
-          <span className={styles.subtitle}>{subtitle}</span>
-        )}
+        <div className={styles.titles}>
+          <h1 className={styles.title}>{title}</h1>
+          {connection && (
+            <div className={`${styles.connection} ${styles[connection]}`} title="Live updates">
+              <div className={styles.connectionDot} />
+              {CONNECTION_LABEL[connection]}
+            </div>
+          )}
+          {subtitle && (
+            <span className={styles.subtitle}>{subtitle}</span>
+          )}
+        </div>
       </div>
       <div className={styles.right}>
         {onSearchClick ? (

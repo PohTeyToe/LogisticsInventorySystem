@@ -14,4 +14,8 @@ ENV ASPNETCORE_ENVIRONMENT=Development
 # Development is for SQLite here. Its sign-in key is public, so never fall back to it.
 # Without a Jwt__Secret each start makes a random private key, which signs everyone out on a restart.
 ENV Jwt__Secret=""
+# This image runs the public demo. Visitors may try it without an account, each in a private copy of the sample data.
+ENV Demo__GuestAccess=true
+# Render's proxy sets this header itself, so a caller cannot fake it.
+ENV RateLimit__ClientAddressHeader=CF-Connecting-IP
 ENTRYPOINT ["/bin/sh", "-c", "[ -n \"$Jwt__Secret\" ] || export Jwt__Secret=\"$(head -c 48 /dev/urandom | base64 -w0)\"; exec dotnet LogisticsAPI.dll"]

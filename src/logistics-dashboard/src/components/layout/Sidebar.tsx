@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, BarChart3, Package, Tags, Warehouse as WarehouseIcon,
-  Users, ClipboardList, ArrowUpDown, Upload, ChevronDown, TrendingUp, Settings, History, LogOut, X
+  Users, ClipboardList, ArrowUpDown, Upload, ChevronDown, TrendingUp, Settings, History, LogIn, LogOut, X
 } from 'lucide-react';
 import { getTenantId } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
@@ -99,7 +99,7 @@ export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true
       <div className={styles.tenantSwitcher}>
         <div className={styles.tenantLabel}>Organization</div>
         <div className={styles.tenantName}>
-          Tenant {getTenantId()}
+          {user?.guest ? 'Your demo copy' : `Tenant ${getTenantId()}`}
           <ChevronDown size={14} />
         </div>
       </div>
@@ -140,11 +140,17 @@ export default function Sidebar({ lowStockCount, apiLatency, apiConnected = true
             </div>
             <div className={styles.userInfo}>
               <div className={styles.userName}>{user.fullName || user.email}</div>
-              <div className={styles.userEmail}>{user.email}</div>
+              <div className={styles.userEmail}>{user.guest ? 'No account needed' : user.email}</div>
             </div>
-            <button className={styles.logoutBtn} onClick={handleLogout} title="Sign out">
-              <LogOut size={14} />
-            </button>
+            {user.guest ? (
+              <button className={styles.logoutBtn} onClick={() => navigate('/login')} title="Sign in" aria-label="Sign in">
+                <LogIn size={14} />
+              </button>
+            ) : (
+              <button className={styles.logoutBtn} onClick={handleLogout} title="Sign out">
+                <LogOut size={14} />
+              </button>
+            )}
           </div>
         )}
         <div className={styles.systemStatus}>

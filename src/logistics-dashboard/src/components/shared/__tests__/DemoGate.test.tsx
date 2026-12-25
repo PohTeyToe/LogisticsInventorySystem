@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { AxiosError, type AxiosResponse } from 'axios'
+
+vi.mock('../../../lib/demo', () => ({ DEMO: true }))
+vi.mock('../../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+
+import client from '../../../api/client'
+import { AuthProvider } from '../../../contexts/AuthContext'
+import { useAuth } from '../../../hooks/useAuth'
+import DemoGate from '../DemoGate'
+
+const get = vi.mocked(client.get)
+const post = vi.mocked(client.post)
+const refused = (status?: number) =>
+  new AxiosError('Synthetic', undefined, undefined, undefined, status ? ({ status } as AxiosResponse) : undefined)
+
+function App() {
+  const { user, logout } = useAuth()
+  return <button onClick={logout}>{user?.fullName ?? 'nobody'}</button>
+}
+const open = (path = '/') => render(
+  <MemoryRouter initialEntries={[path]}><AuthProvider><DemoGate><App /></DemoGate></AuthProvider></MemoryRouter>,
+)
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  get.mockReset().mockResolvedValue({ data: {} })
+  post.mockReset().mockResolvedValue({ data: { token: 'guest-token', tenantId: 7 } })
+})
+afterEach(() => { vi.useRealTimers() })
+
+it('opens for a visitor as a guest, with the tenant of the guest', async () => {
+  open()
+  await pass(0)
+  expect(screen.getByText('Guest')).toBeInTheDocument()
+  expect(post.mock.calls).toEqual([['/api/auth/guest']])
+  expect([localStorage.getItem('auth_token'), localStorage.getItem('tenantId')]).toEqual(['guest-token', '7'])
+})
+
+it('says that the server is waking up, and opens when it answers', async () => {
+  get.mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused(502))
+  open()
+  await pass(1000)
+  expect(screen.queryByText(/Waking up/)).not.toBeInTheDocument()
+  await pass(1500)
+  expect(screen.getByText('Waking up the demo server')).toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+  await pass(4000)
+  expect(screen.getByText('Guest')).toBeInTheDocument()
+  expect(post).toHaveBeenCalledOnce()
+})
+
+it('stops after three minutes, and tries again when asked', async () => {
+  get.mockRejectedValue(refused())
+  open()
+  await pass(190_000)
+  expect(screen.getByRole('alert')).toHaveTextContent('not answering')
+  get.mockResolvedValue({ data: {} })
+  fireEvent.click(screen.getByText('Try again'))
+  await pass(0)
+  expect(screen.getByText('Guest')).toBeInTheDocument()
+})
+
+it('keeps a stored sign-in, and waits while the client replaces one that is refused', async () => {
+  localStorage.setItem('auth_token', 'mine')
+  localStorage.setItem('auth_user', JSON.stringify({ email: 'a@example.test', fullName: 'Ann', tenantId: 1 }))
+  const { unmount } = open()
+  await pass(0)
+  expect(screen.getByText('Ann')).toBeInTheDocument()
+  unmount()
+
+  get.mockRejectedValue(refused(401))
+  open()
+  await pass(10_000)
+  expect(screen.queryByText('Ann')).not.toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('starts no guest on the sign-in page', async () => {
+  open('/login')
+  await pass(0)
+  expect(screen.getByText('nobody')).toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('leaves someone who signs out signed out', async () => {
+  open()
+  await pass(0)
+  fireEvent.click(screen.getByText('Guest'))
+  await pass(0)
+  expect(screen.getByText('nobody')).toBeInTheDocument()
+  expect(post).toHaveBeenCalledOnce()
+  expect(localStorage.getItem('tenantId')).toBeNull()
+})

@@ -88,6 +88,11 @@
   color: var(--text-primary);
 }
 
+@media (max-width: 640px) {
+  .container { left: 12px; right: 12px; bottom: 12px; }
+  .toast { min-width: 0; }
+}
+
 @keyframes slideInRight {
   from {
     opacity: 0;

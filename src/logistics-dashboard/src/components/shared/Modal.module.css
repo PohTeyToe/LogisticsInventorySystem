@@ -1,4 +1,5 @@
 .dialog {
+  margin: auto; /* theme.css resets the browser's own centering. */
   border: none;
   background: transparent;
   padding: 0;

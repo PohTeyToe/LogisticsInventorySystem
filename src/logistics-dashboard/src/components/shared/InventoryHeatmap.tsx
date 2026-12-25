@@ -34,7 +34,8 @@ export default function InventoryHeatmap({
     const map = new Map<string, CellData>();
 
     for (const item of items) {
-      const key = `${item.categoryId}-${item.warehouseId}`;
+      // The API sends these names with an item, but not the ids.
+      const key = JSON.stringify([item.categoryName, item.warehouseName]);
       const existing = map.get(key);
       if (existing) {
         existing.totalQty += item.quantity;
@@ -59,7 +60,7 @@ export default function InventoryHeatmap({
       <div
         className={styles.grid}
         style={{
-          gridTemplateColumns: `120px repeat(${warehouses.length}, 1fr)`,
+          gridTemplateColumns: `minmax(84px, 0.7fr) repeat(${warehouses.length}, minmax(0, 1fr))`,
         }}
       >
         {/* Top-left empty corner */}
@@ -79,7 +80,7 @@ export default function InventoryHeatmap({
               {cat.name}
             </div>
             {warehouses.map((wh) => {
-              const cell = matrix.get(`${cat.id}-${wh.id}`);
+              const cell = matrix.get(JSON.stringify([cat.name, wh.name]));
               const tooltipText = cell
                 ? `${cat.name} × ${wh.name}: ${cell.itemCount} items, ${cell.totalQty} total qty, ${Math.round(cell.avgReorderLevel)} avg reorder level`
                 : `${cat.name} × ${wh.name}: empty`;

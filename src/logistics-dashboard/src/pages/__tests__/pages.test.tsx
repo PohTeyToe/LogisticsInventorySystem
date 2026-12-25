@@ -70,7 +70,6 @@ vi.mock('../../api/client', () => ({
     delete: vi.fn().mockResolvedValue({}),
   },
   getTenantId: vi.fn().mockReturnValue('1'),
-  setTenantId: vi.fn(),
 }))
 
 // Mock recharts to avoid SVG rendering issues in jsdom
@@ -93,6 +92,8 @@ vi.mock('recharts', () => ({
 
 // ---- Import pages ----
 
+import { getInventory } from '../../api/inventory'
+import type { InventoryItem } from '../../types'
 import Dashboard from '../Dashboard'
 import Inventory from '../Inventory'
 import Analytics from '../Analytics'
@@ -150,6 +151,23 @@ describe('Page smoke tests', () => {
   it('Inventory renders without crashing', async () => {
     renderInRouter(<Inventory />)
     expect(await screen.findByText('Inventory Items')).toBeInTheDocument()
+  })
+
+  it('Inventory searches for what a link names', async () => {
+    renderInRouter(<Inventory />, '/inventory?search=STL-1')
+    expect(await screen.findByDisplayValue('STL-1')).toBeInTheDocument()
+    expect(getInventory).toHaveBeenCalledWith(1, expect.any(Number), 'STL-1')
+  })
+
+  it('Purchase Orders starts an order for the item a link names', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true } // Not in jsdom.
+    vi.mocked(getInventory).mockResolvedValueOnce({
+      items: [{ id: 7, name: 'Relay', sku: 'RLY-1', unitPrice: 18.9 }] as InventoryItem[],
+      totalCount: 1, page: 1, pageSize: 100, totalPages: 1,
+    })
+    renderInRouter(<PurchaseOrders />, '/purchase-orders?item=7&quantity=12')
+    expect(await screen.findByDisplayValue('Relay (RLY-1)')).toBeInTheDocument()
+    expect([screen.getByDisplayValue('12'), screen.getByDisplayValue('18.9')]).toHaveLength(2)
   })
 
   it('Analytics renders without crashing', async () => {

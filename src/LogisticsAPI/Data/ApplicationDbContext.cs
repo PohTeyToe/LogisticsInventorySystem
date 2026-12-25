@@ -38,7 +38,6 @@ namespace LogisticsAPI.Data
             // Inventory Item configuration
             modelBuilder.Entity<InventoryItem>(entity =>
             {
-                entity.HasIndex(e => e.SKU).IsUnique();
                 entity.HasIndex(e => e.TenantId);
                 entity.HasIndex(e => new { e.TenantId, e.SKU }).IsUnique();
 

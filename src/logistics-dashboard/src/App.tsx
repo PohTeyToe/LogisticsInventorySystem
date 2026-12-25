@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
+import AccountsOnly from './components/shared/AccountsOnly';
+import DemoGate from './components/shared/DemoGate';
 import ProtectedRoute from './components/shared/ProtectedRoute';
 import Layout from './components/layout/Layout';
 import UserSession from './contexts/UserSession';
@@ -44,7 +46,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <UserSession>
+        <DemoGate><UserSession>
           <Routes>
             {/* Public routes */}
             <Route path="/login" element={<Login />} />
@@ -63,11 +65,15 @@ export default function App() {
               <Route path="/reports" element={<Page><Reports /></Page>} />
               <Route path="/analytics" element={<Page><Analytics /></Page>} />
               <Route path="/settings" element={<Page><Settings /></Page>} />
-              <Route path="/audit-log" element={<Page><AuditLog /></Page>} />
+              <Route path="/audit-log" element={
+                <AccountsOnly title="Audit Log" reason="The audit history shows who changed what, so only accounts can read it.">
+                  <Page><AuditLog /></Page>
+                </AccountsOnly>
+              } />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
-        </UserSession>
+        </UserSession></DemoGate>
       </AuthProvider>
     </BrowserRouter>
   );

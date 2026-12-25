@@ -183,6 +183,7 @@ export default function Dashboard() {
   // Track low stock count changes for toast notifications
   const prevLowStockCountRef = useRef<number | null>(null);
   useEffect(() => {
+    if (!lowStockUpdatedAt) return; // Not loaded yet. The first list is not news.
     if (prevLowStockCountRef.current !== null && lowStock.length > prevLowStockCountRef.current) {
       toastRef.current(
         `${lowStock.length - prevLowStockCountRef.current} new low stock alert${lowStock.length - prevLowStockCountRef.current > 1 ? 's' : ''} detected`,
@@ -265,25 +266,17 @@ export default function Dashboard() {
   }, {});
 
   const chartData = report?.categoryBreakdown?.map((c) => ({
-    name: c.categoryName.length > 10 ? c.categoryName.slice(0, 10) + '\u2026' : c.categoryName,
+    name: c.categoryName,
     value: c.totalValue,
   })) || [];
 
   const lastUpdatedStr = lastUpdated
-    ? `Last updated: ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+    ? `Last updated: ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
     : '';
-
-  const connectionIndicator = (
-    <span className={styles.connectionStatus} title={`Real-time: ${signalRStatus}`}>
-      <span className={`${styles.connectionDot} ${styles[signalRStatus]}`} />
-      {signalRStatus === 'connected' ? 'Live' : signalRStatus === 'reconnecting' ? 'Reconnecting' : signalRStatus === 'connecting' ? 'Connecting' : 'Offline'}
-    </span>
-  );
 
   return (
     <>
-      <Header title="Operations Dashboard" showLive subtitle={lastUpdatedStr} onSearchClick={onSearchClick} notificationSlot={notificationSlot} />
-      <div className={styles.connectionBar}>{connectionIndicator}</div>
+      <Header title="Operations Dashboard" connection={signalRStatus} subtitle={lastUpdatedStr} onSearchClick={onSearchClick} notificationSlot={notificationSlot} />
       <main className={styles.content}>
         <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />
         {lowStock.length > 0 && (
@@ -324,7 +317,7 @@ export default function Dashboard() {
                         <Button variant="ghost" size="sm" onClick={() => navigate(`/inventory?search=${encodeURIComponent(item.sku)}`)}>
                           <Eye size={13} /> View
                         </Button>
-                        <Button variant="primary" size="sm" onClick={() => navigate(`/purchase-orders?create=1&itemName=${encodeURIComponent(item.name)}&itemSku=${encodeURIComponent(item.sku)}&quantity=${item.reorderLevel - item.currentQuantity}`)}>
+                        <Button variant="primary" size="sm" onClick={() => navigate(`/purchase-orders?item=${item.itemId}&quantity=${Math.max(1, item.reorderLevel - item.currentQuantity)}`)}>
                           <ShoppingCart size={13} /> Create PO
                         </Button>
                       </div>
@@ -410,7 +403,7 @@ export default function Dashboard() {
                     <div key={w.id} className={styles.warehouseItem} onClick={() => navigate('/warehouses')}>
                       <div className={styles.warehouseHeader}>
                         <span className={styles.warehouseName}>{w.name}</span>
-                        <span className={styles.mono}>{w.itemCount || 0} / {fmt(w.capacity)}</span>
+                        <span className={styles.mono}>{w.itemCount || 0} items</span>
                       </div>
                       <div className={styles.utilBar} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${w.name} utilization`}>
                         <div className={`${styles.utilFill} ${styles[level]}`} style={{ width: `${pct}%` }} />
@@ -438,7 +431,7 @@ export default function Dashboard() {
               {chartData.length > 0 ? (
                 <RechartsContainer width="100%" height={180}>
                   <BarChart data={chartData}>
-                    <XAxis dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="name" tickFormatter={(name: string) => name.split(' ')[0]} tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
                     <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: 'var(--text-primary)' }} formatter={(value) => [fmtCurrency(Number(value)), 'Value']} />
                     <Bar dataKey="value" fill="var(--chart-color-1)" radius={[3, 3, 0, 0]} />

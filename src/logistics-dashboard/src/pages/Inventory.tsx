@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { Plus, Trash2, Edit3, Search, Eye } from 'lucide-react';
 import Header from '../components/layout/Header';
@@ -49,7 +50,16 @@ function changedFields(item: InventoryItem, form: CreateInventoryItemRequest) {
 
 export default function Inventory() {
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  // A link here can name what to search for, also when this page is already open.
+  const location = useLocation();
+  const linkedSearch = new URLSearchParams(location.search).get('search') ?? '';
+  const [search, setSearch] = useState(linkedSearch);
+  const [openedBy, setOpenedBy] = useState(location.key);
+  if (openedBy !== location.key) {
+    setOpenedBy(location.key);
+    setSearch(linkedSearch);
+    setPage(1);
+  }
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | null>(null);
   const [form, setForm] = useState<CreateInventoryItemRequest>({

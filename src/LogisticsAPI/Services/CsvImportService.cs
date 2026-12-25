@@ -164,27 +164,12 @@ namespace LogisticsAPI.Services
 
             var existingItem = await _context.InventoryItems
                 .FirstOrDefaultAsync(i => i.SKU == record.SKU);
-            if (existingItem == null && await IsSkuTakenAsync(record.SKU))
-            {
-                errors.Add(UnavailableSku(record.SKU, rowIndex));
-            }
 
             return (existingItem, errors);
         }
 
         // SQL Server ignores case (by default) and trailing spaces when it compares SKUs.
         private static HashSet<string> NewSkuSet() => new(StringComparer.OrdinalIgnoreCase);
-
-        // SKU uniqueness is global. Only check existence outside the current tenant's view.
-        private Task<bool> IsSkuTakenAsync(string sku) =>
-            _context.InventoryItems.IgnoreQueryFilters().AnyAsync(i => i.SKU == sku);
-
-        private static ImportError UnavailableSku(string sku, int row) => new ImportError
-        {
-            Row = row,
-            Field = "SKU",
-            Message = $"SKU '{sku}' is not available."
-        };
 
         private List<CsvInventoryRecord>? ParseCsvRecords(Stream csvStream, ImportResult result)
         {

@@ -72,16 +72,23 @@ async function renew(refused: string): Promise<boolean> {
 }
 
 function signInAgain() {
-  ['auth_token', 'auth_refresh_token', 'auth_user'].forEach((key) => localStorage.removeItem(key));
-  window.location.href = '/login';
+  const guest = isGuest();
+  ['auth_token', 'auth_refresh_token', 'auth_user', 'tenantId'].forEach((key) => localStorage.removeItem(key));
+  // A guest has nothing to sign in with. Loading the page again starts a new visit.
+  if (guest) window.location.reload();
+  else window.location.href = '/login';
   return false;
 }
 
-export default client;
-
-export function setTenantId(id: string) {
-  localStorage.setItem('tenantId', id);
+function isGuest(): boolean {
+  try {
+    return JSON.parse(localStorage.getItem('auth_user') ?? '{}').guest === true;
+  } catch {
+    return false;
+  }
 }
+
+export default client;
 
 export function getTenantId(): string {
   return localStorage.getItem('tenantId') || DEFAULT_TENANT;

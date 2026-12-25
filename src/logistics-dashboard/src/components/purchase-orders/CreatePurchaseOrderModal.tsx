@@ -22,6 +22,9 @@ interface CreatePurchaseOrderModalProps {
   /** After every attempt: a failed one may still have created the order. */
   onSettled: () => void;
   addToast: (message: string, variant: 'success' | 'danger') => void;
+  /** What the first line starts with. */
+  itemId?: number;
+  quantity?: number;
 }
 
 const emptyLine = (): LineItem => ({ inventoryItemId: 0, quantity: 1, unitPrice: 0 });
@@ -31,6 +34,8 @@ export default function CreatePurchaseOrderModal({
   onClose,
   onSettled,
   addToast,
+  itemId,
+  quantity = 1,
 }: CreatePurchaseOrderModalProps) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
@@ -56,12 +61,14 @@ export default function CreatePurchaseOrderModal({
         if (formRef.current !== thisForm) return;
         setSuppliers(s);
         setInventoryItems(rows);
+        const item = rows.find((row) => row.id === itemId);
+        if (item) setLineItems([{ inventoryItemId: item.id, quantity, unitPrice: item.unitPrice }]);
         if (!complete) setError('Some items may be missing from this list. Close the form and open it again to reload.');
       },
       () => { if (formRef.current === thisForm) setError('Failed to load form data'); },
     );
     return () => { formRef.current += 1; };
-  }, [open]);
+  }, [open, itemId, quantity]);
 
   const updateLine = (index: number, updates: Partial<LineItem>) => {
     setLineItems((prev) =>

@@ -6,9 +6,11 @@ import CommandPalette from '../shared/CommandPalette';
 import KeyboardShortcuts from '../shared/KeyboardShortcuts';
 import { getLowStockReport } from '../../api/reports';
 import client from '../../api/client';
+import { useAuth } from '../../hooks/useAuth';
 import styles from './Layout.module.css';
 
 export default function Layout() {
+  const { user } = useAuth();
   const { isOpen, open, close } = useCommandPalette();
   const [lowStockCount, setLowStockCount] = useState(0);
   const [apiConnected, setApiConnected] = useState(false);
@@ -61,6 +63,11 @@ export default function Layout() {
         onClose={() => setMobileNavOpen(false)}
       />
       <div className={styles.mainArea} id="main-content" tabIndex={-1}>
+        {user?.guest && (
+          <p className={styles.guestNote}>
+            <strong>Try anything.</strong> This is your own copy of the sample data.
+          </p>
+        )}
         <Outlet context={{ onSearchClick: open, onMenuClick: () => setMobileNavOpen(true) }} />
         <CommandPalette open={isOpen} onClose={close} />
         <KeyboardShortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

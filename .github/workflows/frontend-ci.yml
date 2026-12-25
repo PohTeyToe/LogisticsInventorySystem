@@ -67,4 +67,4 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_API_URL: https://logistics-inventory-api-abdallah.azurewebsites.net
+          VITE_API_URL: https://logistics-inventory-api.onrender.com

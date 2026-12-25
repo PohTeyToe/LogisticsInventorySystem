@@ -15,7 +15,7 @@ namespace LogisticsAPI.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "8.0.11");
+            modelBuilder.HasAnnotation("ProductVersion", "8.0.25");
 
             modelBuilder.Entity("LogisticsAPI.Models.ApplicationUser", b =>
                 {
@@ -201,6 +201,7 @@ namespace LogisticsAPI.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Quantity")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("ReorderLevel")
@@ -238,9 +239,6 @@ namespace LogisticsAPI.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
-
-                    b.HasIndex("SKU")
-                        .IsUnique();
 
                     b.HasIndex("TenantId");
 
@@ -349,6 +347,7 @@ namespace LogisticsAPI.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
