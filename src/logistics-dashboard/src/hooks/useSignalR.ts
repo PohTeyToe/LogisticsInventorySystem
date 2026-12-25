@@ -62,16 +62,22 @@ export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
       if (mountedRef.current) setStatus('disconnected');
     });
 
-    conn.start()
-      .then(() => {
-        if (mountedRef.current) setStatus('connected');
-      })
-      .catch((err) => {
-        console.warn('SignalR connection failed:', err);
-        if (mountedRef.current) setStatus('disconnected');
-      });
+    const start = () => {
+      if (conn.state !== HubConnectionState.Disconnected) return;
+      conn.start()
+        .then(() => {
+          if (mountedRef.current) setStatus('connected');
+        })
+        .catch((err) => {
+          console.warn('SignalR connection failed:', err);
+          if (mountedRef.current) setStatus('disconnected');
+        });
+    };
+    start();
+    window.addEventListener('login-renewed', start); // It may have been refused for the expired token.
 
     return () => {
+      window.removeEventListener('login-renewed', start);
       mountedRef.current = false;
       if (conn.state !== HubConnectionState.Disconnected) {
         conn.stop();

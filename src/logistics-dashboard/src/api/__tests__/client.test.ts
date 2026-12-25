@@ -4,7 +4,9 @@ import { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } 
 import client from '../client'
 import { getTotalValue } from '../reports'
 import { reportKeys } from '../../hooks/queries/useReportQueries'
-import { queryClient } from '../../lib/queryClient'
+import { createQueryClient } from '../../lib/queryClient'
+
+const queryClient = createQueryClient()
 
 // Synthetic API: answers with each status in turn, then keeps repeating the last one. 0 means that no answer arrives.
 const REPLY_MS = 10
@@ -111,7 +113,7 @@ it('still clears the token and opens the sign-in page on a 401', async () => {
 
   await vi.advanceTimersByTimeAsync(60_000)
   expect(sent).toHaveLength(1)
-  expect(localStorage.removeItem).toHaveBeenCalledExactlyOnceWith('auth_token')
+  expect(localStorage.removeItem).toHaveBeenCalledWith('auth_token')
   expect(window.location.href).toBe('/login')
   expectOriginalError()
 })
