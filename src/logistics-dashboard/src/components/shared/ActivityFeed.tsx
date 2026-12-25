@@ -6,6 +6,7 @@ interface ActivityFeedProps {
   movements: StockMovement[];
   orders: PurchaseOrder[];
   maxItems?: number;
+  emptyText?: string;
 }
 
 interface FeedItem {
@@ -49,7 +50,7 @@ const colorMap = {
   PO: { item: styles.itemTeal, icon: styles.iconTeal },
 } as const;
 
-export default function ActivityFeed({ movements, orders, maxItems = 20 }: ActivityFeedProps) {
+export default function ActivityFeed({ movements, orders, maxItems = 20, emptyText = 'No recent activity' }: ActivityFeedProps) {
   const items: FeedItem[] = [];
 
   for (const m of movements) {
@@ -76,7 +77,7 @@ export default function ActivityFeed({ movements, orders, maxItems = 20 }: Activ
   const visible = items.slice(0, maxItems);
 
   if (visible.length === 0) {
-    return <div className={styles.empty}>No recent activity</div>;
+    return <div className={styles.empty}>{emptyText}</div>;
   }
 
   return (

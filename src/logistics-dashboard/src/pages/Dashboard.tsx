@@ -140,16 +140,25 @@ export default function Dashboard() {
   const lowStockQuery = useDashboardLowStock();
   const report = valuationQuery.data;
   const { data: lowStock = [], dataUpdatedAt: lowStockUpdatedAt } = lowStockQuery;
-  const { data: movements = [] } = useDashboardMovements();
-  const { data: warehouses = [] } = useDashboardWarehouses();
-  const { data: orders = [] } = useDashboardOrders();
-  const { data: inventoryData } = useDashboardInventory();
+  const movementsQuery = useDashboardMovements();
+  const warehousesQuery = useDashboardWarehouses();
+  const ordersQuery = useDashboardOrders();
+  const inventoryQuery = useDashboardInventory();
+  const { data: movements = [] } = movementsQuery;
+  const { data: warehouses = [] } = warehousesQuery;
+  const { data: orders = [] } = ordersQuery;
+  const { data: inventoryData } = inventoryQuery;
   const { data: categories = [] } = useDashboardCategories();
 
   const inventoryItems = useMemo(() => inventoryData?.items ?? [], [inventoryData]);
   const valuation = useReportState(valuationQuery);
   const alerts = useReportState(lowStockQuery);
   const loading = valuation.gap === 'Loading';
+  // Why a list is not there yet. Without it, an empty list would look like a real one.
+  const movementsGap = useReportState(movementsQuery).gap;
+  const warehousesGap = useReportState(warehousesQuery).gap;
+  const ordersGap = useReportState(ordersQuery).gap;
+  const inventoryGap = useReportState(inventoryQuery).gap;
 
   // SignalR: real-time updates — invalidate React Query caches on server events
   const { status: signalRStatus, on } = useSignalRContext();
@@ -361,7 +370,7 @@ export default function Dashboard() {
                 <KpiCard {...reportFigure('Total Items', valuation, totalItems)} icon={<Package size={18} />} variant="teal" sparkline={!valuation.gap && <Sparkline data={sparkItems} color="var(--chart-color-1)" filled />} delay={50} />
                 <KpiCard {...reportFigure('Inventory Value', valuation, totalValue)} icon={<DollarSign size={18} />} variant="blue" sparkline={!valuation.gap && <Sparkline data={sparkValue} color="var(--chart-color-2)" filled />} delay={100} />
                 <KpiCard {...reportFigure('Low Stock Alerts', alerts, lowStockCounter)} icon={<AlertTriangle size={18} />} variant="amber" sparkline={!alerts.gap && <Sparkline data={sparkAlerts} color="var(--chart-color-3)" filled />} delay={150} />
-                <KpiCard label="Order Fill Rate" value={fillRate.value} valueRef={fillRate.ref} icon={<CheckCircle size={18} />} variant="green" sparkline={<Sparkline data={sparkFillRate} color="var(--chart-color-4)" filled />} delay={200} />
+                <KpiCard {...reportFigure('Order Fill Rate', { gap: ordersGap ?? inventoryGap, outdated: false }, fillRate)} icon={<CheckCircle size={18} />} variant="green" sparkline={!ordersGap && !inventoryGap && <Sparkline data={sparkFillRate} color="var(--chart-color-4)" filled />} delay={200} />
               </div>
             )}
           </div>
@@ -375,7 +384,7 @@ export default function Dashboard() {
                 <table className={styles.dataTable}>
                   <thead><tr><th>Time</th><th>Item</th><th>SKU</th><th>Type</th><th>Qty</th><th>Reason</th></tr></thead>
                   <tbody>
-                    {movements.length === 0 && <tr><td colSpan={6} className={styles.empty}>No recent movements</td></tr>}
+                    {movements.length === 0 && <tr><td colSpan={6} className={styles.empty}>{movementsGap ?? 'No recent movements'}</td></tr>}
                     {movements.map((m) => (
                       <tr key={m.id}>
                         <td className={styles.mono}>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
@@ -415,14 +424,14 @@ export default function Dashboard() {
                     </div>
                   );
                 })}
-                {warehouses.length === 0 && <div className={styles.emptyState}>No warehouses configured</div>}
+                {warehouses.length === 0 && <div className={styles.emptyState}>{warehousesGap ?? 'No warehouses configured'}</div>}
               </div>
             </Card>
           </div>
 
           <div key="activity" className={styles.gridWidget}>
             <div className={styles.widgetDragHandle} />
-            <Card title="Activity Feed" noPadding><ActivityFeed movements={movements} orders={orders} /></Card>
+            <Card title="Activity Feed" noPadding><ActivityFeed movements={movements} orders={orders} emptyText={movementsGap ?? ordersGap} /></Card>
           </div>
 
           <div key="chart" className={styles.gridWidget}>
@@ -447,7 +456,7 @@ export default function Dashboard() {
               <div className={styles.pipeline}>
                 {(['Pending', 'Approved', 'Shipped', 'Delivered'] as PurchaseOrderStatus[]).map((status) => (
                   <div key={status} className={`${styles.pipelineStage} ${styles[`stage${status}`]}`} onClick={() => navigate(`/purchase-orders?status=${status}`)}>
-                    <div className={styles.pipelineCount}>{pipelineCounts[status] || 0}</div>
+                    <div className={styles.pipelineCount}>{ordersGap ? '–' : pipelineCounts[status] || 0}</div>
                     <div className={styles.pipelineLabel}>{status}</div>
                   </div>
                 ))}
@@ -463,7 +472,7 @@ export default function Dashboard() {
                       <td className={styles.mono}>{fmtCurrency(o.totalAmount)}</td>
                     </tr>
                   ))}
-                  {orders.length === 0 && <tr><td colSpan={4} className={styles.empty}>No purchase orders</td></tr>}
+                  {orders.length === 0 && <tr><td colSpan={4} className={styles.empty}>{ordersGap ?? 'No purchase orders'}</td></tr>}
                 </tbody>
               </table>
             </Card>

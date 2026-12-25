@@ -114,6 +114,24 @@ describe('Dashboard live updates', () => {
     ])
   })
 
+  it('does not call a list empty before it has arrived', async () => {
+    server.hold = true
+    renderPage()
+    await pass(100)
+    // The reports first, as when the API has just woken up.
+    const reports = server.reads.flatMap((url, i) => url.startsWith('/api/report') ? [server.replies[i]] : [])
+    await act(async () => reports.forEach((reply) => reply()))
+    await pass(100)
+    const page = () => document.body.textContent
+    expect(page()).not.toMatch(/No warehouses|No recent|No purchase orders|0\.0%/)
+    expect(screen.getByText('Order Fill Rate')).toBeInTheDocument()
+
+    await act(async () => server.replies.forEach((reply) => reply()))
+    await pass(100)
+    expect(page()).toMatch(/No warehouses configured/)
+    expect(page()).toMatch(/No recent activity/)
+  })
+
   // The answers under way may be older than the second change.
   it('reads again when an event arrives during a read', async () => {
     renderPage()
