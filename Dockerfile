@@ -11,6 +11,7 @@ RUN mkdir -p /app/data
 COPY --from=build /app/publish .
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Development
-# Development is for SQLite here. Its sign-in key is public, so pass a private one: docker run -e Jwt__Secret=...
+# Development is for SQLite here. Its sign-in key is public, so never fall back to it.
+# Without a Jwt__Secret each start makes a random private key, which signs everyone out on a restart.
 ENV Jwt__Secret=""
-ENTRYPOINT ["dotnet", "LogisticsAPI.dll"]
+ENTRYPOINT ["/bin/sh", "-c", "[ -n \"$Jwt__Secret\" ] || export Jwt__Secret=\"$(head -c 48 /dev/urandom | base64 -w0)\"; exec dotnet LogisticsAPI.dll"]

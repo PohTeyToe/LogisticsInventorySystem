@@ -54,7 +54,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - **context7** — Fetch up-to-date library documentation.
 
 ## API details
-- Base URL: `http://localhost:7001`. There is no hosted API any more
+- Base URL (prod): `https://logistics-inventory-api.onrender.com` (Render, deploys on a push to main)
 - All requests require `X-Tenant-Id` header (default: `1`)
 - PascalCase JSON responses, frontend converts to camelCase via Axios interceptor
 - Rate limit: 100 req/min (fixed window)

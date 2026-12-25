@@ -7,7 +7,15 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-There is no hosted demo. [Run it with Docker](#run-with-docker) to try the dashboard and the API on your own machine.
+### Live Demo
+
+| Service | URL |
+|-|-|
+| API (Swagger) | [logistics-inventory-api.onrender.com/swagger](https://logistics-inventory-api.onrender.com/swagger) |
+| Health Check | [logistics-inventory-api.onrender.com/api/health](https://logistics-inventory-api.onrender.com/api/health) |
+| Dashboard | [Run it with Docker](#run-with-docker) |
+
+The API sleeps when nobody uses it, so the first request can take a minute. Its data resets on every restart.
 
 ## Architecture
 
@@ -123,7 +131,7 @@ make lint       # Lint frontend
 
 ## API Endpoints
 
-All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. Full interactive docs at `/swagger`, for example `http://localhost:7001/swagger` with Docker.
+All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. Full interactive docs at [`/swagger`](https://logistics-inventory-api.onrender.com/swagger).
 
 | Resource | Base Path | Operations |
 |-|-|-|
