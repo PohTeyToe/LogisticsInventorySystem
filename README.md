@@ -19,7 +19,7 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 
 The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard says so while it waits. All data and accounts reset on every restart.
 
-A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. `Demo__GuestAccess=true` turns this on. It is off by default.
+A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. Their sign-in opens only the copy it was made for. `Demo__GuestAccess=true` turns this on. It is off by default.
 
 ## Architecture
 
@@ -84,7 +84,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (254 cases), Vitest + RTL (427 tests), Playwright E2E |
+| Testing | xUnit (262 cases), Vitest + RTL (430 tests), Playwright E2E |
 | CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -155,6 +155,8 @@ All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. F
 
 Include exactly one each of `SKU`, `Name`, `Quantity` and `UnitPrice`. Match the spelling and case. Omitting `Description` or `Location` preserves its current value. An empty cell clears it. An explicit numeric zero is valid.
 
+An upload holds at most 1 MB and 2,000 rows, for reservations too. The public demo also stops taking uploads once a copy has 10,000 items and reservations.
+
 Preview and import reject uneven rows and repeated mapped columns. For duplicate SKUs in one file, the first valid row takes precedence and later duplicates are reported. The comparison ignores case and trailing spaces.
 
 **Warehouse transfers**
@@ -190,7 +192,7 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 254 xUnit cases (102 [Fact] + 32 [Theory])
+├── tests/LogisticsAPI.Tests/      # 262 xUnit cases (107 [Fact] + 33 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands

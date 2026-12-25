@@ -45,6 +45,8 @@ namespace LogisticsAPI.Services
             if (existing != null)
                 throw new RefusedException($"An item with SKU '{request.SKU}' already exists.");
 
+            await RequireCategoryAndWarehouseAsync(request.CategoryId, request.WarehouseId);
+
             var item = new InventoryItem
             {
                 SKU = request.SKU,
@@ -88,6 +90,8 @@ namespace LogisticsAPI.Services
             if (request.ExpectedQuantity.HasValue && request.ExpectedQuantity != item.Quantity)
                 throw new DbUpdateConcurrencyException($"Item {id} has {item.Quantity} in stock, not {request.ExpectedQuantity}.");
 
+            await RequireCategoryAndWarehouseAsync(request.CategoryId, request.WarehouseId);
+
             if (request.Name != null) item.Name = request.Name;
             if (request.Description != null) item.Description = request.Description;
             if (request.Quantity.HasValue) item.Quantity = request.Quantity.Value;
@@ -114,6 +118,15 @@ namespace LogisticsAPI.Services
             }
 
             return MapToResponse(item);
+        }
+
+        // The database would accept another tenant's records.
+        private async Task RequireCategoryAndWarehouseAsync(int? categoryId, int? warehouseId)
+        {
+            if (categoryId.HasValue && !await _unitOfWork.Categories.ExistsAsync(categoryId.Value))
+                throw new RefusedException("Category not found.");
+            if (warehouseId.HasValue && !await _unitOfWork.Warehouses.ExistsAsync(warehouseId.Value))
+                throw new RefusedException("Warehouse not found.");
         }
 
         public async Task<bool> DeleteItemAsync(int id)

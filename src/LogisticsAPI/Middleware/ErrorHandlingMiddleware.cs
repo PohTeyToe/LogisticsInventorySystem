@@ -34,7 +34,7 @@ namespace LogisticsAPI.Middleware
             // Only a refusal carries text for the user. Any other message can come from the database.
             var (statusCode, message) = exception switch
             {
-                RefusedException => (HttpStatusCode.BadRequest, exception.Message),
+                RefusedException refused => (refused.Status, refused.Message),
                 DbUpdateConcurrencyException =>
                     (HttpStatusCode.Conflict, "The record changed while you were editing. Reload and try again."),
                 _ when HttpMethods.IsGet(context.Request.Method) =>

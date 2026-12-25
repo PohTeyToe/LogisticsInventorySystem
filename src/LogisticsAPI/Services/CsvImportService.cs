@@ -12,6 +12,9 @@ namespace LogisticsAPI.Services
 {
     public class CsvImportService : ICsvImportService
     {
+        /// <summary>The most rows that one uploaded file may hold, for inventory and reservations.</summary>
+        public const int MaxRows = 2000;
+
         // CsvHelper leaves a property at its default when the header is absent, so a missing
         // Quantity or UnitPrice column would read as zero. It reads the first of repeated headers.
         private static readonly string[] RequiredColumns =
@@ -171,6 +174,9 @@ namespace LogisticsAPI.Services
         // SQL Server ignores case (by default) and trailing spaces when it compares SKUs.
         private static HashSet<string> NewSkuSet() => new(StringComparer.OrdinalIgnoreCase);
 
+        public static RefusedException TooManyRows() =>
+            new($"The file has more than {MaxRows.ToString("N0", CultureInfo.InvariantCulture)} rows. Split it into smaller files.");
+
         private List<CsvInventoryRecord>? ParseCsvRecords(Stream csvStream, ImportResult result)
         {
             try
@@ -220,6 +226,7 @@ namespace LogisticsAPI.Services
                 var records = new List<CsvInventoryRecord>();
                 while (csv.Read())
                 {
+                    if (records.Count == MaxRows) throw TooManyRows();
                     // CsvHelper parses lazily. Check even fields the import does not map.
                     _ = csv.Parser.Record;
                     var price = csv.GetField(nameof(CsvInventoryRecord.UnitPrice));
@@ -231,7 +238,7 @@ namespace LogisticsAPI.Services
                 }
                 return records;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not RefusedException)
             {
                 _logger.LogError(ex, "Error parsing CSV file");
                 result.Errors.Add(new ImportError

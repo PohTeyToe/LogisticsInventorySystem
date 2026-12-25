@@ -19,6 +19,7 @@ namespace LogisticsAPI.Controllers
         }
 
         [HttpPost("inventory")]
+        [CsvUpload]
         [Consumes("multipart/form-data")]
         public async Task<ActionResult<ImportResult>> ImportInventory(
             IFormFile file,

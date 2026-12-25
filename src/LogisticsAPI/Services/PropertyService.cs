@@ -36,6 +36,8 @@ namespace LogisticsAPI.Services
 
         public async Task<PropertyResponse> CreatePropertyAsync(CreatePropertyRequest request)
         {
+            await RequireOwnerAsync(request.PropertyOwnerId);
+
             var property = new Property
             {
                 PropertyCode = request.PropertyCode,
@@ -62,6 +64,8 @@ namespace LogisticsAPI.Services
 
             if (property == null) return null;
 
+            await RequireOwnerAsync(request.PropertyOwnerId);
+
             if (request.Name != null) property.Name = request.Name;
             if (request.Address != null) property.Address = request.Address;
             if (request.PropertyType != null) property.PropertyType = request.PropertyType;
@@ -72,6 +76,13 @@ namespace LogisticsAPI.Services
             await _context.SaveChangesAsync();
 
             return MapToResponse(property);
+        }
+
+        // The database would accept another tenant's owner. That tenant could then no longer be deleted.
+        private async Task RequireOwnerAsync(int? id)
+        {
+            if (id.HasValue && !await _context.PropertyOwners.AnyAsync(o => o.Id == id))
+                throw new RefusedException("Owner not found.");
         }
 
         public async Task<bool> DeletePropertyAsync(int id)

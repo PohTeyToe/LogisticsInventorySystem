@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using LogisticsAPI.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,40 +10,60 @@ namespace LogisticsAPI.Data
     /// </summary>
     public static class GuestWorkspace
     {
+        /// <summary>A copy's name is this and its random key.</summary>
         public const string TenantName = "Guest demo";
-        /// <summary>Marks a guest's token. It names no user account.</summary>
+        /// <summary>Marks a guest's token and holds the key of its copy. It names no user account.</summary>
         public const string Claim = "guest";
         /// <summary>The authorization policy that refuses guests.</summary>
         public const string AccountOnly = "AccountOnly";
         public static readonly TimeSpan Lifetime = TimeSpan.FromHours(4);
         public const int MaxOpen = 200;
 
-        /// <summary>Returns the new tenant's id, or null when too many are open.</summary>
-        public static async Task<int?> CreateAsync(ApplicationDbContext context)
+        /// <summary>Returns the new tenant's id and key, or null when too many are open.</summary>
+        public static async Task<(int TenantId, string Key)?> CreateAsync(ApplicationDbContext context, ILogger logger)
         {
             // The margin outlasts the clock skew that the token check allows.
             var expired = DateTime.UtcNow - Lifetime - TimeSpan.FromMinutes(5);
-            await using var transaction = await context.Database.BeginTransactionAsync();
+            var copies = context.Tenants.Where(t => t.Name.StartsWith(TenantName));
 
-            var old = await context.Tenants
-                .Where(t => t.Name == TenantName && t.CreatedAt < expired).Select(t => t.Id).ToListAsync();
-            foreach (var id in old) await DeleteAsync(context, id);
-
-            if (await context.Tenants.CountAsync(t => t.Name == TenantName) >= MaxOpen)
+            foreach (var id in await copies.Where(t => t.CreatedAt < expired).Select(t => t.Id).ToListAsync())
             {
-                await transaction.CommitAsync();
-                return null;
+                // Each on its own, so that one that cannot be deleted stays whole and stops nobody.
+                try
+                {
+                    await using var deletion = await context.Database.BeginTransactionAsync();
+                    await DeleteAsync(context, id);
+                    await deletion.CommitAsync();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "The expired guest copy {TenantId} could not be deleted", id);
+                }
             }
 
-            var tenant = new Tenant { Name = TenantName };
+            await using var transaction = await context.Database.BeginTransactionAsync();
+            if (await copies.CountAsync(t => t.CreatedAt >= expired) >= MaxOpen) return null;
+
+            var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            var tenant = new Tenant { Name = NameFor(key) };
             context.Tenants.Add(tenant);
             await context.SaveChangesAsync();
 
             context.SetTenantId(tenant.Id);
             await SeedData.AddSampleDataAsync(context, tenant.Id, withContactEmails: false);
             await transaction.CommitAsync();
-            return tenant.Id;
+            return (tenant.Id, key);
         }
+
+        /// <summary>
+        /// Whether a token belongs to this very copy. The number alone does not say so: when the database starts
+        /// empty again, the numbers do too, and a token from before would open a later visitor's copy.
+        /// </summary>
+        public static async Task<bool> ExistsAsync(ApplicationDbContext context, string? tenantId, string key) =>
+            int.TryParse(tenantId, out var id) &&
+            await context.Tenants.AnyAsync(t => t.Id == id && t.Name == NameFor(key));
+
+        private static string NameFor(string key) => $"{TenantName} {key}";
 
         private static async Task DeleteAsync(ApplicationDbContext context, int tenantId)
         {

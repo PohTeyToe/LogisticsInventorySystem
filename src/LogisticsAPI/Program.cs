@@ -92,9 +92,16 @@ builder.Services.AddAuthentication(options =>
         ClockSkew = TimeSpan.FromMinutes(1)
     };
 
-    // SignalR sends the JWT via query string (WebSockets can't set headers)
     options.Events = new JwtBearerEvents
     {
+        OnTokenValidated = async context =>
+        {
+            var key = context.Principal!.FindFirst(GuestWorkspace.Claim)?.Value;
+            var database = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+            if (key != null && !await GuestWorkspace.ExistsAsync(database, context.Principal.FindFirst("tenant_id")?.Value, key))
+                context.Fail("This guest's copy no longer exists.");
+        },
+        // SignalR sends the JWT via query string (WebSockets can't set headers)
         OnMessageReceived = context =>
         {
             var accessToken = context.Request.Query["access_token"];

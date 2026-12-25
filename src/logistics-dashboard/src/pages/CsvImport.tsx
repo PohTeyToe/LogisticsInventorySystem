@@ -12,6 +12,8 @@ import { useToast } from '../hooks/useToastSimple';
 import type { ImportResult } from '../types';
 import styles from './CrudPage.module.css';
 
+const MAX_BYTES = 1_000_000; // The API refuses more.
+
 export default function CsvImport() {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -23,9 +25,10 @@ export default function CsvImport() {
 
   const handleFile = (f: File | undefined) => {
     if (f && f.name.endsWith('.csv')) {
-      setFile(f);
+      const tooLarge = f.size > MAX_BYTES;
+      setFile(tooLarge ? null : f);
       setResult(null);
-      setProblem('');
+      setProblem(tooLarge ? `${f.name} is larger than 1 MB. Split it into smaller files.` : '');
     }
   };
 
@@ -46,10 +49,12 @@ export default function CsvImport() {
     } catch (err) {
       console.error(err);
       // Stays on the page: a message that disappears could lead to a second import.
-      setProblem(validateOnly ? 'Failed to check the CSV' : describeWriteError(
+      setProblem(describeWriteError(
         err,
-        'Failed to import CSV',
-        'Could not confirm the import. Check the item list before importing again.',
+        validateOnly ? 'Failed to check the CSV' : 'Failed to import CSV',
+        validateOnly
+          ? 'Failed to check the CSV'
+          : 'Could not confirm the import. Check the item list before importing again.',
       ));
     } finally {
       if (!validateOnly) invalidateStock(queryClient);
@@ -79,7 +84,7 @@ export default function CsvImport() {
               <>
                 <Upload size={32} className={styles.uploadIcon} />
                 <div className={styles.uploadText}>Drop a CSV file here or click to browse</div>
-                <div className={styles.uploadHint}>Supports .csv files with inventory data</div>
+                <div className={styles.uploadHint}>A .csv file with inventory data, up to 1 MB and 2,000 rows</div>
               </>
             )}
           </div>

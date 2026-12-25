@@ -90,19 +90,20 @@ namespace LogisticsAPI.Controllers
         /// Answers 404 unless Demo:GuestAccess is on. The token has no email and cannot be renewed.
         /// </summary>
         [HttpPost("guest")]
-        public async Task<IActionResult> Guest([FromServices] ApplicationDbContext context)
+        public async Task<IActionResult> Guest([FromServices] ApplicationDbContext context,
+            [FromServices] ILogger<AuthController> logger)
         {
             if (!_configuration.GetValue<bool>("Demo:GuestAccess"))
                 return NotFound();
 
-            if (await GuestWorkspace.CreateAsync(context) is not int tenantId)
+            if (await GuestWorkspace.CreateAsync(context, logger) is not var (tenantId, key))
                 return StatusCode(StatusCodes.Status503ServiceUnavailable,
                     new { error = "Too many people are trying the demo right now. Please try again later." });
 
             var expiration = DateTime.UtcNow.Add(GuestWorkspace.Lifetime);
             var token = CreateToken(expiration,
                 new Claim("tenant_id", tenantId.ToString()),
-                new Claim(GuestWorkspace.Claim, "true"));
+                new Claim(GuestWorkspace.Claim, key));
             return Ok(new { token, expiration, tenantId });
         }
 

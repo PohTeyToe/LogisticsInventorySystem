@@ -37,6 +37,7 @@ namespace LogisticsAPI.Controllers
         }
 
         [HttpPost("upload")]
+        [CsvUpload]
         [Consumes("multipart/form-data")]
         public async Task<ActionResult<ReservationUploadResult>> UploadReservations(IFormFile file)
         {

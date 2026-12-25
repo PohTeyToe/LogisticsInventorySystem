@@ -59,7 +59,8 @@ namespace LogisticsAPI.Services
                 HeaderValidated = null
             });
 
-            var records = csv.GetRecords<ReservationUploadRecord>().ToList();
+            var records = csv.GetRecords<ReservationUploadRecord>().Take(CsvImportService.MaxRows + 1).ToList();
+            if (records.Count > CsvImportService.MaxRows) throw CsvImportService.TooManyRows();
             var defaultFeePercentage = 20m;
 
             foreach (var record in records)

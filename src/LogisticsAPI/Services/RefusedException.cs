@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace LogisticsAPI.Services
 {
     /// <summary>
@@ -6,8 +8,11 @@ namespace LogisticsAPI.Services
     /// </summary>
     public class RefusedException : InvalidOperationException
     {
-        public RefusedException(string message) : base(message)
+        public HttpStatusCode Status { get; }
+
+        public RefusedException(string message, HttpStatusCode status = HttpStatusCode.BadRequest) : base(message)
         {
+            Status = status;
         }
     }
 }
