@@ -81,6 +81,10 @@ namespace LogisticsAPI.DTOs
         [DataMember]
         public int? Quantity { get; set; }
 
+        /// <summary>The stock the caller last saw. If it has moved since, nothing is saved and the answer is 409. Optional.</summary>
+        [DataMember]
+        public int? ExpectedQuantity { get; set; }
+
         [StringLength(100)]
         [DataMember]
         public string? Location { get; set; }

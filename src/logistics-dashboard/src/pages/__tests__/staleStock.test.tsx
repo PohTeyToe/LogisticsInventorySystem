@@ -5,12 +5,13 @@ import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react
 import { AxiosError, type AxiosResponse } from 'axios'
 
 // Synthetic in-memory API. Like the real one, it applies only the fields it is sent,
-// ignores `sku` on update, and returns category and warehouse names without their ids.
+// ignores `sku` on update, refuses a count based on other stock, and returns category and warehouse names without their ids.
 const server = vi.hoisted(() => ({
   item: {} as Record<string, unknown>,
   puts: [] as Record<string, unknown>[],
   post: (): unknown => ({}),
   putError: undefined as unknown,
+  onPut: () => {},
   beforeGet: (async () => {}) as (url: string) => Promise<void>,
 }))
 
@@ -33,8 +34,12 @@ vi.mock('../../api/client', () => ({
         throw error
       }
       const sent = JSON.parse(JSON.stringify(body)) as Record<string, unknown>
+      server.onPut()
+      server.onPut = () => {}
+      const { expectedQuantity, ...fields } = sent
+      if (expectedQuantity !== undefined && expectedQuantity !== server.item.quantity) throw conflict()
       server.puts.push(sent)
-      server.item = { ...server.item, ...sent, sku: server.item.sku }
+      server.item = { ...server.item, ...fields, sku: server.item.sku }
       return { data: { ...server.item } }
     },
     post: async () => ({ data: server.post() }),
@@ -71,6 +76,7 @@ async function openEdit() {
   return dialog
 }
 
+const conflict = () => new AxiosError('conflict', undefined, undefined, undefined, { status: 409 } as AxiosResponse)
 type Dialog = Awaited<ReturnType<typeof openEdit>>
 const rename = (dialog: Dialog) =>
   fireEvent.change(dialog.getByPlaceholderText('Item name'), { target: { value: 'Renamed' } })
@@ -86,6 +92,7 @@ beforeEach(() => {
   server.puts = []
   server.post = () => ({})
   server.putError = undefined
+  server.onPut = () => {}
   server.beforeGet = async () => {}
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
@@ -130,6 +137,42 @@ describe('Editing an item whose stock changed after the page loaded', () => {
     await screen.findByText('Item updated successfully')
     expect(server.item.quantity).toBe(105)
   })
+
+  it('stock that moves between the check and the save is not overwritten', async () => {
+    const dialog = await openEdit()
+    let arrived = false
+    server.onPut = () => { arrived = true; server.item.quantity = 40 }
+
+    setCount(dialog, '100', '105')
+    save(dialog)
+    await waitFor(() => expect(arrived).toBe(true))
+    expect(server.item.quantity).toBe(40)
+
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('stock changed from 100 to 40'))
+    expect(dialog.getByDisplayValue('105')).toBeInTheDocument()
+
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Update' })).toBeEnabled())
+    save(dialog)
+    await screen.findByText('Item updated successfully')
+    expect(server.item.quantity).toBe(105)
+  })
+
+  it('a name saved again after a conflict does not bring the old count back', async () => {
+    const dialog = await openEdit()
+    server.item.quantity = 40
+    server.putError = conflict()
+    rename(dialog)
+    save(dialog)
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('stock changed from 100 to 40'))
+    expect(dialog.getByDisplayValue('Renamed')).toBeInTheDocument()
+    expect(dialog.getByDisplayValue('40')).toBeInTheDocument()
+
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Update' })).toBeEnabled())
+    save(dialog)
+    await screen.findByText('Item updated successfully')
+    expect(server.puts).toEqual([{ name: 'Renamed' }])
+    expect(server.item.quantity).toBe(40)
+  })
 })
 
 describe('Saving an item', () => {
@@ -166,12 +209,12 @@ describe('Saving an item', () => {
     save(dialog)
 
     await screen.findByText('Item updated successfully')
-    expect(server.puts).toEqual([{ quantity: 0 }])
+    expect(server.puts).toEqual([{ quantity: 0, expectedQuantity: 100 }])
   })
 
   it('a conflict keeps the form open and does not claim the item was saved', async () => {
     const dialog = await openEdit()
-    server.putError = new AxiosError('conflict', undefined, undefined, undefined, { status: 409 } as AxiosResponse)
+    server.putError = conflict()
     // The error must not wait for the list to refresh.
     server.beforeGet = () => new Promise(() => {})
     rename(dialog)

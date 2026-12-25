@@ -1,6 +1,7 @@
 using LogisticsAPI.DTOs;
 using LogisticsAPI.Models;
 using LogisticsAPI.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace LogisticsAPI.Services
 {
@@ -82,6 +83,10 @@ namespace LogisticsAPI.Services
         {
             var item = await _unitOfWork.Inventory.GetByIdAsync(id);
             if (item == null) return null;
+
+            // Quantity's concurrency check only sees changes after the read above. This covers those before it.
+            if (request.ExpectedQuantity.HasValue && request.ExpectedQuantity != item.Quantity)
+                throw new DbUpdateConcurrencyException($"Item {id} has {item.Quantity} in stock, not {request.ExpectedQuantity}.");
 
             if (request.Name != null) item.Name = request.Name;
             if (request.Description != null) item.Description = request.Description;

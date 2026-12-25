@@ -120,6 +120,25 @@ export default function Inventory() {
     addToast(message, 'danger');
   };
 
+  /** A new count replaces the stored one, so make sure the user saw the current stock first. */
+  const sawCurrentStock = async (item: InventoryItem) => {
+    const current = await getInventoryItem(item.id).catch(() => null);
+    if (cancelledRef.current) return false;
+    if (!current) {
+      showSaveError('Not saved: the current stock could not be checked. Try again.');
+      return false;
+    }
+    if (current.quantity !== item.quantity) {
+      setEditing({ ...item, quantity: current.quantity });
+      // A count that was not typed follows the stock. Otherwise the old one would look like a change and be saved next time.
+      setForm((f) => (f.quantity === item.quantity ? { ...f, quantity: current.quantity } : f));
+      void refetch();
+      showSaveError(`Not saved: stock changed from ${item.quantity} to ${current.quantity}. Check the quantity, then save again.`);
+      return false;
+    }
+    return true;
+  };
+
   const handleSave = async () => {
     if (!form.sku.trim() || !form.name.trim() || form.categoryId <= 0 || form.warehouseId <= 0) {
       showSaveError('Please fill in all required fields');
@@ -137,19 +156,8 @@ export default function Inventory() {
           return;
         }
         if (changes.quantity !== undefined) {
-          // A new count replaces the stored one, so make sure the user saw the current stock first.
-          const current = await getInventoryItem(editing.id).catch(() => null);
-          if (cancelledRef.current) return;
-          if (!current) {
-            showSaveError('Not saved: the current stock could not be checked. Try again.');
-            return;
-          }
-          if (current.quantity !== editing.quantity) {
-            setEditing({ ...editing, quantity: current.quantity });
-            void refetch();
-            showSaveError(`Not saved: stock changed from ${editing.quantity} to ${current.quantity}. Check the quantity, then save again.`);
-            return;
-          }
+          if (!await sawCurrentStock(editing)) return;
+          changes.expectedQuantity = editing.quantity; // It can still move before the save arrives.
         }
         await updateMutation.mutateAsync({ id: editing.id, item: changes });
         addToast('Item updated successfully', 'success');
@@ -161,7 +169,10 @@ export default function Inventory() {
     } catch (err) {
       console.error(err);
       const status = isAxiosError(err) ? err.response?.status ?? 0 : 0;
-      if (status === 409) showSaveError('Not saved: this item changed at the same time. Check the values, then save again.');
+      if (status === 409) {
+        showSaveError('Not saved: this item changed at the same time. Check the values, then save again.');
+        if (editing && !cancelledRef.current) await sawCurrentStock(editing); // Also says what the stock is now.
+      }
       else if (status >= 400 && status < 500) showSaveError('Failed to save item');
       else showSaveError('Could not confirm the save. Check the item before trying again.');
     } finally {

@@ -53,6 +53,8 @@ export interface UpdateInventoryItemRequest {
   name?: string;
   description?: string;
   quantity?: number;
+  /** The stock the user last saw. The API answers 409 if it has moved since. */
+  expectedQuantity?: number;
   location?: string;
   unitPrice?: number;
   categoryId?: number;
