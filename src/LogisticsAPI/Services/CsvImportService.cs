@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using CsvHelper;
 using CsvHelper.Configuration;
 using LogisticsAPI.Data;
@@ -19,6 +21,9 @@ namespace LogisticsAPI.Services
             nameof(CsvInventoryRecord.Quantity),
             nameof(CsvInventoryRecord.UnitPrice)
         };
+
+        // Decimal parsing ignores where grouping commas sit, so "9,99" would read as 999.
+        private static readonly Regex GroupedNumber = new(@"^[^0-9,]*[1-9][0-9]{0,2}(,[0-9]{3})+(?![0-9,])");
 
         private readonly ApplicationDbContext _context;
         private readonly ILogger<CsvImportService> _logger;
@@ -185,7 +190,9 @@ namespace LogisticsAPI.Services
         {
             try
             {
-                using var reader = new StreamReader(csvStream);
+                // Reject invalid UTF-8 instead of replacing it. "true" keeps the check on for files with a UTF-8 BOM.
+                using var reader = new StreamReader(csvStream,
+                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true));
                 using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
                 {
                     HasHeaderRecord = true,
@@ -230,6 +237,11 @@ namespace LogisticsAPI.Services
                 {
                     // CsvHelper parses lazily. Check even fields the import does not map.
                     _ = csv.Parser.Record;
+                    var price = csv.GetField(nameof(CsvInventoryRecord.UnitPrice));
+                    if (price != null && price.Contains(',') && !GroupedNumber.IsMatch(price))
+                    {
+                        throw new FormatException($"UnitPrice in row {records.Count + 2} has a misplaced comma. Use a point for decimals, as in 1200.00 or 1,200.00, and check every price.");
+                    }
                     records.Add(csv.GetRecord<CsvInventoryRecord>());
                 }
                 return records;
@@ -241,7 +253,9 @@ namespace LogisticsAPI.Services
                 {
                     Row = 0,
                     Field = "File",
-                    Message = $"Error parsing CSV: {ex.Message}"
+                    Message = ex is DecoderFallbackException
+                        ? "The file contains text that is not valid UTF-8. Export it again as UTF-8."
+                        : $"Error parsing CSV: {ex.Message}"
                 });
                 result.ErrorCount++;
                 return null;
@@ -259,6 +273,16 @@ namespace LogisticsAPI.Services
                     Row = rowIndex,
                     Field = "SKU",
                     Message = "SKU is required."
+                });
+            }
+            // Databases can disagree on whether such a SKU equals the clean one, so refuse it.
+            else if (record.SKU.TrimEnd() != record.SKU.TrimEnd(' '))
+            {
+                errors.Add(new ImportError
+                {
+                    Row = rowIndex,
+                    Field = "SKU",
+                    Message = "SKU ends with hidden whitespace, such as a tab. Check the intended SKU against the inventory and other rows in this file."
                 });
             }
 
