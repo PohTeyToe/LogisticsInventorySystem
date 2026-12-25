@@ -1,4 +1,3 @@
-using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -62,7 +61,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("Jwt");
-var jwtSecret = jwtSettings["Secret"] ?? "dev-jwt-secret-key-min-32-chars!!";
+var signingKey = SigningKey.Read(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton(signingKey);
 
 builder.Services.AddAuthentication(options =>
 {
@@ -74,7 +74,7 @@ builder.Services.AddAuthentication(options =>
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+        IssuerSigningKey = signingKey,
         ValidateIssuer = true,
         ValidIssuer = jwtSettings["Issuer"] ?? "LogisticsAPI",
         ValidateAudience = true,

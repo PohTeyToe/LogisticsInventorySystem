@@ -29,6 +29,8 @@ services:
       ASPNETCORE_ENVIRONMENT: "Production"
       ASPNETCORE_URLS: "http://+:8080"
       ConnectionStrings__SqlServer: "Server=sqlserver;Database=LogisticsInventory;User Id=sa;Password=Logistics@Dev123;TrustServerCertificate=True;"
+      # Signs the logins. The API does not start in Production without a private one.
+      Jwt__Secret: "${JWT_SECRET:?Put JWT_SECRET, a private random value of at least 32 characters, in a file named .env}"
     ports:
       - "7001:8080"
     depends_on:

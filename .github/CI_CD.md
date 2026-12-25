@@ -52,6 +52,7 @@ Only runs when these paths change:
 | NuGet restore fails | Check if new packages were added. Clear cache with `dotnet nuget locals all --clear` |
 | Tests fail | Run `dotnet test` locally. Check for SQLite file lock issues |
 | Deploy fails | Verify `AZURE_WEBAPP_PUBLISH_PROFILE` secret is current. Re-download from Azure portal |
+| Deploy succeeds but the site does not start | Check that the App Service has the setting `Jwt__Secret`. See [AZURE_DEPLOYMENT.md](../AZURE_DEPLOYMENT.md#redeployment-quick-reference) |
 | Workflow doesn't trigger | Check path filters — only API/test changes trigger this workflow |
 
 ---

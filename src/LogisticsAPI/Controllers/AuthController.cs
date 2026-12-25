@@ -17,11 +17,14 @@ namespace LogisticsAPI.Controllers
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IConfiguration _configuration;
+        private readonly SymmetricSecurityKey _signingKey;
 
-        public AuthController(UserManager<ApplicationUser> userManager, IConfiguration configuration)
+        public AuthController(UserManager<ApplicationUser> userManager, IConfiguration configuration,
+            SymmetricSecurityKey signingKey)
         {
             _userManager = userManager;
             _configuration = configuration;
+            _signingKey = signingKey;
         }
 
         [HttpPost("register")]
@@ -84,9 +87,7 @@ namespace LogisticsAPI.Controllers
         private async Task<AuthResponse> GenerateAuthResponse(ApplicationUser user)
         {
             var jwtSettings = _configuration.GetSection("Jwt");
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-                jwtSettings["Secret"] ?? "dev-jwt-secret-key-min-32-chars!!"));
-            var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+            var credentials = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256);
 
             var claims = new List<Claim>
             {
@@ -143,13 +144,11 @@ namespace LogisticsAPI.Controllers
         private ClaimsPrincipal? GetPrincipalFromExpiredToken(string token)
         {
             var jwtSettings = _configuration.GetSection("Jwt");
-            var key = Encoding.UTF8.GetBytes(
-                jwtSettings["Secret"] ?? "dev-jwt-secret-key-min-32-chars!!");
 
             var tokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(key),
+                IssuerSigningKey = _signingKey,
                 ValidateIssuer = true,
                 ValidIssuer = jwtSettings["Issuer"] ?? "LogisticsAPI",
                 ValidateAudience = true,

@@ -37,10 +37,15 @@ az group create --name logistics-inventory-rg --location canadacentral
 ### 2. Deploy Infrastructure (ARM Template)
 
 ```bash
+# The private key that signs the logins. A new value signs everyone out, so for an existing site read its value instead:
+#   az webapp config appsettings list -g logistics-inventory-rg -n logistics-inventory-api-abdallah \
+#     --query "[?name=='Jwt__Secret'].value" -o tsv
+JWT_SECRET="$(openssl rand -base64 48)"
+
 az deployment group create \
   --resource-group logistics-inventory-rg \
   --template-file azure/arm-template.json \
-  --parameters sqlAdminLogin=adminuser sqlAdminPassword=YourSecurePassword123!
+  --parameters sqlAdminLogin=adminuser sqlAdminPassword=YourSecurePassword123! jwtSecret="$JWT_SECRET"
 ```
 
 This creates the SQL Server, database, App Service Plan, and API App Service.
@@ -62,7 +67,7 @@ az webapp create \
 az webapp config appsettings set \
   --resource-group logistics-inventory-rg \
   --name logistics-inventory-api-abdallah \
-  --settings ASPNETCORE_ENVIRONMENT=Production
+  --settings ASPNETCORE_ENVIRONMENT=Production Jwt__Secret="${JWT_SECRET:?Set it as in step 2}"
 
 # UI
 az webapp config appsettings set \
@@ -108,6 +113,15 @@ dotnet ef database update \
 
 ## Redeployment (Quick Reference)
 
+The API does not start in Production without the setting `Jwt__Secret`. If the site was set up before that check, set it **once before** the next deployment, by hand or by a push to `main`. Everyone then signs in once more.
+
+```bash
+az webapp config appsettings set \
+  --resource-group logistics-inventory-rg \
+  --name logistics-inventory-api-abdallah \
+  --settings Jwt__Secret="$(openssl rand -base64 48)"
+```
+
 After making code changes, redeploy with:
 
 ```bash
@@ -143,6 +157,7 @@ az group delete --name logistics-inventory-rg --yes --no-wait
 |-|-|
 | `ASPNETCORE_ENVIRONMENT` | Set to `Production` for Azure |
 | `ConnectionStrings__SqlServer` | Azure SQL connection string (set via App Service Configuration) |
+| `Jwt__Secret` | Private random value of at least 32 characters that signs the logins. The API does not start in Production without it |
 
 ## Monitoring
 

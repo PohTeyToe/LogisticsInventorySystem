@@ -43,7 +43,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - Tests must pass before committing
 
 ## Docker
-- `docker compose up -d` starts SQL Server 2022, .NET API, and React frontend (nginx)
+- `docker compose up -d` starts SQL Server 2022, .NET API, and React frontend (nginx). It needs `JWT_SECRET` in `.env` (see README)
 - API runs on port 7001, frontend on port 3000, SQL Server on 1433
 - Docker API uses `ASPNETCORE_ENVIRONMENT=Production` to connect to SQL Server (not SQLite)
 

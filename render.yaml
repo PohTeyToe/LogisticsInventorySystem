@@ -6,5 +6,11 @@ services:
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
+      # Signs the logins. Render makes a private random value once and keeps it.
+      - key: Jwt__Secret
+        generateValue: true
+      # The SQL Server connection string. Render asks for it, and the API does not start without it.
+      - key: ConnectionStrings__SqlServer
+        sync: false
     healthCheckPath: /api/health
     plan: free
