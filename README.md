@@ -62,7 +62,7 @@ graph TB
 
 - **Multi-tenant isolation** — all data scoped by tenant ID via EF Core global query filters
 - **Real-time inventory updates** — SignalR pushes stock changes to connected dashboard clients
-- **Purchase order pipeline** — full lifecycle workflow: Pending → Approved → Shipped → Received
+- **Purchase order pipeline** — full lifecycle workflow: Pending → Approved → Shipped → Delivered
 - **Warehouse management** — multiple warehouses with capacity tracking and utilization metrics
 - **Stock movements** — track IN/OUT/ADJUSTMENT operations with complete audit trail
 - **CSV bulk import** — upload inventory data with row-level validation and error reporting
@@ -80,7 +80,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (110 cases), Vitest + RTL (69 tests), Playwright E2E |
+| Testing | xUnit (246 cases), Vitest + RTL (415 tests), Playwright E2E |
 | CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -186,7 +186,7 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 110 xUnit cases (61 [Fact] + 10 [Theory])
+├── tests/LogisticsAPI.Tests/      # 246 xUnit cases (96 [Fact] + 31 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands
