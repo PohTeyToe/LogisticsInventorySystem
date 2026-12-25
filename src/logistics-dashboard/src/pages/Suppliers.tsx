@@ -1,4 +1,6 @@
 import { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { Plus, Trash2, Edit3, Download, Search, BarChart3 } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
@@ -11,9 +13,10 @@ import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import ListNotice from '../components/shared/ListNotice';
-import { useSuppliersList, useCreateSupplier, useUpdateSupplier, supplierKeys } from '../hooks/queries/useSupplierQueries';
+import { useSuppliersList, useCreateSupplier, useUpdateSupplier, refreshSuppliers, supplierKeys } from '../hooks/queries/useSupplierQueries';
 import { deleteSupplier, getSupplierPerformance } from '../api/suppliers';
 import { exportToCsv } from '../utils/exportCsv';
+import { describeWriteError } from '../utils/writeError';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
 import { useBulkDelete } from '../hooks/useBulkDelete';
@@ -23,6 +26,8 @@ import type { Supplier, SupplierPerformance } from '../types';
 import styles from './CrudPage.module.css';
 
 type SortKey = 'name' | 'contactEmail' | 'phone';
+
+const UNCONFIRMED = 'Could not confirm whether the supplier was saved. It may have been, so check the supplier list.';
 
 const accessor = (item: Supplier, key: SortKey) => {
   switch (key) {
@@ -36,6 +41,8 @@ export default function Suppliers() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [form, setForm] = useState({ name: '', contactEmail: '', phone: '', address: '' });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
 
@@ -43,6 +50,7 @@ export default function Suppliers() {
   const [perfData, setPerfData] = useState<SupplierPerformance | null>(null);
   const [perfLoading, setPerfLoading] = useState(false);
 
+  const queryClient = useQueryClient();
   const list = useSuppliersList();
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateSupplier();
@@ -89,14 +97,22 @@ export default function Suppliers() {
     shownIds: paginatedItems.map((i) => i.id),
   });
 
-  const openCreate = () => { setEditing(null); setForm({ name: '', contactEmail: '', phone: '', address: '' }); setModalOpen(true); };
-  const openEdit = (item: Supplier) => { setEditing(item); setForm({ name: item.name, contactEmail: item.contactEmail, phone: item.phone, address: item.address }); setModalOpen(true); };
+  const openCreate = () => { setEditing(null); setSaveError(''); setForm({ name: '', contactEmail: '', phone: '', address: '' }); setModalOpen(true); };
+  const openEdit = (item: Supplier) => { setEditing(item); setSaveError(''); setForm({ name: item.name, contactEmail: item.contactEmail, phone: item.phone, address: item.address }); setModalOpen(true); };
+
+  // The toast sits behind the open dialog, so show the error above its buttons as well.
+  const showSaveError = (message: string) => {
+    setSaveError(message);
+    addToast(message, 'danger');
+  };
 
   const handleSave = async () => {
     if (!form.name.trim()) {
-      addToast('Please fill in all required fields', 'danger');
+      showSaveError('Please fill in all required fields');
       return;
     }
+    setSaveError('');
+    setSaving(true);
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, supplier: form });
@@ -107,8 +123,15 @@ export default function Suppliers() {
       }
       setModalOpen(false);
     } catch (err) {
-      console.error(err);
-      addToast('Failed to save supplier', 'danger');
+      // Not logged: the error holds the request, with its sign-in token.
+      const advice = isAxiosError(err) && err.response?.status === 401
+        ? 'Your sign-in had expired. Try again.' // It is renewed by now, or will be with the next request.
+        : 'Check the supplier details, then try again.';
+      const message = describeWriteError(err, `Not saved. ${advice}`, UNCONFIRMED);
+      showSaveError(message);
+      if (message === UNCONFIRMED) refreshSuppliers(queryClient); // It may have been saved.
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -139,7 +162,7 @@ export default function Suppliers() {
             <Button variant="ghost" size="sm" onClick={handleExport}>
               <Download size={14} /> Export
             </Button>
-            <Button variant="primary" size="md" onClick={openCreate}><Plus size={14} /> Add Supplier</Button>
+            <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={14} /> Add Supplier</Button>
           </div>
         </div>
 
@@ -151,6 +174,7 @@ export default function Suppliers() {
           </div>
         )}
 
+        {saving && !modalOpen && <div className={styles.refreshing} role="status">Saving the supplier...</div>}
         <ListNotice name="suppliers" query={list} queryKey={supplierKeys.list()} />
 
         <Card title="All Suppliers" count={totalItems} noPadding>
@@ -198,7 +222,7 @@ export default function Suppliers() {
                   <td>
                     <div className={styles.actions}>
                       <button className={styles.actionBtn} title="Performance" onClick={() => openPerformance(item)}><BarChart3 size={14} /></button>
-                      <button className={styles.actionBtn} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
+                      <button className={styles.actionBtn} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
                       <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
@@ -216,11 +240,21 @@ export default function Suppliers() {
         </Card>
 
         <Modal title={editing ? 'Edit Supplier' : 'Add Supplier'} open={modalOpen} onClose={() => setModalOpen(false)}
-          footer={<><Button onClick={() => setModalOpen(false)}>Cancel</Button><Button variant="primary" size="md" onClick={handleSave}>{editing ? 'Update' : 'Create'}</Button></>}>
-          <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Supplier name" />
-          <FormField label="Email" type="email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} placeholder="contact@example.com" />
-          <FormField label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="(555) 123-4567" />
-          <FormField label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Address" />
+          footer={
+            <>
+              {saveError && <div role="alert" className={styles.formError}>{saveError}</div>}
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" size="md" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
+              </Button>
+            </>
+          }>
+          <fieldset className={styles.formFields} disabled={saving}>
+            <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Supplier name" />
+            <FormField label="Email" type="email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} placeholder="contact@example.com" />
+            <FormField label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="(555) 123-4567" />
+            <FormField label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Address" />
+          </fieldset>
         </Modal>
         <ConfirmDialog
           title="Delete Supplier"
