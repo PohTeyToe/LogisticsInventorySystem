@@ -29,7 +29,7 @@ type Handler = (...args: unknown[]) => void;
 
 export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
   const { autoConnect = true } = options;
-  const [status, setStatus] = useState<ConnectionStatus>('disconnected');
+  const [status, setStatus] = useState<ConnectionStatus>(autoConnect ? 'connecting' : 'disconnected');
   const connectionRef = useRef<HubConnection | null>(null);
   const mountedRef = useRef(true);
   // Kept outside the connection: pages subscribe before it exists, and it is rebuilt after sign-in.
@@ -64,6 +64,7 @@ export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
 
     const start = () => {
       if (conn.state !== HubConnectionState.Disconnected) return;
+      setStatus('connecting');
       conn.start()
         .then(() => {
           if (mountedRef.current) setStatus('connected');
