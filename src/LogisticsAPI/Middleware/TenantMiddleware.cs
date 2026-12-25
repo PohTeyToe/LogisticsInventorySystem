@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using LogisticsAPI.Data;
 
 namespace LogisticsAPI.Middleware
@@ -67,6 +68,8 @@ namespace LogisticsAPI.Middleware
             // Set tenant on the DbContext
             var dbContext = context.RequestServices.GetRequiredService<ApplicationDbContext>();
             dbContext.SetTenantId(tenantId);
+            dbContext.SetUser(context.User.FindFirst(ClaimTypes.Email)?.Value
+                ?? (context.User.HasClaim(claim => claim.Type == GuestWorkspace.Claim) ? "Guest" : null));
 
             // Store tenant ID in HttpContext.Items for other services
             context.Items["TenantId"] = tenantId;

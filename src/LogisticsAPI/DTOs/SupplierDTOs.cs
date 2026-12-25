@@ -55,11 +55,13 @@ namespace LogisticsAPI.DTOs
         [DataMember]
         public int CompletedOrders { get; set; }
 
+        /// <summary>Null when no delivery had an expected date.</summary>
         [DataMember]
-        public double OnTimeDeliveryRate { get; set; }
+        public double? OnTimeDeliveryRate { get; set; }
 
+        /// <summary>Null when nothing was delivered yet.</summary>
         [DataMember]
-        public double AverageLeadTimeDays { get; set; }
+        public double? AverageLeadTimeDays { get; set; }
 
         [DataMember]
         public decimal TotalSpend { get; set; }

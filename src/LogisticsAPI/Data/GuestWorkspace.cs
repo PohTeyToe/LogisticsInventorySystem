@@ -50,7 +50,7 @@ namespace LogisticsAPI.Data
             await context.SaveChangesAsync();
 
             context.SetTenantId(tenant.Id);
-            await SeedData.AddSampleDataAsync(context, tenant.Id, withContactEmails: false);
+            await SeedData.AddSampleDataAsync(context, tenant.Id);
             await transaction.CommitAsync();
             return (tenant.Id, key);
         }

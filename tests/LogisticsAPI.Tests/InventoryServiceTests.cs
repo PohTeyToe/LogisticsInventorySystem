@@ -21,6 +21,7 @@ namespace LogisticsAPI.Tests
             _mockNotification = new Mock<INotificationService>();
 
             _mockUow.Setup(u => u.Inventory).Returns(_mockRepo.Object);
+            _mockUow.Setup(u => u.StockMovements).Returns(new Mock<IRepository<StockMovement>>().Object);
             _mockUow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
             _service = new InventoryService(_mockUow.Object, _mockNotification.Object);

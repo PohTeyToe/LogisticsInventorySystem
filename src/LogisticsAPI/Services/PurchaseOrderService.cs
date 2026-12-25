@@ -115,9 +115,10 @@ namespace LogisticsAPI.Services
 
             order.Status = request.Status;
 
-            // When order is delivered, update inventory quantities
+            // A delivery adds its items to stock, each with a movement
             if (request.Status == PurchaseOrderStatus.Delivered)
             {
+                order.DeliveredDate = DateTime.UtcNow;
                 foreach (var item in order.Items)
                 {
                     if (item.InventoryItem != null)
@@ -125,7 +126,15 @@ namespace LogisticsAPI.Services
                         if ((long)item.InventoryItem.Quantity + item.Quantity > int.MaxValue)
                             throw new RefusedException("Delivery exceeds the maximum stock quantity.");
                         item.InventoryItem.Quantity += item.Quantity;
-                        item.InventoryItem.UpdatedAt = DateTime.UtcNow;
+                        item.InventoryItem.UpdatedAt = order.DeliveredDate.Value;
+                        _context.StockMovements.Add(new StockMovement
+                        {
+                            InventoryItemId = item.InventoryItemId,
+                            Type = "IN",
+                            Quantity = item.Quantity,
+                            Reason = ReceivedReason(order.Id),
+                            Timestamp = order.DeliveredDate.Value
+                        });
                     }
                 }
             }
@@ -148,6 +157,8 @@ namespace LogisticsAPI.Services
 
             return MapToResponse(order);
         }
+
+        internal static string ReceivedReason(int orderId) => $"PO-{orderId:D4} received";
 
         public async Task<bool> DeleteOrderAsync(int id)
         {

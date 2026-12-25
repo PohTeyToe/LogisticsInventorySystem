@@ -142,7 +142,7 @@ namespace LogisticsAPI.Services
 
             var onTimeDeliveryRate = deliveredWithExpected.Count > 0
                 ? Math.Round((double)onTimeCount / deliveredWithExpected.Count * 100, 1)
-                : 0;
+                : (double?)null;
 
             var deliveredOrders = orders
                 .Where(po => po.Status == PurchaseOrderStatus.Delivered && po.DeliveredDate.HasValue)
@@ -150,7 +150,7 @@ namespace LogisticsAPI.Services
 
             var averageLeadTimeDays = deliveredOrders.Count > 0
                 ? Math.Round(deliveredOrders.Average(po => (po.DeliveredDate!.Value - po.OrderDate).TotalDays), 1)
-                : 0;
+                : (double?)null;
 
             var totalSpend = orders
                 .Where(po => po.Status == PurchaseOrderStatus.Delivered)

@@ -31,8 +31,9 @@ namespace LogisticsAPI.Controllers
             if (services.GetRequiredService<IConfiguration>().GetValue<bool>("Demo:GuestAccess"))
             {
                 var database = services.GetRequiredService<ApplicationDbContext>();
-                if (await database.InventoryItems.CountAsync() + await database.Reservations.CountAsync() >= MaxDemoRows)
-                    throw new RefusedException("This demo is full. It keeps at most 10,000 items and reservations.");
+                if (await database.InventoryItems.CountAsync() + await database.StockMovements.CountAsync()
+                    + await database.Reservations.CountAsync() >= MaxDemoRows)
+                    throw new RefusedException("This demo is full. It keeps at most 10,000 items, stock movements and reservations.");
             }
 
             await next();

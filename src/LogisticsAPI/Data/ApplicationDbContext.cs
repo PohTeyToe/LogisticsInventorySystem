@@ -2,12 +2,14 @@ using System.Text.Json;
 using LogisticsAPI.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace LogisticsAPI.Data
 {
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
         private int _tenantId = 1;
+        private string? _user;
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
         {
@@ -16,6 +18,12 @@ namespace LogisticsAPI.Data
         public void SetTenantId(int tenantId)
         {
             _tenantId = tenantId;
+        }
+
+        /// <summary>Who the audit history names for the changes from here on.</summary>
+        public void SetUser(string? user)
+        {
+            _user = user;
         }
 
         public DbSet<InventoryItem> InventoryItems { get; set; }
@@ -158,12 +166,22 @@ namespace LogisticsAPI.Data
             });
         }
 
+        // The changes and their audit rows commit together. A new record gets its number from the first save, so its
+        // audit row needs a second one. The original return count is kept.
         public override int SaveChanges()
         {
-            var audits = PrepareAudits();
+            var (audits, created) = PrepareAudits();
+            using var transaction = NeedsTransaction(created) ? Database.BeginTransaction() : null;
             try
             {
-                return base.SaveChanges() - audits.Count;
+                var saved = base.SaveChanges() - audits.Count;
+                if (created.Count > 0)
+                {
+                    AddAudits(audits, created, "Create");
+                    base.SaveChanges();
+                }
+                transaction?.Commit();
+                return saved;
             }
             catch
             {
@@ -174,26 +192,40 @@ namespace LogisticsAPI.Data
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            var audits = PrepareAudits();
+            var (audits, created) = PrepareAudits();
+            await using var transaction = NeedsTransaction(created)
+                ? await Database.BeginTransactionAsync(cancellationToken) : null;
             try
             {
-                return await base.SaveChangesAsync(cancellationToken) - audits.Count;
+                var saved = await base.SaveChangesAsync(cancellationToken) - audits.Count;
+                if (created.Count > 0)
+                {
+                    AddAudits(audits, created, "Create");
+                    await base.SaveChangesAsync(cancellationToken);
+                }
+                if (transaction != null) await transaction.CommitAsync(cancellationToken);
+                return saved;
             }
             catch
             {
-                DetachAudits(audits);
+                DetachAudits(audits); // So that a retry creates them once.
                 throw;
             }
         }
 
-        // One EF save commits the changes and their audit rows together. Keep the original
-        // return count, and remove generated audits on failure so a retry creates them once.
-        private List<AuditLog> PrepareAudits()
+        private bool NeedsTransaction(List<EntityEntry> created) =>
+            created.Count > 0 && Database.IsRelational() && Database.CurrentTransaction == null;
+
+        /// <summary>Adds the audit rows for changes and deletions, and returns the new records, which come later.</summary>
+        private (List<AuditLog> Audits, List<EntityEntry> Created) PrepareAudits()
         {
             SetTenantIdOnEntities();
-            var audits = CaptureAuditEntries();
-            AuditLogs.AddRange(audits);
-            return audits;
+            // Skip the audit rows themselves, and never copy account data into them.
+            var entries = ChangeTracker.Entries().Where(e => e.Entity is not AuditLog && !IsAccountData(e.Entity)).ToList();
+            var audits = new List<AuditLog>();
+            AddAudits(audits, entries.Where(e => e.State == EntityState.Modified), "Update");
+            AddAudits(audits, entries.Where(e => e.State == EntityState.Deleted), "Delete");
+            return (audits, entries.Where(e => e.State == EntityState.Added).ToList());
         }
 
         private void DetachAudits(List<AuditLog> audits)
@@ -202,88 +234,31 @@ namespace LogisticsAPI.Data
                 Entry(audit).State = EntityState.Detached;
         }
 
-        private List<AuditLog> CaptureAuditEntries()
+        private void AddAudits(List<AuditLog> audits, IEnumerable<EntityEntry> entries, string action)
         {
-            var auditEntries = new List<AuditLog>();
-
-            foreach (var entry in ChangeTracker.Entries())
+            foreach (var entry in entries.ToList())
             {
-                // Skip AuditLog itself to avoid recursion, and never copy account data into it
-                if (entry.Entity is AuditLog || IsAccountData(entry.Entity))
-                    continue;
-
-                // Skip unchanged or detached
-                if (entry.State == EntityState.Unchanged || entry.State == EntityState.Detached)
-                    continue;
-
-                var entityType = entry.Entity.GetType().Name;
-                var idProp = entry.Entity.GetType().GetProperty("Id");
-                int entityId = 0;
-                if (idProp != null)
-                {
-                    var idValue = idProp.GetValue(entry.Entity);
-                    if (idValue is int intId) entityId = intId;
-                    else if (idValue != null && int.TryParse(idValue.ToString(), out var parsed)) entityId = parsed;
-                }
-
-                string action = entry.State switch
-                {
-                    EntityState.Added => "Create",
-                    EntityState.Modified => "Update",
-                    EntityState.Deleted => "Delete",
-                    _ => string.Empty
-                };
-
-                if (string.IsNullOrEmpty(action))
-                    continue;
-
-                string? changes = null;
-
-                if (entry.State == EntityState.Modified)
-                {
-                    var changesDict = new Dictionary<string, object?>();
-                    foreach (var prop in entry.Properties.Where(p => p.IsModified))
+                var values = entry.Properties.Where(p => action != "Update" || p.IsModified).ToDictionary(
+                    p => p.Metadata.Name,
+                    p => action switch
                     {
-                        changesDict[prop.Metadata.Name] = new
-                        {
-                            Old = prop.OriginalValue,
-                            New = prop.CurrentValue
-                        };
-                    }
-                    if (changesDict.Count > 0)
-                        changes = JsonSerializer.Serialize(changesDict);
-                }
-                else if (entry.State == EntityState.Added)
+                        "Create" => p.CurrentValue,
+                        "Delete" => p.OriginalValue,
+                        _ => new { Old = p.OriginalValue, New = p.CurrentValue }
+                    });
+                var audit = new AuditLog
                 {
-                    var valuesDict = new Dictionary<string, object?>();
-                    foreach (var prop in entry.Properties)
-                    {
-                        valuesDict[prop.Metadata.Name] = prop.CurrentValue;
-                    }
-                    changes = JsonSerializer.Serialize(valuesDict);
-                }
-                else if (entry.State == EntityState.Deleted)
-                {
-                    var valuesDict = new Dictionary<string, object?>();
-                    foreach (var prop in entry.Properties)
-                    {
-                        valuesDict[prop.Metadata.Name] = prop.OriginalValue;
-                    }
-                    changes = JsonSerializer.Serialize(valuesDict);
-                }
-
-                auditEntries.Add(new AuditLog
-                {
-                    EntityType = entityType,
-                    EntityId = entityId,
+                    EntityType = entry.Metadata.ClrType.Name,
+                    EntityId = entry.Metadata.FindProperty("Id")?.ClrType == typeof(int) ? (int)entry.Property("Id").CurrentValue! : 0,
                     Action = action,
-                    Changes = changes,
+                    Changes = values.Count > 0 ? JsonSerializer.Serialize(values) : null,
                     Timestamp = DateTime.UtcNow,
+                    UserId = _user,
                     TenantId = _tenantId
-                });
+                };
+                audits.Add(audit);
+                AuditLogs.Add(audit);
             }
-
-            return auditEntries;
         }
 
         private void SetTenantIdOnEntities()

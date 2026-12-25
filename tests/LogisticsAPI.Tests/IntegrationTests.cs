@@ -154,12 +154,12 @@ namespace LogisticsAPI.Tests
             Assert.Equal(sku, fetched!.SKU);
 
             // Update
-            var updateRequest = new UpdateInventoryItemRequest { Name = "Updated Item", Quantity = 100 };
+            var updateRequest = new UpdateInventoryItemRequest { Name = "Updated Item", UnitPrice = 12.50m };
             var updateResponse = await client.PutAsJsonAsync($"/api/inventory/{itemId}", updateRequest);
             Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
             var updated = await updateResponse.Content.ReadFromJsonAsync<InventoryItemResponse>();
             Assert.Equal("Updated Item", updated!.Name);
-            Assert.Equal(100, updated.Quantity);
+            Assert.Equal(12.50m, updated.UnitPrice);
 
             // Delete
             var deleteResponse = await client.DeleteAsync($"/api/inventory/{itemId}");

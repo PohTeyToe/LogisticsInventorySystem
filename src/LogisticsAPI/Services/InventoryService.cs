@@ -94,7 +94,17 @@ namespace LogisticsAPI.Services
 
             if (request.Name != null) item.Name = request.Name;
             if (request.Description != null) item.Description = request.Description;
-            if (request.Quantity.HasValue) item.Quantity = request.Quantity.Value;
+            if (request.Quantity.HasValue && request.Quantity != item.Quantity)
+            {
+                item.Quantity = request.Quantity.Value;
+                await _unitOfWork.StockMovements.AddAsync(new StockMovement
+                {
+                    InventoryItemId = item.Id,
+                    Type = "ADJUSTMENT",
+                    Quantity = item.Quantity,
+                    Reason = "Quantity edited on the item"
+                });
+            }
             if (request.Location != null) item.Location = request.Location;
             if (request.UnitPrice.HasValue) item.UnitPrice = request.UnitPrice.Value;
             if (request.CategoryId.HasValue) item.CategoryId = request.CategoryId.Value;

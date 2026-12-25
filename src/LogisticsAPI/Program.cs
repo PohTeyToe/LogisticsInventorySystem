@@ -176,6 +176,7 @@ builder.Services.AddHealthChecks()
 // Rate limiting, per visitor. Behind a proxy every caller has the proxy's address, so the setting names the header that
 // holds the real one. Only name a header that the proxy always overwrites. Otherwise callers could invent addresses.
 var clientAddressHeader = builder.Configuration["RateLimit:ClientAddressHeader"];
+var guestAccess = builder.Configuration.GetValue<bool>("Demo:GuestAccess");
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -183,9 +184,10 @@ builder.Services.AddRateLimiter(options =>
     {
         var client = string.IsNullOrEmpty(clientAddressHeader) ? null : context.Request.Headers[clientAddressHeader].FirstOrDefault();
         client ??= context.Connection.RemoteIpAddress?.ToString() ?? "";
-        // Each guest start writes a whole copy of the sample data.
-        return context.Request.Path.StartsWithSegments("/api/auth/guest")
-            ? RateLimitPartition.GetFixedWindowLimiter("guest:" + client, _ => new FixedWindowRateLimiterOptions
+        // Each of these writes a whole copy of the sample data.
+        var path = context.Request.Path;
+        return path.StartsWithSegments("/api/auth/guest") || (guestAccess && path.StartsWithSegments("/api/auth/register"))
+            ? RateLimitPartition.GetFixedWindowLimiter("copy:" + client, _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 10,
                 Window = TimeSpan.FromMinutes(10)

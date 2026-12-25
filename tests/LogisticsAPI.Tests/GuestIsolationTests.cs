@@ -107,7 +107,7 @@ namespace LogisticsAPI.Tests
             Assert.False(await check.Suppliers.IgnoreQueryFilters().AnyAsync(s => s.TenantId == other));
             check.SetTenantId(stuck);
             Assert.True(await check.Tenants.AnyAsync(t => t.Id == stuck));
-            Assert.Equal((32, 5, 6, 25), (await check.InventoryItems.CountAsync(), await check.Suppliers.CountAsync(),
+            Assert.Equal((32, 5, 6, 26), (await check.InventoryItems.CountAsync(), await check.Suppliers.CountAsync(),
                 await check.PurchaseOrders.CountAsync(), await check.StockMovements.CountAsync()));
         }
 
@@ -182,7 +182,7 @@ namespace LogisticsAPI.Tests
             }
 
             foreach (var (url, header) in new[] { ("/api/import/inventory", InventoryHeader), ("/api/reservations/upload", ReservationHeader) })
-                await AssertRefusedAsync("This demo is full. It keeps at most 10,000 items and reservations.",
+                await AssertRefusedAsync("This demo is full. It keeps at most 10,000 items, stock movements and reservations.",
                     await UploadAsync(client, url, header));
         }
 

@@ -28,24 +28,34 @@ namespace LogisticsAPI.Controllers
             _signingKey = signingKey;
         }
 
+        /// <summary>Every new account gets its own organization with a copy of the sample data.</summary>
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+        public async Task<IActionResult> Register([FromBody] RegisterRequest request, [FromServices] ApplicationDbContext context)
         {
             var existingUser = await _userManager.FindByEmailAsync(request.Email);
             if (existingUser != null)
                 return Conflict(new { error = "A user with this email already exists." });
+
+            await using var transaction = await context.Database.BeginTransactionAsync(); // Undoes all of it on a refusal.
+            var tenant = new Tenant { Name = "Account" };
+            context.Tenants.Add(tenant);
+            await context.SaveChangesAsync();
 
             var user = new ApplicationUser
             {
                 UserName = request.Email,
                 Email = request.Email,
                 FullName = request.FullName,
-                TenantId = 1 // Default tenant for new registrations
+                TenantId = tenant.Id
             };
 
             var result = await _userManager.CreateAsync(user, request.Password);
             if (!result.Succeeded)
                 return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+
+            context.SetTenantId(tenant.Id);
+            await SeedData.AddSampleDataAsync(context, tenant.Id);
+            await transaction.CommitAsync();
 
             var authResponse = await GenerateAuthResponse(user);
             return Ok(authResponse);

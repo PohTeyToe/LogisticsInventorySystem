@@ -48,12 +48,13 @@ namespace LogisticsAPI.Services
             }
 
             var seenSkus = NewSkuSet();
+            var places = await LoadPlacesAsync(records);
 
             foreach (var (record, rowIndex) in records.Select((r, i) => (r, i + 2))) // +2 for header + 1-based
             {
                 try
                 {
-                    var (existingItem, errors) = await CheckRecordAsync(record, rowIndex, seenSkus);
+                    var (existingItem, errors) = await CheckRecordAsync(record, rowIndex, seenSkus, places);
                     if (errors.Any())
                     {
                         result.Errors.AddRange(errors);
@@ -61,12 +62,26 @@ namespace LogisticsAPI.Services
                         continue;
                     }
 
+                    var categoryId = Find(places.Categories, record.Category);
+                    var warehouseId = Find(places.Warehouses, record.Warehouse);
                     if (existingItem != null)
                     {
                         // Update existing item. Optional columns that are not in the file stay unchanged.
                         existingItem.Name = record.Name;
                         if (record.Description != null) existingItem.Description = record.Description;
-                        existingItem.Quantity = record.Quantity;
+                        if (existingItem.Quantity != record.Quantity)
+                        {
+                            existingItem.Quantity = record.Quantity;
+                            _context.StockMovements.Add(new StockMovement
+                            {
+                                InventoryItemId = existingItem.Id,
+                                Type = "ADJUSTMENT",
+                                Quantity = record.Quantity,
+                                Reason = "CSV import"
+                            });
+                        }
+                        if (categoryId.HasValue) existingItem.CategoryId = categoryId;
+                        if (warehouseId.HasValue) existingItem.WarehouseId = warehouseId;
                         if (record.Location != null) existingItem.Location = record.Location;
                         existingItem.UnitPrice = record.UnitPrice;
                         existingItem.UpdatedAt = DateTime.UtcNow;
@@ -83,6 +98,8 @@ namespace LogisticsAPI.Services
                             Quantity = record.Quantity,
                             Location = record.Location,
                             UnitPrice = record.UnitPrice,
+                            CategoryId = categoryId,
+                            WarehouseId = warehouseId,
                             CreatedAt = DateTime.UtcNow,
                             UpdatedAt = DateTime.UtcNow
                         };
@@ -125,10 +142,11 @@ namespace LogisticsAPI.Services
             }
 
             var seenSkus = NewSkuSet();
+            var places = await LoadPlacesAsync(records);
 
             foreach (var (record, rowIndex) in records.Select((r, i) => (r, i + 2)))
             {
-                var (_, errors) = await CheckRecordAsync(record, rowIndex, seenSkus);
+                var (_, errors) = await CheckRecordAsync(record, rowIndex, seenSkus, places);
                 if (errors.Any())
                 {
                     result.Errors.AddRange(errors);
@@ -146,9 +164,9 @@ namespace LogisticsAPI.Services
 
         // Import and preview share this check so a preview reports the rows an import would accept.
         private async Task<(InventoryItem? ExistingItem, List<ImportError> Errors)> CheckRecordAsync(
-            CsvInventoryRecord record, int rowIndex, HashSet<string> seenSkus)
+            CsvInventoryRecord record, int rowIndex, HashSet<string> seenSkus, Places places)
         {
-            var errors = ValidateRecord(record, rowIndex);
+            var errors = ValidateRecord(record, rowIndex, places);
             if (errors.Any())
             {
                 return (null, errors);
@@ -170,6 +188,26 @@ namespace LogisticsAPI.Services
 
             return (existingItem, errors);
         }
+
+        // The categories and warehouses that a row can name.
+        private sealed record Places(Dictionary<string, int> Categories, Dictionary<string, int> Warehouses);
+
+        private async Task<Places> LoadPlacesAsync(List<CsvInventoryRecord> records) =>
+            records.All(r => string.IsNullOrWhiteSpace(r.Category) && string.IsNullOrWhiteSpace(r.Warehouse))
+                ? new(new(), new())
+                : new(
+                    ByName(await _context.Categories.Select(c => new KeyValuePair<string, int>(c.Name, c.Id)).ToListAsync()),
+                    ByName(await _context.Warehouses.Select(w => new KeyValuePair<string, int>(w.Name, w.Id)).ToListAsync()));
+
+        private static Dictionary<string, int> ByName(IEnumerable<KeyValuePair<string, int>> places)
+        {
+            var byName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, id) in places) byName.TryAdd(name.Trim(), id);
+            return byName;
+        }
+
+        private static int? Find(Dictionary<string, int> places, string? name) =>
+            !string.IsNullOrWhiteSpace(name) && places.TryGetValue(name.Trim(), out var id) ? id : null;
 
         // SQL Server ignores case (by default) and trailing spaces when it compares SKUs.
         private static HashSet<string> NewSkuSet() => new(StringComparer.OrdinalIgnoreCase);
@@ -207,7 +245,8 @@ namespace LogisticsAPI.Services
                 csv.ReadHeader();
                 var header = csv.HeaderRecord ?? Array.Empty<string>();
                 var invalidColumns = RequiredColumns.Where(c => header.Count(h => h == c) != 1).ToList();
-                foreach (var column in new[] { nameof(CsvInventoryRecord.Description), nameof(CsvInventoryRecord.Location) })
+                foreach (var column in new[] { nameof(CsvInventoryRecord.Description), nameof(CsvInventoryRecord.Location),
+                             nameof(CsvInventoryRecord.Category), nameof(CsvInventoryRecord.Warehouse) })
                 {
                     if (header.Count(h => h == column) > 1) invalidColumns.Add(column);
                 }
@@ -254,7 +293,7 @@ namespace LogisticsAPI.Services
             }
         }
 
-        private static List<ImportError> ValidateRecord(CsvInventoryRecord record, int rowIndex)
+        private static List<ImportError> ValidateRecord(CsvInventoryRecord record, int rowIndex, Places places)
         {
             var errors = new List<ImportError>();
 
@@ -306,6 +345,20 @@ namespace LogisticsAPI.Services
                     Field = "UnitPrice",
                     Message = "Unit price cannot be negative."
                 });
+            }
+
+            foreach (var (field, name, known) in new[]
+                     { ("Category", record.Category, places.Categories), ("Warehouse", record.Warehouse, places.Warehouses) })
+            {
+                if (!string.IsNullOrWhiteSpace(name) && Find(known, name) == null)
+                {
+                    errors.Add(new ImportError
+                    {
+                        Row = rowIndex,
+                        Field = field,
+                        Message = $"There is no {field.ToLowerInvariant()} named '{name}'. Add it first, or leave the cell empty."
+                    });
+                }
             }
 
             return errors;

@@ -1,4 +1,5 @@
 using LogisticsAPI.Models;
+using LogisticsAPI.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace LogisticsAPI.Data
@@ -23,11 +24,18 @@ namespace LogisticsAPI.Data
             context.Tenants.Add(tenant);
             await context.SaveChangesAsync();
 
-            await AddSampleDataAsync(context, tenant.Id, withContactEmails: true);
+            await AddSampleDataAsync(context, tenant.Id);
         }
 
-        public static async Task AddSampleDataAsync(ApplicationDbContext context, int tenantId, bool withContactEmails)
+        /// <summary>
+        /// Made-up data whose figures agree: an order's total is the sum of its lines, and every stock movement fits the
+        /// quantity that the item has now.
+        /// </summary>
+        public static async Task AddSampleDataAsync(ApplicationDbContext context, int tenantId)
         {
+            context.SetUser("Sample data");
+            var now = DateTime.UtcNow;
+
             // Categories
             var categories = new[]
             {
@@ -55,14 +63,12 @@ namespace LogisticsAPI.Data
             // Suppliers
             var suppliers = new[]
             {
-                new Supplier { Name = "Acme Industrial Supply", ContactEmail = "orders@acmeindustrial.com", Phone = "416-555-0101", Address = "200 Tech Park, Toronto, ON", TenantId = tenantId },
-                new Supplier { Name = "Pacific Metals Co.", ContactEmail = "sales@pacificmetals.ca", Phone = "905-555-0202", Address = "55 Smelter Way, Hamilton, ON", TenantId = tenantId },
-                new Supplier { Name = "Bright Star Lighting", ContactEmail = "wholesale@brightstar.com", Phone = "647-555-0303", Address = "12 Edison Ave, Vaughan, ON", TenantId = tenantId },
-                new Supplier { Name = "SafeGuard Equipment Inc.", ContactEmail = "info@safeguardequip.ca", Phone = "905-555-0404", Address = "310 Safety Blvd, Oakville, ON", TenantId = tenantId },
-                new Supplier { Name = "PackRight Solutions", ContactEmail = "bulk@packright.com", Phone = "416-555-0505", Address = "78 Corrugated Lane, Etobicoke, ON", TenantId = tenantId }
+                new Supplier { Name = "Acme Industrial Supply", ContactEmail = "orders@acme.example.com", Phone = "416-555-0101", Address = "200 Tech Park, Toronto, ON", TenantId = tenantId },
+                new Supplier { Name = "Pacific Metals Co.", ContactEmail = "sales@pacific-metals.example.com", Phone = "905-555-0102", Address = "55 Smelter Way, Hamilton, ON", TenantId = tenantId },
+                new Supplier { Name = "Bright Star Lighting", ContactEmail = "wholesale@bright-star.example.com", Phone = "647-555-0103", Address = "12 Edison Ave, Vaughan, ON", TenantId = tenantId },
+                new Supplier { Name = "SafeGuard Equipment Inc.", ContactEmail = "info@safeguard.example.com", Phone = "905-555-0104", Address = "310 Safety Blvd, Oakville, ON", TenantId = tenantId },
+                new Supplier { Name = "PackRight Solutions", ContactEmail = "bulk@packright.example.com", Phone = "416-555-0105", Address = "78 Corrugated Lane, Etobicoke, ON", TenantId = tenantId }
             };
-            if (!withContactEmails)
-                foreach (var supplier in suppliers) supplier.ContactEmail = null;
             context.Suppliers.AddRange(suppliers);
             await context.SaveChangesAsync();
 
@@ -125,25 +131,26 @@ namespace LogisticsAPI.Data
                 new InventoryItem { SKU = "CDT-EMT-004", Name = "EMT Conduit 3/4in 10ft", Description = "Galvanized steel electrical metallic tubing", Quantity = 80, UnitPrice = 6.90m, CategoryId = catLighting.Id, WarehouseId = whOverflow.Id, ReorderLevel = 20, TenantId = tenantId },
                 new InventoryItem { SKU = "BRK-CIR-005", Name = "Circuit Breaker 20A SP", Description = "Plug-in type, 120/240V, 10kAIC", Quantity = 24, UnitPrice = 9.75m, CategoryId = catLighting.Id, WarehouseId = whHazmat.Id, ReorderLevel = 8, TenantId = tenantId }
             };
+            foreach (var item in items) item.CreatedAt = item.UpdatedAt = now.AddDays(-60);
             context.InventoryItems.AddRange(items);
             await context.SaveChangesAsync();
 
             // Purchase Orders (6 orders in various statuses)
-            var now = DateTime.UtcNow;
             var orders = new[]
             {
                 new PurchaseOrder
                 {
                     SupplierId = suppliers[0].Id, // Acme Industrial
                     OrderDate = now.AddDays(-14),
+                    ExpectedDeliveryDate = now.AddDays(-8),
+                    DeliveredDate = now.AddDays(-9),
                     Status = PurchaseOrderStatus.Delivered,
-                    TotalAmount = 1362.00m,
                     TenantId = tenantId,
                     Items = new List<PurchaseOrderItem>
                     {
-                        new PurchaseOrderItem { InventoryItemId = items[6].Id, Quantity = 5000, UnitPrice = 0.18m }, // M8 Hex Bolts
+                        new PurchaseOrderItem { InventoryItemId = items[6].Id, Quantity = 600, UnitPrice = 0.18m }, // M8 Hex Bolts
                         new PurchaseOrderItem { InventoryItemId = items[10].Id, Quantity = 200, UnitPrice = 2.15m }, // L-Brackets
-                        new PurchaseOrderItem { InventoryItemId = items[7].Id, Quantity = 2000, UnitPrice = 0.08m }  // M8 Nuts
+                        new PurchaseOrderItem { InventoryItemId = items[7].Id, Quantity = 500, UnitPrice = 0.08m }  // M8 Nuts
                     }
                 },
                 new PurchaseOrder
@@ -151,7 +158,6 @@ namespace LogisticsAPI.Data
                     SupplierId = suppliers[1].Id, // Pacific Metals
                     OrderDate = now.AddDays(-7),
                     Status = PurchaseOrderStatus.Shipped,
-                    TotalAmount = 2821.00m,
                     TenantId = tenantId,
                     Items = new List<PurchaseOrderItem>
                     {
@@ -164,7 +170,6 @@ namespace LogisticsAPI.Data
                     SupplierId = suppliers[2].Id, // Bright Star
                     OrderDate = now.AddDays(-5),
                     Status = PurchaseOrderStatus.Approved,
-                    TotalAmount = 4042.00m,
                     TenantId = tenantId,
                     Items = new List<PurchaseOrderItem>
                     {
@@ -178,7 +183,6 @@ namespace LogisticsAPI.Data
                     SupplierId = suppliers[3].Id, // SafeGuard
                     OrderDate = now.AddDays(-2),
                     Status = PurchaseOrderStatus.Pending,
-                    TotalAmount = 2543.50m,
                     TenantId = tenantId,
                     Items = new List<PurchaseOrderItem>
                     {
@@ -192,7 +196,6 @@ namespace LogisticsAPI.Data
                     SupplierId = suppliers[4].Id, // PackRight
                     OrderDate = now.AddDays(-1),
                     Status = PurchaseOrderStatus.Pending,
-                    TotalAmount = 2100.80m,
                     TenantId = tenantId,
                     Items = new List<PurchaseOrderItem>
                     {
@@ -205,8 +208,9 @@ namespace LogisticsAPI.Data
                 {
                     SupplierId = suppliers[0].Id, // Acme Industrial
                     OrderDate = now.AddDays(-21),
+                    ExpectedDeliveryDate = now.AddDays(-14),
+                    DeliveredDate = now.AddDays(-13),
                     Status = PurchaseOrderStatus.Delivered,
-                    TotalAmount = 756.00m,
                     TenantId = tenantId,
                     Items = new List<PurchaseOrderItem>
                     {
@@ -214,54 +218,49 @@ namespace LogisticsAPI.Data
                     }
                 }
             };
-            context.PurchaseOrders.AddRange(orders);
+            foreach (var order in orders) order.TotalAmount = order.Items.Sum(line => line.Quantity * line.UnitPrice);
+            context.PurchaseOrders.AddRange(orders.OrderBy(order => order.OrderDate)); // Numbered by date.
             await context.SaveChangesAsync();
 
-            // Stock Movements (25 movements spread over last 48 hours)
+            // Stock movements over the last two weeks, oldest first. An adjustment holds the quantity that was counted.
+            StockMovement Move(double daysAgo, string type, InventoryItem item, int quantity, string reason)
+            {
+                item.UpdatedAt = now.AddDays(-daysAgo);
+                return new StockMovement
+                {
+                    InventoryItemId = item.Id, Type = type, Quantity = quantity, Reason = reason,
+                    Timestamp = item.UpdatedAt, TenantId = tenantId
+                };
+            }
+            static string Received(PurchaseOrder order) => PurchaseOrderService.ReceivedReason(order.Id);
             var movements = new[]
             {
-                // --- Inbound from received POs ---
-                new StockMovement { InventoryItemId = items[6].Id, Type = "IN", Quantity = 5000, Reason = "PO received - Acme Industrial #1001", Timestamp = now.AddHours(-47), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[10].Id, Type = "IN", Quantity = 200, Reason = "PO received - Acme Industrial #1001", Timestamp = now.AddHours(-47), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[7].Id, Type = "IN", Quantity = 2000, Reason = "PO received - Acme Industrial #1001", Timestamp = now.AddHours(-46.5), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[4].Id, Type = "IN", Quantity = 40, Reason = "PO received - Acme Industrial #1006", Timestamp = now.AddHours(-44), TenantId = tenantId },
-
-                // --- Order fulfillments (OUT) ---
-                new StockMovement { InventoryItemId = items[0].Id, Type = "OUT", Quantity = 5, Reason = "Order fulfillment #4521 - Meridian Robotics", Timestamp = now.AddHours(-42), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[6].Id, Type = "OUT", Quantity = 800, Reason = "Order fulfillment #4522 - Atlas Construction", Timestamp = now.AddHours(-40), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[12].Id, Type = "OUT", Quantity = 120, Reason = "Order fulfillment #4523 - Pinnacle Logistics", Timestamp = now.AddHours(-38), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[22].Id, Type = "OUT", Quantity = 10, Reason = "Order fulfillment #4524 - site crew deployment", Timestamp = now.AddHours(-36), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[1].Id, Type = "OUT", Quantity = 30, Reason = "Order fulfillment #4525 - ThermoSys Inc", Timestamp = now.AddHours(-34), TenantId = tenantId },
-
-                // --- Cycle count adjustments ---
-                new StockMovement { InventoryItemId = items[8].Id, Type = "ADJUSTMENT", Quantity = 50, Reason = "Cycle count variance - found extra stock in aisle B7", Timestamp = now.AddHours(-32), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[14].Id, Type = "ADJUSTMENT", Quantity = 3, Reason = "Cycle count variance - damaged units removed from shelf", Timestamp = now.AddHours(-30), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[20].Id, Type = "ADJUSTMENT", Quantity = 2, Reason = "Cycle count variance - miscount correction", Timestamp = now.AddHours(-28), TenantId = tenantId },
-
-                // --- Warehouse transfers ---
-                new StockMovement { InventoryItemId = items[2].Id, Type = "OUT", Quantity = 50, Reason = "Warehouse transfer - Main to Overflow (rebalance)", Timestamp = now.AddHours(-26), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[2].Id, Type = "IN", Quantity = 50, Reason = "Warehouse transfer - received from Main Distribution", Timestamp = now.AddHours(-25.5), TenantId = tenantId },
-
-                // --- Returns and QA ---
-                new StockMovement { InventoryItemId = items[3].Id, Type = "IN", Quantity = 4, Reason = "Return from QA hold - units passed retest", Timestamp = now.AddHours(-24), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[25].Id, Type = "IN", Quantity = 3, Reason = "Return from field - unopened units from job site #78", Timestamp = now.AddHours(-22), TenantId = tenantId },
-
-                // --- More fulfillments ---
-                new StockMovement { InventoryItemId = items[17].Id, Type = "OUT", Quantity = 8, Reason = "Order fulfillment #4530 - Apex Fabrication", Timestamp = now.AddHours(-20), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[27].Id, Type = "OUT", Quantity = 12, Reason = "Order fulfillment #4531 - warehouse retrofit project", Timestamp = now.AddHours(-18), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[13].Id, Type = "OUT", Quantity = 24, Reason = "Order fulfillment #4532 - shipping dept replenish", Timestamp = now.AddHours(-16), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[23].Id, Type = "OUT", Quantity = 12, Reason = "Order fulfillment #4533 - cleanroom restock", Timestamp = now.AddHours(-14), TenantId = tenantId },
-
-                // --- Receiving ---
-                new StockMovement { InventoryItemId = items[29].Id, Type = "IN", Quantity = 6, Reason = "Spot buy received - urgent Romex restock", Timestamp = now.AddHours(-10), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[16].Id, Type = "IN", Quantity = 10, Reason = "Vendor sample - PackRight new label stock", Timestamp = now.AddHours(-8), TenantId = tenantId },
-
-                // --- Recent adjustments ---
-                new StockMovement { InventoryItemId = items[9].Id, Type = "ADJUSTMENT", Quantity = 2, Reason = "Damaged in transit - written off per incident #IR-2026-041", Timestamp = now.AddHours(-6), TenantId = tenantId },
-                new StockMovement { InventoryItemId = items[20].Id, Type = "ADJUSTMENT", Quantity = 5, Reason = "Cycle count variance - neoprene gaskets degraded in storage", Timestamp = now.AddHours(-4), TenantId = tenantId },
-
-                // --- Most recent ---
-                new StockMovement { InventoryItemId = items[11].Id, Type = "OUT", Quantity = 15, Reason = "Order fulfillment #4538 - maintenance dept", Timestamp = now.AddHours(-2), TenantId = tenantId }
+                Move(13, "IN", items[4], 40, Received(orders[5])),
+                Move(12.6, "OUT", items[0], 5, "Order fulfillment #4521 - Meridian Robotics"),
+                Move(12.2, "OUT", items[4], 44, "Order fulfillment #4522 - Atlas Construction"),
+                Move(11.5, "OUT", items[12], 120, "Order fulfillment #4523 - Pinnacle Logistics"),
+                Move(10.8, "OUT", items[22], 10, "Order fulfillment #4524 - site crew deployment"),
+                Move(10.1, "OUT", items[1], 30, "Order fulfillment #4525 - ThermoSys Inc"),
+                Move(9, "IN", items[6], 600, Received(orders[0])),
+                Move(9, "IN", items[10], 200, Received(orders[0])),
+                Move(9, "IN", items[7], 500, Received(orders[0])),
+                Move(8.4, "ADJUSTMENT", items[8], 4500, "Cycle count - 50 more than recorded, found in aisle B7"),
+                Move(8, "ADJUSTMENT", items[14], 28, "Cycle count - 3 damaged rolls removed"),
+                Move(7.6, "ADJUSTMENT", items[20], 7, "Cycle count - miscount corrected"),
+                Move(6.7, "OUT", items[2], 320, "Transfer OUT to Overflow Storage B - rebalance"),
+                Move(6.7, "IN", items[2], 320, "Transfer IN from Main Distribution Center - rebalance"),
+                Move(6.1, "OUT", items[6], 300, "Order fulfillment #4527 - Atlas Construction"),
+                Move(5.5, "IN", items[3], 4, "Return from QA hold - units passed retest"),
+                Move(5.2, "IN", items[25], 3, "Return from field - unopened units from job site #78"),
+                Move(4.4, "OUT", items[17], 8, "Order fulfillment #4530 - Apex Fabrication"),
+                Move(3.6, "OUT", items[27], 12, "Order fulfillment #4531 - warehouse retrofit project"),
+                Move(3.1, "OUT", items[13], 24, "Order fulfillment #4532 - shipping dept replenish"),
+                Move(2.5, "OUT", items[23], 12, "Order fulfillment #4533 - cleanroom restock"),
+                Move(1.8, "IN", items[29], 6, "Spot buy received - urgent Romex restock"),
+                Move(1.4, "IN", items[16], 10, "Vendor sample - PackRight new label stock"),
+                Move(0.9, "ADJUSTMENT", items[9], 8, "2 spools damaged in transit, written off - incident IR-041"),
+                Move(0.4, "ADJUSTMENT", items[20], 2, "Cycle count - 5 gaskets degraded in storage"),
+                Move(0.1, "OUT", items[11], 15, "Order fulfillment #4538 - maintenance dept")
             };
             context.StockMovements.AddRange(movements);
             await context.SaveChangesAsync();
