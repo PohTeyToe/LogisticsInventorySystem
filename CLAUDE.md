@@ -39,7 +39,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 
 ## Testing
 - **API:** `dotnet test` — 246 xUnit cases
-- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (415 tests)
+- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (426 tests)
 - Tests must pass before committing
 
 ## Docker
@@ -64,7 +64,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - CSS variables only (no hardcoded hex) — `src/logistics-dashboard/src/styles/theme.css`
 - CSS Modules for all component styling
 - Run `npm run build` in `src/logistics-dashboard/` after changes to verify clean build
-- Deployment target: Vercel (not yet deployed)
+- Live on Vercel at https://logistics-dashboard-pi.vercel.app, deployed by hand with `vercel deploy --prod` from `src/logistics-dashboard`. `VITE_DEMO` in `vercel.json` turns on guest access and the waking-up page.
 
 ## CI/CD
 - `.github/workflows/azure-deploy.yml` — builds, tests, and deploys API to Azure on push to main (path-filtered to API changes)
@@ -106,7 +106,7 @@ Never push directly to main — except for **docs-only changes** (`.md` files, c
 PR titles must follow conventional commits: `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `perf:`, `ci:`
 
 ## Agent tips
-- The frontend Axios interceptor auto-adds `X-Tenant-Id: 1` and the JWT auth token — don't add these manually in frontend code
+- The frontend Axios interceptor auto-adds the signed-in user's `X-Tenant-Id` and the JWT auth token — don't add these manually in frontend code
 - All new components need CSS Modules (`.module.css`) — never inline styles or hardcoded colors
 - When adding API endpoints: add controller action, register route, add xUnit test, add frontend hook
 - When modifying EF Core models: check that TenantId filter is applied, update seed data if needed
