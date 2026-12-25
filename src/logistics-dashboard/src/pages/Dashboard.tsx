@@ -156,24 +156,24 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    const changed = new Set<string>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Read once, after the last event: a delivery sends one event per order line, and all users share the API's rate limit.
+    // The timer outlives the page, because the next page can show the same views.
+    const refresh = (...views: string[]) => {
+      views.forEach((view) => changed.add(view));
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        changed.forEach((view) => queryClient.invalidateQueries({ queryKey: [view] }));
+        changed.clear();
+      }, 500);
+    };
     const unsubs = [
-      on('InventoryUpdated', () => {
-        queryClient.invalidateQueries({ queryKey: ['reports'] });
-        queryClient.invalidateQueries({ queryKey: ['inventory'] });
-        queryClient.invalidateQueries({ queryKey: ['warehouses'] });
-      }),
-      on('StockMovementCreated', () => {
-        queryClient.invalidateQueries({ queryKey: ['stockMovements'] });
-        queryClient.invalidateQueries({ queryKey: ['reports'] });
-        queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      }),
-      on('PurchaseOrderUpdated', () => {
-        queryClient.invalidateQueries({ queryKey: ['purchaseOrders'] });
-        queryClient.invalidateQueries({ queryKey: ['reports'] });
-        queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      }),
+      on('InventoryUpdated', () => refresh('reports', 'inventory', 'warehouses')),
+      on('StockMovementCreated', () => refresh('stockMovements', 'reports', 'inventory')),
+      on('PurchaseOrderUpdated', () => refresh('purchaseOrders', 'reports', 'inventory')),
       on('LowStockAlert', () => {
-        queryClient.invalidateQueries({ queryKey: ['reports'] });
+        refresh('reports');
         toastRef.current('New low stock alert detected', 'warning');
       }),
     ];
