@@ -1,12 +1,6 @@
 # Azure Deployment Guide
 
-## Live URLs
-
-| Service | URL |
-|-|-|
-| API (Swagger) | https://logistics-inventory-api-abdallah.azurewebsites.net/swagger |
-| Blazor UI | https://logistics-inventory-ui-abdallah.azurewebsites.net/ |
-| Health Check | https://logistics-inventory-api-abdallah.azurewebsites.net/api/health |
+The site this guide was written for is no longer running. The names below are the ones it used.
 
 ## Azure Resources
 

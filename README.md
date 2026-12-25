@@ -7,15 +7,7 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-### Live Demo
-
-| Service | URL |
-|-|-|
-| API (Swagger) | [logistics-inventory-api-abdallah.azurewebsites.net/swagger](https://logistics-inventory-api-abdallah.azurewebsites.net/swagger) |
-| Health Check | [logistics-inventory-api-abdallah.azurewebsites.net/api/health](https://logistics-inventory-api-abdallah.azurewebsites.net/api/health) |
-| Frontend | Preview URLs generated per PR via Vercel |
-
-> All API endpoints require an `X-Tenant-Id` header (default: `1`). Use the Swagger UI to explore and test endpoints interactively.
+There is no hosted demo. [Run it with Docker](#run-with-docker) to try the dashboard and the API on your own machine.
 
 ## Architecture
 
@@ -131,7 +123,7 @@ make lint       # Lint frontend
 
 ## API Endpoints
 
-All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. Full interactive docs at [`/swagger`](https://logistics-inventory-api-abdallah.azurewebsites.net/swagger).
+All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. Full interactive docs at `/swagger`, for example `http://localhost:7001/swagger` with Docker.
 
 | Resource | Base Path | Operations |
 |-|-|-|
@@ -222,7 +214,7 @@ LogisticsInventorySystem/
 
 | Workflow | Trigger | What it does |
 |-|-|-|
-| [Azure Deploy](/.github/workflows/azure-deploy.yml) | Push to main (API paths) | Build, test, deploy API to Azure |
+| [Azure Deploy](/.github/workflows/azure-deploy.yml) | Push to main (API paths) | Build and test the API. The deploy to Azure only starts by hand |
 | [Frontend CI](/.github/workflows/frontend-ci.yml) | Push/PR (frontend paths) | Lint, typecheck, test, build |
 | [Vercel Preview](/.github/workflows/vercel-preview.yml) | PR (frontend paths) | Deploy preview URL to Vercel |
 | [Claude Review](/.github/workflows/claude-review.yml) | PR opened | AI code review via Claude |

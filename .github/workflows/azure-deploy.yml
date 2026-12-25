@@ -67,7 +67,8 @@ jobs:
   deploy:
     needs: build-and-test
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Manual only: the Azure site no longer exists, so a push would always fail here.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
 
     environment:
       name: production

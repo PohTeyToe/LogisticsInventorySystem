@@ -6,7 +6,7 @@ Complete reference for all GitHub Actions workflows, secrets, and troubleshootin
 
 | Workflow | File | Triggers | Purpose |
 |-|-|-|-|
-| Azure Deploy | `azure-deploy.yml` | Push/PR to main (API paths) | Build, test, deploy .NET API |
+| Azure Deploy | `azure-deploy.yml` | Push/PR to main (API paths) | Build and test the .NET API. Deploying only starts by hand |
 | Frontend CI | `frontend-ci.yml` | Push/PR to main (frontend paths) | Lint, typecheck, test, build React |
 | Claude Review | `claude-review.yml` | PR open/reopen + `@claude` | AI code review |
 | CodeQL | `codeql.yml` | PR + weekly (Monday 6am UTC) | Security scanning (C# + JS/TS) |
@@ -40,7 +40,7 @@ Only runs when these paths change:
 - Runs 81 xUnit tests with code coverage
 - Publishes API artifact
 
-#### 2. deploy (main branch only)
+#### 2. deploy (main branch only, started by hand)
 - Downloads build artifact
 - Deploys to Azure App Service via publish profile
 - Only runs on push/dispatch to main (not PRs)
