@@ -6,7 +6,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - `src/LogisticsAPI/` — ASP.NET Core 8.0 Web API (EF Core, multi-tenant, Serilog)
 - `src/LogisticsUI/` — Blazor Server-Side frontend (legacy, being replaced by React)
 - `src/logistics-dashboard/` — React 19 + TypeScript 5.9 + Vite frontend (active development)
-- `tests/LogisticsAPI.Tests/` — xUnit test project (246 cases)
+- `tests/LogisticsAPI.Tests/` — xUnit test project
 - `design-proposals/` — UI direction mockups
 
 ## Key files
@@ -17,7 +17,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 | `src/LogisticsAPI/Controllers/` | REST controllers (Category, Inventory, Warehouse, Supplier, PurchaseOrder, StockMovement, Reports) |
 | `src/LogisticsAPI/Data/LogisticsDbContext.cs` | EF Core context, multi-tenant query filters, seed data |
 | `src/LogisticsAPI/Models/` | Entity models and DTOs |
-| `src/LogisticsAPI/Middleware/TenantMiddleware.cs` | Extracts TenantId from X-Tenant-Id header |
+| `src/LogisticsAPI/Middleware/TenantMiddleware.cs` | Takes the tenant from the token. An `X-Tenant-Id` header must match it |
 | `src/logistics-dashboard/src/services/api.ts` | Axios client, interceptors (camelCase transform, auth token, tenant header) |
 | `src/logistics-dashboard/src/hooks/` | TanStack Query hooks for all API endpoints |
 | `src/logistics-dashboard/src/components/` | React components (pages, shared UI) |
@@ -38,8 +38,8 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - `make docker-up` / `make docker-down` — Docker Compose (SQL Server + API + Frontend)
 
 ## Testing
-- **API:** `dotnet test` — 268 xUnit cases
-- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (435 tests)
+- **API:** `dotnet test` — 271 xUnit cases
+- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (436 tests)
 - Tests must pass before committing
 
 ## Docker
@@ -55,10 +55,10 @@ Logistics inventory management platform with .NET Core API and React frontend.
 
 ## API details
 - Base URL (prod): `https://logistics-inventory-api.onrender.com` (Render, deploys on a push to main)
-- All requests require `X-Tenant-Id` header (default: `1`)
-- PascalCase JSON responses, frontend converts to camelCase via Axios interceptor
+- All endpoints but `/api/auth` and `/api/health` need a Bearer token, which names the tenant. `X-Tenant-Id` is optional
+- camelCase JSON responses
 - Rate limit: 100 req/min (fixed window)
-- Endpoints: `/api/Category`, `/api/Inventory`, `/api/Warehouse`, `/api/Supplier`, `/api/PurchaseOrder`, `/api/StockMovement`, `/api/Reports`, `/api/health`
+- Endpoints: `/api/Category`, `/api/Inventory`, `/api/Warehouse`, `/api/Supplier`, `/api/PurchaseOrder`, `/api/StockMovement`, `/api/Report`, `/api/health`
 
 ## Frontend constraints
 - CSS variables only (no hardcoded hex) — `src/logistics-dashboard/src/styles/theme.css`
@@ -67,7 +67,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - Live on Vercel at https://logistics-dashboard-pi.vercel.app, deployed by hand with `vercel deploy --prod` from `src/logistics-dashboard`. `VITE_DEMO` in `vercel.json` turns on guest access and the waking-up page.
 
 ## CI/CD
-- `.github/workflows/azure-deploy.yml` — builds, tests, and deploys API to Azure on push to main (path-filtered to API changes)
+- `.github/workflows/azure-deploy.yml` — builds and tests the API on push to main (path-filtered to API changes). Its Azure deploy only starts by hand, and that site is gone
 - `.github/workflows/frontend-ci.yml` — lint (parallel), typecheck, test, build for React on push/PR touching `src/logistics-dashboard/`
 - `.github/workflows/claude-review.yml` — AI code review on PR open + `@claude` mentions in PR comments
 - `.github/workflows/codeql.yml` — security scanning for C# and JS/TS (PRs + weekly)
@@ -86,7 +86,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 
 ## Database
 - Dev: SQLite at `data/logistics.db`
-- Prod: Azure SQL (`LogisticsInventory` database)
+- Live: SQLite inside the Render container, empty again after each restart
 - Docker: SQL Server 2022 container
 - Multi-tenant: all entities scoped by `TenantId`
 

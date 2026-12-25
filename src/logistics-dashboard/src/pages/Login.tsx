@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { DEMO } from '../lib/demo';
+import { isAxiosError } from 'axios';
+import { DEMO, TOO_MANY_VISITS } from '../lib/demo';
 import styles from './Login.module.css';
 
 export default function Login() {
@@ -9,6 +10,8 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
+
+  const ended = new URLSearchParams(location.search).has('ended'); // Set by the API client.
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,8 +36,10 @@ export default function Login() {
     try {
       if (!user?.guest) await startGuest();
       navigate('/', { replace: true });
-    } catch {
-      setError('The guest demo did not start. Please try again in a moment.');
+    } catch (err: unknown) {
+      setError(isAxiosError(err) && err.response?.status === 429
+        ? TOO_MANY_VISITS
+        : 'The guest demo did not start. Please try again in a moment.');
     }
   }
 
@@ -49,7 +54,9 @@ export default function Login() {
         </div>
 
         <h1 className={styles.title}>Welcome back</h1>
-        <p className={styles.subtitle}>Sign in to your account</p>
+        <p className={styles.subtitle} role={ended ? 'status' : undefined}>
+          {ended ? 'Your sign-in has run out. Please sign in again.' : 'Sign in to your account'}
+        </p>
 
         {error && <div className={styles.error}>{error}</div>}
 

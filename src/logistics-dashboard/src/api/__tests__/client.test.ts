@@ -114,7 +114,7 @@ it('still clears the token and opens the sign-in page on a 401', async () => {
   await vi.advanceTimersByTimeAsync(60_000)
   expect(sent).toHaveLength(1)
   expect(localStorage.removeItem).toHaveBeenCalledWith('auth_token')
-  expect(window.location.href).toBe('/login')
+  expect(window.location.href).toBe('/login?ended')
   expectOriginalError()
 })
 

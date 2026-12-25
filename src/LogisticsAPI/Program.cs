@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -96,10 +97,16 @@ builder.Services.AddAuthentication(options =>
     {
         OnTokenValidated = async context =>
         {
-            var key = context.Principal!.FindFirst(GuestWorkspace.Claim)?.Value;
+            // The key can outlive the database. The numbers start again in an empty one, so a pass from before would
+            // open a later visitor's copy. It counts only while its own guest copy or user is still there.
             var database = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
-            if (key != null && !await GuestWorkspace.ExistsAsync(database, context.Principal.FindFirst("tenant_id")?.Value, key))
-                context.Fail("This guest's copy no longer exists.");
+            var tenant = context.Principal!.FindFirst("tenant_id")?.Value;
+            var key = context.Principal.FindFirst(GuestWorkspace.Claim)?.Value;
+            var userId = context.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var exists = key != null
+                ? await GuestWorkspace.ExistsAsync(database, tenant, key)
+                : int.TryParse(tenant, out var id) && await database.Users.AnyAsync(u => u.Id == userId && u.TenantId == id);
+            if (!exists) context.Fail("The user or guest copy of this sign-in no longer exists.");
         },
         // SignalR sends the JWT via query string (WebSockets can't set headers)
         OnMessageReceived = context =>

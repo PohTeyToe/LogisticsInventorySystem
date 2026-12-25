@@ -1,16 +1,11 @@
+# What the live API runs with. The service was made by hand in Render, so a change here does not reach it.
+# It has no settings of its own: the Dockerfile sets them all. That means SQLite inside the container, guest access,
+# and a new signing key at each start. All data and accounts are gone after a restart.
 services:
   - type: web
     name: logistics-inventory-api
     runtime: docker
-    dockerfilePath: Dockerfile
-    envVars:
-      - key: ASPNETCORE_ENVIRONMENT
-        value: Production
-      # Signs the logins. Render makes a private random value once and keeps it.
-      - key: Jwt__Secret
-        generateValue: true
-      # The SQL Server connection string. Render asks for it, and the API does not start without it.
-      - key: ConnectionStrings__SqlServer
-        sync: false
-    healthCheckPath: /api/health
+    dockerfilePath: ./Dockerfile
     plan: free
+    branch: main
+    autoDeployTrigger: commit

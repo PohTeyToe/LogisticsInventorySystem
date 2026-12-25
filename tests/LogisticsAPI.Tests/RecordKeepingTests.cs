@@ -175,6 +175,24 @@ namespace LogisticsAPI.Tests
             Assert.Equal(34, await CountItemsAsync(client));
         }
 
+        [Theory]
+        [InlineData("mcb-arm-001")]
+        [InlineData("MCB-ARM-001 ")]
+        public async Task ASku_IsTheSameInAnyCase_AndWithSpacesAfterIt(string sku)
+        {
+            var client = await RegisterAsync(Email);
+
+            using var refused = await client.PostAsJsonAsync("/api/inventory", new { sku, name = "Item", quantity = 1, unitPrice = 1 });
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("already exists", await refused.Content.ReadAsStringAsync());
+
+            await ImportAsync(client, $"SKU,Name,Quantity,UnitPrice\n{sku},Renamed,7,1\n");
+            Assert.Equal(32, await CountItemsAsync(client));
+            using var context = CreateContext();
+            var renamed = await context.InventoryItems.IgnoreQueryFilters().SingleAsync(i => i.Name == "Renamed");
+            Assert.Equal(("MCB-ARM-001", 7), (renamed.SKU, renamed.Quantity));
+        }
+
         private async Task<HttpClient> RegisterAsync(string email)
         {
             var client = _app.CreateClient();

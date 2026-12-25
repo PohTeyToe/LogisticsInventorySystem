@@ -141,6 +141,35 @@ namespace LogisticsAPI.Tests
             }
         }
 
+        [Fact]
+        public async Task AnOldAccountsPass_DoesNotOpenTheCopyThatGotItsNumberLater()
+        {
+            string oldToken;
+            int oldNumber;
+            using (var app = CreateApp(_database))
+            {
+                (oldToken, oldNumber) = await RegisterAsync(app, "first@example.test");
+            }
+
+            // Same key, same data: the pass still works.
+            using (var app = CreateApp(_database))
+            {
+                using var client = WithToken(app, oldToken);
+                Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/inventory")).StatusCode);
+            }
+
+            // Same key, empty database: another account gets the same number.
+            using (var app = CreateApp(_emptyDatabase))
+            {
+                var (_, number) = await RegisterAsync(app, "second@example.test");
+                Assert.Equal(oldNumber, number);
+                using var client = WithToken(app, oldToken);
+                Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/inventory")).StatusCode);
+                Assert.Equal(HttpStatusCode.Unauthorized,
+                    (await client.PostAsync("/hubs/inventory/negotiate?negotiateVersion=1", null)).StatusCode);
+            }
+        }
+
         private const string InventoryHeader = "SKU,Name,Quantity,UnitPrice\n";
         private const string ReservationHeader = "Confirmation Code,Guest Name,Check-In,Check-Out,Nights,Listing,Nightly Rate,Cleaning Fee,Service Fee,Total Payout,Booking Source\n";
 
@@ -218,6 +247,15 @@ namespace LogisticsAPI.Tests
             var guest = await response.Content.ReadFromJsonAsync<JsonElement>();
             var token = guest.GetProperty("token").GetString()!;
             return (WithToken(app, token), token, guest.GetProperty("tenantId").GetInt32());
+        }
+
+        private static async Task<(string Token, int TenantId)> RegisterAsync(WebApplicationFactory<Program> app, string email)
+        {
+            using var client = app.CreateClient();
+            using var response = await client.PostAsJsonAsync("/api/auth/register", new { email, password = "made-up-1" });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var account = await response.Content.ReadFromJsonAsync<JsonElement>();
+            return (account.GetProperty("token").GetString()!, account.GetProperty("tenantId").GetInt32());
         }
 
         private static HttpClient WithToken(WebApplicationFactory<Program> app, string token)

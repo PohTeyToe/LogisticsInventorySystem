@@ -53,7 +53,7 @@ it('opens the sign-in page when the renewal is refused, and keeps the sign-in wh
   expect([stored.size, page.href]).toEqual([3, '/inventory'])
   renewalStatus = 401
   await expect(client.get('/a')).rejects.toThrow('401')
-  expect([stored.size, page.href]).toEqual([0, '/login'])
+  expect([stored.size, page.href]).toEqual([0, '/login?ended'])
 })
 
 it('does not bring back a sign-in that ended during the renewal', async () => {

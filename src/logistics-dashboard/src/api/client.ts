@@ -83,7 +83,7 @@ function signInAgain() {
   if (visitsAsGuest) {
     sessionStorage.setItem(NEW_COPY_KEY, 'yes');
     window.location.reload();
-  } else window.location.href = '/login';
+  } else window.location.href = '/login?ended';
   return false;
 }
 

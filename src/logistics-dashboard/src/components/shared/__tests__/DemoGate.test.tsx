@@ -3,13 +3,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AxiosError, type AxiosResponse } from 'axios'
 
-vi.mock('../../../lib/demo', () => ({ DEMO: true, NEW_COPY_KEY: 'new-copy' }))
+vi.mock('../../../lib/demo', async (original) => ({ ...await original<object>(), DEMO: true, NEW_COPY_KEY: 'new-copy' }))
 vi.mock('../../../api/client', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 import client from '../../../api/client'
 import { AuthProvider } from '../../../contexts/AuthContext'
 import { useAuth } from '../../../hooks/useAuth'
 import DemoGate from '../DemoGate'
+import Login from '../../../pages/Login'
 
 const get = vi.mocked(client.get)
 const post = vi.mocked(client.post)
@@ -63,6 +64,27 @@ it('stops after three minutes, and tries again when asked', async () => {
   fireEvent.click(screen.getByText('Try again'))
   await pass(0)
   expect(screen.getByText('Guest')).toBeInTheDocument()
+})
+
+it('says that the visit limit is reached, also on the sign-in page, and tries again when asked', async () => {
+  post.mockRejectedValue(refused(429))
+  const { unmount } = open()
+  await pass(0)
+  expect(screen.getByRole('alert')).toHaveTextContent('too many visits from this network. Please try again in ten minutes.')
+  expect(screen.getByRole('alert')).not.toHaveTextContent('not answering')
+  post.mockResolvedValue({ data: { token: 'guest-token', tenantId: 7 } })
+  fireEvent.click(screen.getByText('Try again'))
+  await pass(0)
+  expect(screen.getByText('Guest')).toBeInTheDocument()
+  unmount()
+
+  localStorage.clear()
+  post.mockRejectedValue(refused(429))
+  render(<MemoryRouter initialEntries={['/login?ended']}><AuthProvider><Login /></AuthProvider></MemoryRouter>)
+  expect(screen.getByRole('status')).toHaveTextContent('Your sign-in has run out.')
+  fireEvent.click(screen.getByText('Look around as a guest'))
+  await pass(0)
+  expect(screen.getByText(/too many visits from this network/)).toBeInTheDocument()
 })
 
 it('keeps a stored sign-in, and waits while the client replaces one that is refused', async () => {

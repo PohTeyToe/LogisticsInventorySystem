@@ -41,15 +41,16 @@ namespace LogisticsAPI.Services
         public async Task<InventoryItemResponse> CreateItemAsync(CreateInventoryItemRequest request)
         {
             // Check for duplicate SKU
-            var existing = await _unitOfWork.Inventory.GetBySkuAsync(request.SKU);
+            var sku = request.SKU.TrimEnd();
+            var existing = await _unitOfWork.Inventory.GetBySkuAsync(sku);
             if (existing != null)
-                throw new RefusedException($"An item with SKU '{request.SKU}' already exists.");
+                throw new RefusedException($"An item with SKU '{sku}' already exists.");
 
             await RequireCategoryAndWarehouseAsync(request.CategoryId, request.WarehouseId);
 
             var item = new InventoryItem
             {
-                SKU = request.SKU,
+                SKU = sku,
                 Name = request.Name,
                 Description = request.Description,
                 Quantity = request.Quantity,

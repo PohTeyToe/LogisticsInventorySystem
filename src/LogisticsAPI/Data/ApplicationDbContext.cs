@@ -48,6 +48,8 @@ namespace LogisticsAPI.Data
             {
                 entity.HasIndex(e => e.TenantId);
                 entity.HasIndex(e => new { e.TenantId, e.SKU }).IsUnique();
+                // As SQL Server does by default: "abc-1" and "ABC-1" are the same SKU, also for the index.
+                if (Database.IsSqlite()) entity.Property(e => e.SKU).UseCollation("NOCASE");
 
                 entity.HasOne(e => e.Category)
                     .WithMany(c => c.InventoryItems)

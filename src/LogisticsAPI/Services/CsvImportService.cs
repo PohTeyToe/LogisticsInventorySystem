@@ -172,7 +172,8 @@ namespace LogisticsAPI.Services
                 return (null, errors);
             }
 
-            if (!seenSkus.Add(record.SKU.TrimEnd()))
+            record.SKU = record.SKU.TrimEnd();
+            if (!seenSkus.Add(record.SKU))
             {
                 errors.Add(new ImportError
                 {

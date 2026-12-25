@@ -2,7 +2,7 @@
 
 **[Open the live dashboard](https://logistics-dashboard-pi.vercel.app)**. No account needed: you get your own copy of the sample data to try.
 
-[![Build & Deploy](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/azure-deploy.yml/badge.svg)](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/azure-deploy.yml)
+[![API build and tests](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/azure-deploy.yml/badge.svg)](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/azure-deploy.yml)
 [![Frontend CI](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/frontend-ci.yml)
 [![CodeQL](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/codeql.yml/badge.svg)](https://github.com/PohTeyToe/LogisticsInventorySystem/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/github/license/PohTeyToe/LogisticsInventorySystem?style=flat-square)](LICENSE)
@@ -17,7 +17,7 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 | API (Swagger) | [logistics-inventory-api.onrender.com/swagger](https://logistics-inventory-api.onrender.com/swagger) |
 | Health Check | [logistics-inventory-api.onrender.com/api/health](https://logistics-inventory-api.onrender.com/api/health) |
 
-The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard says so while it waits. All data and accounts reset on every restart.
+The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard says so while it waits. All data and accounts reset on every restart. The API runs on Render from the [`Dockerfile`](Dockerfile) in this folder, with SQLite inside the container, and deploys on each push to `main`. The dashboard runs on Vercel.
 
 A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. Their sign-in opens only the copy it was made for. Each new account also gets its own organisation with the sample data, so nobody who registers sees or changes the data of another. `Demo__GuestAccess=true` turns this on. It is off by default.
 
@@ -38,13 +38,12 @@ graph TB
     end
 
     subgraph Data
-        SQLite[(SQLite — Dev)]
-        SQLServer[(SQL Server — Docker)]
-        AzureSQL[(Azure SQL — Prod)]
+        SQLite[(SQLite — live demo and dev)]
+        SQLServer[(SQL Server — Docker Compose)]
     end
 
     subgraph Infrastructure
-        Azure[Azure App Service]
+        Render[Render — API]
         Vercel[Vercel — Dashboard]
         Docker[Docker Compose]
     end
@@ -54,8 +53,7 @@ graph TB
     Controllers --> Middleware --> EFCore
     EFCore --> SQLite
     EFCore --> SQLServer
-    EFCore --> AzureSQL
-    Controllers -.-> Azure
+    Controllers -.-> Render
     React -.-> Vercel
     Docker -.-> SQLServer
     Docker -.-> Controllers
@@ -83,9 +81,9 @@ graph TB
 |-|-|
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
-| Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (268 cases), Vitest + RTL (435 tests), Playwright E2E |
-| CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
+| Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
+| Testing | xUnit (271 cases), Vitest + RTL (436 tests), Playwright E2E |
+| CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
 ## Getting Started
@@ -123,7 +121,7 @@ cd src/logistics-dashboard && npm install && cd ../..
 make dev
 ```
 
-The API starts on `https://localhost:7001` (SQLite, no database setup needed) and the React dashboard on `http://localhost:5173`.
+The API starts on `http://localhost:5081` (SQLite, no database setup needed) and the React dashboard on `http://localhost:5173`.
 
 ### Verify
 
@@ -135,7 +133,7 @@ make lint       # Lint frontend
 
 ## API Endpoints
 
-All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. Full interactive docs at [`/swagger`](https://logistics-inventory-api.onrender.com/swagger).
+All endpoints except sign-in and the health check need a token from `/api/Auth`, sent as `Authorization: Bearer`. The token also says whose data a request sees. The `X-Tenant-Id` header is optional, and one that names another tenant than the token is refused. Responses use camelCase JSON. Full interactive docs at [`/swagger`](https://logistics-inventory-api.onrender.com/swagger).
 
 | Resource | Base Path | Operations |
 |-|-|-|
@@ -146,7 +144,7 @@ All endpoints require the `X-Tenant-Id` header. Responses use PascalCase JSON. F
 | Suppliers | `/api/Supplier` | CRUD, performance metrics |
 | Purchase Orders | `/api/PurchaseOrder` | CRUD, status workflow |
 | Stock Movements | `/api/StockMovement` | Create, query history, transfers |
-| Reports | `/api/Reports` | Valuation, low-stock, analytics |
+| Reports | `/api/Report` | Valuation and low stock |
 | Audit Log | `/api/AuditLog` | Query entity change history |
 | Import | `/api/Import` | CSV bulk import with validation |
 | Health | `/api/health` | Health check |
@@ -157,7 +155,7 @@ Include exactly one each of `SKU`, `Name`, `Quantity` and `UnitPrice`. `Descript
 
 An upload holds at most 1 MB and 2,000 rows, for reservations too. The public demo also stops taking uploads once a copy has 10,000 items, stock movements and reservations.
 
-Preview and import reject uneven rows and repeated mapped columns. For duplicate SKUs in one file, the first valid row takes precedence and later duplicates are reported. The comparison ignores case and trailing spaces.
+Preview and import reject uneven rows and repeated mapped columns. For duplicate SKUs in one file, the first valid row takes precedence and later duplicates are reported. The comparison ignores case and trailing spaces, there and with the items you already have.
 
 **Warehouse transfers**
 
@@ -192,11 +190,11 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 268 xUnit cases (113 [Fact] + 33 [Theory])
+├── tests/LogisticsAPI.Tests/      # 271 xUnit cases (114 [Fact] + 34 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands
-└── .github/workflows/             # 6 CI/CD pipelines
+└── .github/workflows/             # CI/CD pipelines
 ```
 
 ## Development
@@ -228,7 +226,7 @@ LogisticsInventorySystem/
 
 | Workflow | Trigger | What it does |
 |-|-|-|
-| [Azure Deploy](/.github/workflows/azure-deploy.yml) | Push to main (API paths) | Build and test the API. The deploy to Azure only starts by hand |
+| [API checks](/.github/workflows/azure-deploy.yml) | Push to main (API paths) | Build and test the API. It can also deploy to Azure by hand, but the Azure site it was made for is gone |
 | [Frontend CI](/.github/workflows/frontend-ci.yml) | Push/PR (frontend paths) | Lint, typecheck, test, build |
 | [Vercel Preview](/.github/workflows/vercel-preview.yml) | PR (frontend paths) | Deploy preview URL to Vercel |
 | [Claude Review](/.github/workflows/claude-review.yml) | PR opened | AI code review via Claude |

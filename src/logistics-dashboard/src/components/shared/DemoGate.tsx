@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import client from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
-import { DEMO } from '../../lib/demo';
+import { DEMO, TOO_MANY_VISITS } from '../../lib/demo';
 import styles from './DemoGate.module.css';
 
 const RETRY_MS = 3_000;
@@ -23,6 +23,7 @@ function Gate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [tooMany, setTooMany] = useState(false);
 
   // Only what the visitor arrived with counts. Someone who signs out later goes to the sign-in page.
   const [arrivedSignedIn] = useState(isAuthenticated);
@@ -45,6 +46,7 @@ function Gate({ children }: { children: ReactNode }) {
         (error: unknown) => {
           if (cancelled) return;
           const status = isAxiosError(error) ? error.response?.status : undefined;
+          setTooMany(status === 429);
           if (status === 429 || Date.now() - started > GIVE_UP_MS) setAttempt((n) => -Math.abs(n) - 1);
           else timer = setTimeout(tryOnce, RETRY_MS);
         },
@@ -56,7 +58,7 @@ function Gate({ children }: { children: ReactNode }) {
 
   if (open) return <>{children}</>;
   return attempt < 0
-    ? <Failed onRetry={() => setAttempt((n) => Math.abs(n))} />
+    ? <Failed tooMany={tooMany} onRetry={() => setAttempt((n) => Math.abs(n))} />
     : <Waking key={attempt} />;
 }
 
@@ -85,12 +87,14 @@ function Waking() {
   );
 }
 
-function Failed({ onRetry }: { onRetry: () => void }) {
+function Failed({ tooMany, onRetry }: { tooMany: boolean; onRetry: () => void }) {
   return (
     <Screen>
       <div role="alert">
-        <h1 className={styles.title}>The demo server is not answering</h1>
-        <p className={styles.text}>It may be busy or restarting. Please try again in a few minutes.</p>
+        <h1 className={styles.title}>{tooMany ? 'The visit limit is reached' : 'The demo server is not answering'}</h1>
+        <p className={styles.text}>
+          {tooMany ? TOO_MANY_VISITS : 'It may be busy or restarting. Please try again in a few minutes.'}
+        </p>
       </div>
       <button type="button" className={styles.retry} onClick={onRetry}>Try again</button>
     </Screen>
