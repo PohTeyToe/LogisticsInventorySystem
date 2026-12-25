@@ -4,11 +4,13 @@ import Header from '../components/layout/Header';
 import KpiCard from '../components/shared/KpiCard';
 import Card from '../components/shared/Card';
 import StatusBadge from '../components/shared/StatusBadge';
+import ReportNotice from '../components/shared/ReportNotice';
 import SkeletonKpiRow from '../components/shared/SkeletonKpiRow';
 import ExportDropdown from '../components/shared/ExportDropdown';
 import { useValuationReport, useLowStockReport } from '../hooks/queries/useReportQueries';
 import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
+import { isAffected, reportFigure, reportTitle, useReportState } from '../utils/reportState';
 import { useAnimatedCounter } from '../hooks/useAnimatedCounter';
 import { formatCurrency, formatCurrencyCounter } from '../hooks/useSettings';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -22,9 +24,13 @@ const getVar = (name: string) => getComputedStyle(document.documentElement).getP
 const fmtCurrency = (n: number) => formatCurrency(n, 0);
 
 export default function Reports() {
-  const { data: report, isLoading: reportLoading } = useValuationReport();
-  const { data: lowStock = [], isLoading: lowStockLoading } = useLowStockReport();
-  const loading = reportLoading || lowStockLoading;
+  const valuationQuery = useValuationReport();
+  const lowStockQuery = useLowStockReport();
+  const report = valuationQuery.data;
+  const { data: lowStock = [] } = lowStockQuery;
+  const valuation = useReportState(valuationQuery);
+  const alerts = useReportState(lowStockQuery);
+  const loading = valuation.gap === 'Loading' || alerts.gap === 'Loading';
 
   const totalItems = report?.totalItems || 0;
   const categoryCount = report?.categoryBreakdown?.length || 0;
@@ -41,47 +47,51 @@ export default function Reports() {
   const animatedTotalValue = useAnimatedCounter({ target: totalValue, formatter: fmtDollar, enabled: !loading });
   const animatedLowStock = useAnimatedCounter({ target: lowStockCount, formatter: fmtInt, enabled: !loading });
 
+  // A file outlives the warning on the page, and a PDF shows the time of the export, not of the figures.
+  const exportName = (name: string) => valuation.outdated ? `${name}-may-be-out-of-date` : name;
+
   const handleExportCategoriesCsv = () => {
     const headers = ['Category', 'Item Count', 'Total Value'];
     const rows = catData.map((c) => [c.name, c.items, c.value]);
-    exportToCsv('category-breakdown.csv', headers, rows);
+    exportToCsv(`${exportName('category-breakdown')}.csv`, headers, rows);
   };
 
   const handleExportCategoriesPdf = () => {
     const headers = ['Category', 'Item Count', 'Total Value'];
     const rows = catData.map((c) => [c.name, String(c.items), String(c.value)]);
-    exportTableToPdf('Value by Category', headers, rows, 'category-breakdown');
+    exportTableToPdf(reportTitle('Value by Category', valuation), headers, rows, exportName('category-breakdown'));
   };
 
   const handleExportWarehousesCsv = () => {
     const headers = ['Warehouse', 'Item Count', 'Total Value'];
     const rows = whData.map((w) => [w.name, w.items, w.value]);
-    exportToCsv('warehouse-breakdown.csv', headers, rows);
+    exportToCsv(`${exportName('warehouse-breakdown')}.csv`, headers, rows);
   };
 
   const handleExportWarehousesPdf = () => {
     const headers = ['Warehouse', 'Item Count', 'Total Value'];
     const rows = whData.map((w) => [w.name, String(w.items), String(w.value)]);
-    exportTableToPdf('Value by Warehouse', headers, rows, 'warehouse-breakdown');
+    exportTableToPdf(reportTitle('Value by Warehouse', valuation), headers, rows, exportName('warehouse-breakdown'));
   };
 
   return (
     <>
       <Header title="Reports" />
       <main className={styles.content}>
+        <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />
         {loading ? (
           <SkeletonKpiRow />
         ) : (
           <div className={styles.kpiRow}>
-            <KpiCard label="Total Items" value={animatedTotalItems.value} valueRef={animatedTotalItems.ref} icon={<Package size={18} />} variant="teal" delay={50} />
-            <KpiCard label="Categories" value={animatedCategories.value} valueRef={animatedCategories.ref} icon={<Layers size={18} />} variant="blue" delay={100} />
-            <KpiCard label="Total Value" value={animatedTotalValue.value} valueRef={animatedTotalValue.ref} icon={<DollarSign size={18} />} variant="green" delay={150} />
-            <KpiCard label="Low Stock Items" value={animatedLowStock.value} valueRef={animatedLowStock.ref} icon={<AlertTriangle size={18} />} variant="amber" delay={200} />
+            <KpiCard {...reportFigure('Total Items', valuation, animatedTotalItems)} icon={<Package size={18} />} variant="teal" delay={50} />
+            <KpiCard {...reportFigure('Categories', valuation, animatedCategories)} icon={<Layers size={18} />} variant="blue" delay={100} />
+            <KpiCard {...reportFigure('Total Value', valuation, animatedTotalValue)} icon={<DollarSign size={18} />} variant="green" delay={150} />
+            <KpiCard {...reportFigure('Low Stock Items', alerts, animatedLowStock)} icon={<AlertTriangle size={18} />} variant="amber" delay={200} />
           </div>
         )}
 
         <div className={styles.contentGridFull}>
-          <Card title="Value by Category" actions={catData.length > 0 ? <ExportDropdown onExportCsv={handleExportCategoriesCsv} onExportPdf={handleExportCategoriesPdf} /> : undefined}>
+          <Card title={reportTitle('Value by Category', valuation)} actions={catData.length > 0 ? <ExportDropdown onExportCsv={handleExportCategoriesCsv} onExportPdf={handleExportCategoriesPdf} /> : undefined}>
             {catData.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={catData} layout="vertical" margin={{ left: 80 }}>
@@ -92,11 +102,11 @@ export default function Reports() {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className={styles.emptyState}>No data</div>
+              <div className={styles.emptyState}>{valuation.gap ?? 'No data'}</div>
             )}
           </Card>
 
-          <Card title="Value by Warehouse" actions={whData.length > 0 ? <ExportDropdown onExportCsv={handleExportWarehousesCsv} onExportPdf={handleExportWarehousesPdf} /> : undefined}>
+          <Card title={reportTitle('Value by Warehouse', valuation)} actions={whData.length > 0 ? <ExportDropdown onExportCsv={handleExportWarehousesCsv} onExportPdf={handleExportWarehousesPdf} /> : undefined}>
             {whData.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>
                 <PieChart>
@@ -107,14 +117,20 @@ export default function Reports() {
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div className={styles.emptyState}>No data</div>
+              <div className={styles.emptyState}>{valuation.gap ?? 'No data'}</div>
             )}
           </Card>
         </div>
 
+        {alerts.gap && isAffected(alerts) && (
+          <div style={{ marginTop: 16 }}>
+            <Card title="Low Stock Alerts"><div className={styles.emptyState}>{alerts.gap}</div></Card>
+          </div>
+        )}
+
         {lowStock.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <Card title="Low Stock Alerts" count={lowStock.length} noPadding>
+            <Card title={reportTitle('Low Stock Alerts', alerts)} count={lowStock.length} noPadding>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr>

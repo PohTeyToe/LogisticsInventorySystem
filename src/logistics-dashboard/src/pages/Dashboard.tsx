@@ -12,6 +12,7 @@ import Card from '../components/shared/Card';
 import StatusBadge from '../components/shared/StatusBadge';
 import Button from '../components/shared/Button';
 import Sparkline from '../components/shared/Sparkline';
+import ReportNotice from '../components/shared/ReportNotice';
 import SkeletonKpiRow from '../components/shared/SkeletonKpiRow';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ActivityFeed from '../components/shared/ActivityFeed';
@@ -32,6 +33,7 @@ import {
   useDashboardCategories,
 } from '../hooks/queries/useDashboardQueries';
 import { formatCurrency, formatCurrencyCounter as settingsFmtCounter } from '../hooks/useSettings';
+import { isAffected, reportFigure, reportTitle, useReportState } from '../utils/reportState';
 import type { PurchaseOrderStatus } from '../types';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer as RechartsContainer } from 'recharts';
 import styles from './Dashboard.module.css';
@@ -119,8 +121,10 @@ export default function Dashboard() {
     });
   }, []);
 
-  const { data: report, isLoading: reportLoading } = useDashboardValuation();
-  const { data: lowStock = [], dataUpdatedAt: lowStockUpdatedAt } = useDashboardLowStock();
+  const valuationQuery = useDashboardValuation();
+  const lowStockQuery = useDashboardLowStock();
+  const report = valuationQuery.data;
+  const { data: lowStock = [], dataUpdatedAt: lowStockUpdatedAt } = lowStockQuery;
   const { data: movements = [] } = useDashboardMovements();
   const { data: warehouses = [] } = useDashboardWarehouses();
   const { data: orders = [] } = useDashboardOrders();
@@ -128,7 +132,9 @@ export default function Dashboard() {
   const { data: categories = [] } = useDashboardCategories();
 
   const inventoryItems = useMemo(() => inventoryData?.items ?? [], [inventoryData]);
-  const loading = reportLoading;
+  const valuation = useReportState(valuationQuery);
+  const alerts = useReportState(lowStockQuery);
+  const loading = valuation.gap === 'Loading';
 
   // SignalR: real-time updates — invalidate React Query caches on server events
   const { status: signalRStatus, on } = useSignalRContext();
@@ -171,7 +177,8 @@ export default function Dashboard() {
     prevLowStockCountRef.current = lowStock.length;
   }, [lowStock.length, lowStockUpdatedAt]);
 
-  const lastUpdated = lowStockUpdatedAt ? new Date(lowStockUpdatedAt) : null;
+  // One time cannot speak for both reports when one of them is missing or old. The notice gives the time of old figures.
+  const lastUpdated = lowStockUpdatedAt && ![valuation, alerts].some(isAffected) ? new Date(lowStockUpdatedAt) : null;
 
   // Stable formatters for animated counters (avoid new refs each render)
   const fmtItems = useCallback((n: number) => fmt(Math.round(n)), []);
@@ -263,6 +270,7 @@ export default function Dashboard() {
       <Header title="Operations Dashboard" showLive subtitle={lastUpdatedStr} onSearchClick={onSearchClick} notificationSlot={notificationSlot} />
       <div className={styles.connectionBar}>{connectionIndicator}</div>
       <main className={styles.content}>
+        <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />
         {lowStock.length > 0 && (
           <div className={styles.alertBar} role="alert">
             <AlertTriangle size={18} className={styles.alertIcon} />
@@ -274,7 +282,7 @@ export default function Dashboard() {
         )}
 
         {!loading && lowStock.length > 0 && (
-          <Card title="Low Stock Actions" count={lowStock.length} noPadding>
+          <Card title={reportTitle('Low Stock Actions', alerts)} count={lowStock.length} noPadding>
             <table className={styles.dataTable}>
               <thead>
                 <tr>
@@ -342,9 +350,9 @@ export default function Dashboard() {
             <div className={styles.widgetDragHandle} />
             {loading ? <SkeletonKpiRow /> : (
               <div className={styles.kpiRow}>
-                <KpiCard label="Total Items" value={totalItems.value} valueRef={totalItems.ref} icon={<Package size={18} />} variant="teal" sparkline={<Sparkline data={sparkItems} color="var(--chart-color-1)" filled />} delay={50} />
-                <KpiCard label="Inventory Value" value={totalValue.value} valueRef={totalValue.ref} icon={<DollarSign size={18} />} variant="blue" sparkline={<Sparkline data={sparkValue} color="var(--chart-color-2)" filled />} delay={100} />
-                <KpiCard label="Low Stock Alerts" value={lowStockCounter.value} valueRef={lowStockCounter.ref} icon={<AlertTriangle size={18} />} variant="amber" sparkline={<Sparkline data={sparkAlerts} color="var(--chart-color-3)" filled />} delay={150} />
+                <KpiCard {...reportFigure('Total Items', valuation, totalItems)} icon={<Package size={18} />} variant="teal" sparkline={!valuation.gap && <Sparkline data={sparkItems} color="var(--chart-color-1)" filled />} delay={50} />
+                <KpiCard {...reportFigure('Inventory Value', valuation, totalValue)} icon={<DollarSign size={18} />} variant="blue" sparkline={!valuation.gap && <Sparkline data={sparkValue} color="var(--chart-color-2)" filled />} delay={100} />
+                <KpiCard {...reportFigure('Low Stock Alerts', alerts, lowStockCounter)} icon={<AlertTriangle size={18} />} variant="amber" sparkline={!alerts.gap && <Sparkline data={sparkAlerts} color="var(--chart-color-3)" filled />} delay={150} />
                 <KpiCard label="Order Fill Rate" value={fillRate.value} valueRef={fillRate.ref} icon={<CheckCircle size={18} />} variant="green" sparkline={<Sparkline data={sparkFillRate} color="var(--chart-color-4)" filled />} delay={200} />
               </div>
             )}
@@ -411,7 +419,7 @@ export default function Dashboard() {
 
           <div key="chart" className={styles.gridWidget}>
             <div className={styles.widgetDragHandle} />
-            <Card title="Inventory Value by Category">
+            <Card title={reportTitle('Inventory Value by Category', valuation)}>
               {chartData.length > 0 ? (
                 <RechartsContainer width="100%" height={180}>
                   <BarChart data={chartData}>
@@ -421,7 +429,7 @@ export default function Dashboard() {
                     <Bar dataKey="value" fill="var(--chart-color-1)" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </RechartsContainer>
-              ) : <div className={styles.emptyState}>No category data available</div>}
+              ) : <div className={styles.emptyState}>{valuation.gap ?? 'No category data available'}</div>}
             </Card>
           </div>
 
