@@ -181,6 +181,8 @@ namespace LogisticsAPI.Tests
         [InlineData("PUT", "/api/PurchaseOrder/71/status", "{'status':'Pending'}", "Cannot transition from 'Shipped' to 'Pending'.")]
         [InlineData("PUT", "/api/PurchaseOrder/73/status", "{'status':'Delivered'}", "Delivery exceeds the maximum stock quantity.")]
         [InlineData("DELETE", "/api/PurchaseOrder/72", null, "Cannot delete a delivered order.")]
+        [InlineData("POST", "/api/Category", "{'name':'Used'}", "A category named 'Used' already exists.")]
+        [InlineData("PUT", "/api/Category/61", "{'name':'Used'}", "A category named 'Used' already exists.")]
         [InlineData("DELETE", "/api/Category/62", null, "Cannot delete category with associated inventory items.")]
         [InlineData("DELETE", "/api/Supplier/54", null, "Cannot delete a supplier that has past purchase orders.")]
         [InlineData("POST", "/api/Inventory", "{'sku':'ITM-041','name':'Copy','quantity':1}", "An item with SKU 'ITM-041' already exists.")]

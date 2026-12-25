@@ -48,6 +48,8 @@ namespace LogisticsAPI.Services
 
         public async Task<CategoryResponse> CreateCategoryAsync(CreateCategoryRequest request)
         {
+            await RefuseUsedNameAsync(request.Name);
+
             var category = new Category
             {
                 Name = request.Name,
@@ -72,6 +74,8 @@ namespace LogisticsAPI.Services
             if (category == null)
                 return null;
 
+            await RefuseUsedNameAsync(request.Name, id);
+
             category.Name = request.Name;
             category.Description = request.Description;
             await _context.SaveChangesAsync();
@@ -83,6 +87,13 @@ namespace LogisticsAPI.Services
                 Description = category.Description,
                 ItemCount = await _context.InventoryItems.CountAsync(i => i.CategoryId == id)
             };
+        }
+
+        // The database refuses a second category with the same name too, but then the answer cannot say why.
+        private async Task RefuseUsedNameAsync(string name, int? id = null)
+        {
+            if (await _context.Categories.AnyAsync(c => c.Name == name && c.Id != id))
+                throw new RefusedException($"A category named '{name}' already exists.");
         }
 
         public async Task<bool> DeleteCategoryAsync(int id)
