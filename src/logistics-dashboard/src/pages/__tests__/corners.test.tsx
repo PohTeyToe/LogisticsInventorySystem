@@ -10,6 +10,7 @@ import PurchaseOrders from '../PurchaseOrders'
 import Settings from '../Settings'
 import { AuthProvider } from '../../contexts/AuthContext'
 import { formatCurrencyAxis, getPageSize, getRefreshInterval } from '../../hooks/useSettings'
+import { applyStoredTheme } from '../../hooks/useTheme'
 import { CSV_COLUMNS, toCsvRow } from '../../utils/inventoryCsv'
 import { movementQuantity } from '../../utils/movement'
 import type { InventoryItem } from '../../types'
@@ -40,6 +41,13 @@ it('changes no setting by opening the page, and only the one that was pressed', 
   localStorage.clear()
   expect(getRefreshInterval()).toBe(30)
   vi.unstubAllGlobals()
+})
+
+it('keeps the chosen theme when the app starts again', () => {
+  localStorage.setItem('logistics-theme', 'light')
+  applyStoredTheme()
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+  document.documentElement.removeAttribute('data-theme')
 })
 
 it('exports the columns that the import reads, with empty cells for what is missing', () => {

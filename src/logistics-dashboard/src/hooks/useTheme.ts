@@ -26,6 +26,9 @@ function applyTheme(theme: Theme) {
   document.documentElement.setAttribute('data-theme', theme);
 }
 
+/** For the start of the app: only the settings page uses the hook. */
+export const applyStoredTheme = () => applyTheme(resolveTheme(getStoredPreference()));
+
 export default function useTheme() {
   const [preference, setPreference] = useState<ThemePreference>(getStoredPreference);
   const [systemTheme, setSystemTheme] = useState<Theme>(getSystemTheme);

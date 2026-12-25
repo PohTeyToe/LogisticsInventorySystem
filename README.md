@@ -84,7 +84,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (dev), SQL Server 2022 (Docker), Azure SQL (prod) |
-| Testing | xUnit (268 cases), Vitest + RTL (434 tests), Playwright E2E |
+| Testing | xUnit (268 cases), Vitest + RTL (435 tests), Playwright E2E |
 | CI/CD | GitHub Actions, Azure App Service, Vercel preview deploys |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 

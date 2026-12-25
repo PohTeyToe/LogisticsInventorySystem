@@ -39,7 +39,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 
 ## Testing
 - **API:** `dotnet test` — 268 xUnit cases
-- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (434 tests)
+- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (435 tests)
 - Tests must pass before committing
 
 ## Docker
