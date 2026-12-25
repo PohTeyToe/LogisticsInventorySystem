@@ -3,6 +3,8 @@ import styles from './ErrorBoundary.module.css';
 
 interface Props {
   children: ReactNode;
+  /** The page inside. An error ends when this changes. */
+  page?: string;
 }
 
 interface State {
@@ -21,6 +23,11 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+  }
+
+  componentDidUpdate(before: Props, { hasError }: State) {
+    // Only an error from before the change. The new page can have failed in the same step.
+    if (hasError && this.state.hasError && before.page !== this.props.page) this.setState({ hasError: false });
   }
 
   handleRetry = () => {

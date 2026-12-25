@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import ProtectedRoute from './components/shared/ProtectedRoute';
@@ -30,6 +30,12 @@ function PageLoader() {
   );
 }
 
+/** React keeps one boundary for all of these pages, so it has to be told which one is open. */
+function Page({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary page={pathname}><Suspense fallback={<PageLoader />}>{children}</Suspense></ErrorBoundary>;
+}
+
 function Protected({ children }: { children: React.ReactNode }) {
   return <ProtectedRoute>{children}</ProtectedRoute>;
 }
@@ -47,17 +53,17 @@ export default function App() {
             {/* Protected routes */}
             <Route element={<Protected><Layout /></Protected>}>
               <Route path="/" element={<Dashboard />} />
-              <Route path="/inventory" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><Inventory /></Suspense></ErrorBoundary>} />
-              <Route path="/categories" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><Categories /></Suspense></ErrorBoundary>} />
-              <Route path="/warehouses" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><Warehouses /></Suspense></ErrorBoundary>} />
-              <Route path="/suppliers" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><Suppliers /></Suspense></ErrorBoundary>} />
-              <Route path="/purchase-orders" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><PurchaseOrders /></Suspense></ErrorBoundary>} />
-              <Route path="/stock-movements" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><StockMovements /></Suspense></ErrorBoundary>} />
-              <Route path="/import" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><CsvImport /></Suspense></ErrorBoundary>} />
-              <Route path="/reports" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><Reports /></Suspense></ErrorBoundary>} />
-              <Route path="/analytics" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><Analytics /></Suspense></ErrorBoundary>} />
-              <Route path="/settings" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><Settings /></Suspense></ErrorBoundary>} />
-              <Route path="/audit-log" element={<ErrorBoundary><Suspense fallback={<PageLoader />}><AuditLog /></Suspense></ErrorBoundary>} />
+              <Route path="/inventory" element={<Page><Inventory /></Page>} />
+              <Route path="/categories" element={<Page><Categories /></Page>} />
+              <Route path="/warehouses" element={<Page><Warehouses /></Page>} />
+              <Route path="/suppliers" element={<Page><Suppliers /></Page>} />
+              <Route path="/purchase-orders" element={<Page><PurchaseOrders /></Page>} />
+              <Route path="/stock-movements" element={<Page><StockMovements /></Page>} />
+              <Route path="/import" element={<Page><CsvImport /></Page>} />
+              <Route path="/reports" element={<Page><Reports /></Page>} />
+              <Route path="/analytics" element={<Page><Analytics /></Page>} />
+              <Route path="/settings" element={<Page><Settings /></Page>} />
+              <Route path="/audit-log" element={<Page><AuditLog /></Page>} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
