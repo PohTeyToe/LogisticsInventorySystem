@@ -97,8 +97,6 @@ graph TB
 ```bash
 git clone https://github.com/PohTeyToe/LogisticsInventorySystem.git
 cd LogisticsInventorySystem
-# A private random key that signs the logins, made once and kept in .env. On Windows, use Git Bash.
-grep -qs '^JWT_SECRET=' .env || printf '\nJWT_SECRET=%s\n' "$(openssl rand -base64 48)" >> .env
 docker compose up -d
 ```
 

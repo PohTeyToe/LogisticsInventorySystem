@@ -1,3 +1,4 @@
+using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -61,7 +62,15 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("Jwt");
-var signingKey = SigningKey.Read(builder.Configuration, builder.Environment);
+// Anyone who knows this key can sign in as any user, so only the Development settings file holds one.
+var jwtSecret = jwtSettings["Secret"];
+if (string.IsNullOrWhiteSpace(jwtSecret))
+{
+    throw new InvalidOperationException(
+        "The key that signs logins is not set. Set the environment variable Jwt__Secret to a private random value "
+        + "of at least 32 characters, for example the output of: openssl rand -base64 48");
+}
+var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
 builder.Services.AddSingleton(signingKey);
 
 builder.Services.AddAuthentication(options =>

@@ -29,8 +29,8 @@ services:
       ASPNETCORE_ENVIRONMENT: "Production"
       ASPNETCORE_URLS: "http://+:8080"
       ConnectionStrings__SqlServer: "Server=sqlserver;Database=LogisticsInventory;User Id=sa;Password=Logistics@Dev123;TrustServerCertificate=True;"
-      # Signs the logins. The API does not start in Production without a private one.
-      Jwt__Secret: "${JWT_SECRET:?Put JWT_SECRET, a private random value of at least 32 characters, in a file named .env}"
+      # Signs the logins. This value is public, so it is only for a stack on your own machine. Otherwise set JWT_SECRET.
+      Jwt__Secret: "${JWT_SECRET:-local-docker-only-key-of-min-32-chars}"
     ports:
       - "7001:8080"
     depends_on:

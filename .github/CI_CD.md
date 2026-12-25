@@ -37,7 +37,7 @@ Only runs when these paths change:
 #### 1. build-and-test
 - Restores NuGet packages (cached via `actions/cache`)
 - Builds in Release mode
-- Runs 68 xUnit tests with code coverage
+- Runs 81 xUnit tests with code coverage
 - Publishes API artifact
 
 #### 2. deploy (main branch only)
