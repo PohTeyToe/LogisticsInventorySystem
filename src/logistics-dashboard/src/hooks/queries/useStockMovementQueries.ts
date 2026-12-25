@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getStockMovements, createStockMovement, getItemMovementHistory } from '../../api/stockMovements';
 import type { StockMovementType } from '../../types';
-import { checkedList, readUnchanged, stockWrite } from './stockWrites';
+import { checkedList, stockWrite } from './stockWrites';
 
 export const stockMovementKeys = {
   all: ['stockMovements'] as const,
@@ -13,7 +13,7 @@ export const stockMovementKeys = {
 export function useStockMovementsList(params?: { itemId?: number; type?: StockMovementType; limit?: number }, options?: typeof checkedList) {
   return useQuery({
     queryKey: stockMovementKeys.list(params),
-    queryFn: (context) => readUnchanged(context, () => getStockMovements(params)),
+    queryFn: () => getStockMovements(params),
     ...options,
   });
 }
@@ -21,7 +21,7 @@ export function useStockMovementsList(params?: { itemId?: number; type?: StockMo
 export function useItemMovementHistory(itemId: number) {
   return useQuery({
     queryKey: stockMovementKeys.itemHistory(itemId),
-    queryFn: (context) => readUnchanged(context, () => getItemMovementHistory(itemId)),
+    queryFn: () => getItemMovementHistory(itemId),
     enabled: itemId > 0,
     ...checkedList,
   });

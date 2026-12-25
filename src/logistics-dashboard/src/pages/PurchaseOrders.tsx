@@ -79,7 +79,7 @@ export default function PurchaseOrders() {
   const { sortedItems, toggleSort, getSortIndicator } = useTableSort<PurchaseOrder, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
 
-  const refreshOrders = () => { void queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }); };
+  const refreshOrders = () => { void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all }); void queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }); };
 
   const advanceStatus = async (id: number, currentStatus: PurchaseOrderStatus) => {
     const next = statusFlow[currentStatus];

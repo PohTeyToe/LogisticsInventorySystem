@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPurchaseOrders, getPurchaseOrder, createPurchaseOrder, updatePurchaseOrderStatus, deletePurchaseOrder } from '../../api/purchaseOrders';
 import type { PurchaseOrderStatus } from '../../types';
-import { checkedList, invalidateStock, readUnchanged, stockWrite } from './stockWrites';
+import { checkedList, invalidateStock, stockWrite } from './stockWrites';
 
 export const purchaseOrderKeys = {
   all: ['purchaseOrders'] as const,
@@ -14,7 +14,7 @@ export const purchaseOrderKeys = {
 export function usePurchaseOrdersList(status?: PurchaseOrderStatus) {
   return useQuery({
     queryKey: purchaseOrderKeys.list(status),
-    queryFn: (context) => readUnchanged(context, () => getPurchaseOrders(status)),
+    queryFn: () => getPurchaseOrders(status),
     ...checkedList,
   });
 }
@@ -32,6 +32,7 @@ export function useCreatePurchaseOrder() {
   return useMutation({
     mutationFn: (order: Parameters<typeof createPurchaseOrder>[0]) => createPurchaseOrder(order),
     onSuccess: () => {
+      void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
     },
   });
@@ -47,6 +48,7 @@ export function useUpdatePurchaseOrderStatus() {
     ...orderStatusWrite,
     ...stockWrite(queryClient),
     onSettled: () => {
+      void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
       invalidateStock(queryClient); // A delivery adds its items to stock.
     },
@@ -58,6 +60,7 @@ export function useDeletePurchaseOrder() {
   return useMutation({
     mutationFn: (id: number) => deletePurchaseOrder(id),
     onSuccess: () => {
+      void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
     },
   });

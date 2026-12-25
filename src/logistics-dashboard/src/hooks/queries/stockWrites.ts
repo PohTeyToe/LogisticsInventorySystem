@@ -1,7 +1,12 @@
-import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 
 /** Refreshes the cached views that depend on stock counts, in the background. */
 export function invalidateStock(queryClient: QueryClient) {
+  // A read that is still running may be older than the write. On a first load, the refresh below would join it.
+  // On a page that is not open, its late answer would unmark the view. Cancel ignores that answer and sends nothing.
+  for (const view of ['inventory', 'reports', 'stockMovements']) {
+    void queryClient.cancelQueries({ queryKey: [view] });
+  }
   for (const view of ['inventory', 'reports', 'stockMovements']) {
     void queryClient.invalidateQueries({ queryKey: [view] });
   }
@@ -16,24 +21,6 @@ export const checkedList = {
   networkMode: 'always' as const,
   refetchOnReconnect: true, // Off by default in this mode.
 };
-
-/**
- * Reads a list, and reads it again if a write was reported meanwhile: the first answer may be older than the save.
- * The cache alone would show that answer as current, because a refresh joins a first load instead of replacing it.
- */
-export async function readUnchanged<T>({ client, queryKey }: Pick<QueryFunctionContext, 'client' | 'queryKey'>, read: () => Promise<T>) {
-  const query = client.getQueryCache().find({ queryKey });
-  const thisRead = query?.promise;
-  let list: T;
-  do {
-    // An earlier failure or write leaves the list marked. Clear that, to see only what happens during this read.
-    // Date any old rows back instead, so that a view opened meanwhile still joins this read and keeps its retry.
-    query?.setState({ isInvalidated: false, dataUpdatedAt: 0 });
-    list = await read();
-    // A refresh can replace this read while it runs. The mark then belongs to the newer one.
-  } while (query?.state.isInvalidated && query.promise === thisRead);
-  return list;
-}
 
 /** Mutation options for every write that can change stock. */
 export function stockWrite(queryClient: QueryClient) {
