@@ -1,4 +1,6 @@
 import { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { Plus, Trash2, Edit3, Download, Search } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
@@ -15,6 +17,7 @@ import ListNotice from '../components/shared/ListNotice';
 import { useWarehousesList, useCreateWarehouse, useUpdateWarehouse, warehouseKeys } from '../hooks/queries/useWarehouseQueries';
 import { deleteWarehouse } from '../api/warehouses';
 import { exportToCsv } from '../utils/exportCsv';
+import { describeWriteError } from '../utils/writeError';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
 import { useBulkDelete } from '../hooks/useBulkDelete';
@@ -24,6 +27,8 @@ import type { Warehouse } from '../types';
 import styles from './CrudPage.module.css';
 
 type SortKey = 'name' | 'address' | 'capacity';
+
+const UNCONFIRMED = 'Could not confirm whether the warehouse was saved. It may have been, so check the warehouse list.';
 
 const accessor = (item: Warehouse, key: SortKey) => {
   switch (key) {
@@ -37,9 +42,12 @@ export default function Warehouses() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Warehouse | null>(null);
   const [form, setForm] = useState({ name: '', address: '', capacity: 100 });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
 
+  const queryClient = useQueryClient();
   const list = useWarehousesList();
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateWarehouse();
@@ -68,14 +76,22 @@ export default function Warehouses() {
     shownIds: paginatedItems.map((i) => i.id),
   });
 
-  const openCreate = () => { setEditing(null); setForm({ name: '', address: '', capacity: 100 }); setModalOpen(true); };
-  const openEdit = (item: Warehouse) => { setEditing(item); setForm({ name: item.name, address: item.address, capacity: item.capacity }); setModalOpen(true); };
+  const openCreate = () => { setEditing(null); setSaveError(''); setForm({ name: '', address: '', capacity: 100 }); setModalOpen(true); };
+  const openEdit = (item: Warehouse) => { setEditing(item); setSaveError(''); setForm({ name: item.name, address: item.address, capacity: item.capacity }); setModalOpen(true); };
+
+  // The toast sits behind the open dialog, so show the error above its buttons as well.
+  const showSaveError = (message: string) => {
+    setSaveError(message);
+    addToast(message, 'danger');
+  };
 
   const handleSave = async () => {
     if (!form.name.trim() || form.capacity <= 0) {
-      addToast('Please fill in all required fields', 'danger');
+      showSaveError('Please fill in all required fields');
       return;
     }
+    setSaveError('');
+    setSaving(true);
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, warehouse: form });
@@ -86,8 +102,14 @@ export default function Warehouses() {
       }
       setModalOpen(false);
     } catch (err) {
-      console.error(err);
-      addToast('Failed to save warehouse', 'danger');
+      const advice = isAxiosError(err) && err.response?.status === 401
+        ? 'Your sign-in had expired. Try again.' // It is renewed by now, or will be with the next request.
+        : 'Check the warehouse details, then try again.';
+      const message = describeWriteError(err, `Not saved. ${advice}`, UNCONFIRMED);
+      showSaveError(message);
+      if (message === UNCONFIRMED) void queryClient.invalidateQueries({ queryKey: warehouseKeys.all }); // It may have been saved.
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -118,7 +140,7 @@ export default function Warehouses() {
             <Button variant="ghost" size="sm" onClick={handleExport}>
               <Download size={14} /> Export
             </Button>
-            <Button variant="primary" size="md" onClick={openCreate}><Plus size={14} /> Add Warehouse</Button>
+            <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={14} /> Add Warehouse</Button>
           </div>
         </div>
 
@@ -130,6 +152,7 @@ export default function Warehouses() {
           </div>
         )}
 
+        {saving && !modalOpen && <div className={styles.refreshing} role="status">Saving the warehouse...</div>}
         <ListNotice name="warehouses" query={list} queryKey={warehouseKeys.list()} />
 
         <Card title="All Warehouses" count={totalItems} noPadding>
@@ -195,7 +218,7 @@ export default function Warehouses() {
                   </td>
                   <td>
                     <div className={styles.actions}>
-                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
+                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
                       <button className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
@@ -213,10 +236,20 @@ export default function Warehouses() {
         </Card>
 
         <Modal title={editing ? 'Edit Warehouse' : 'Add Warehouse'} open={modalOpen} onClose={() => setModalOpen(false)}
-          footer={<><Button onClick={() => setModalOpen(false)}>Cancel</Button><Button variant="primary" size="md" onClick={handleSave}>{editing ? 'Update' : 'Create'}</Button></>}>
-          <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Warehouse name" />
-          <FormField label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Address" />
-          <FormField label="Capacity" type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
+          footer={
+            <>
+              {saveError && <div role="alert" className={styles.formError}>{saveError}</div>}
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" size="md" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
+              </Button>
+            </>
+          }>
+          <fieldset className={styles.formFields} disabled={saving}>
+            <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Warehouse name" />
+            <FormField label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Address" />
+            <FormField label="Capacity" type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
+          </fieldset>
         </Modal>
         <ConfirmDialog
           title="Delete Warehouse"

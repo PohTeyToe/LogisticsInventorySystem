@@ -16,6 +16,7 @@ export function useCategoriesList() {
 export function useCreateCategory() {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always', // The default can hold a save back and send it after reconnecting, even after Cancel.
     mutationFn: (category: { name: string; description?: string }) => createCategory(category),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all });
@@ -26,6 +27,7 @@ export function useCreateCategory() {
 export function useUpdateCategory() {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always', // The default can hold a save back and send it after reconnecting, even after Cancel.
     mutationFn: ({ id, category }: { id: number; category: { name?: string; description?: string } }) => updateCategory(id, category),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.all });

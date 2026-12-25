@@ -16,6 +16,7 @@ export function useWarehousesList() {
 export function useCreateWarehouse() {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always', // The default can hold a save back and send it after reconnecting, even after Cancel.
     mutationFn: (warehouse: { name: string; address?: string; capacity: number }) => createWarehouse(warehouse),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: warehouseKeys.all });
@@ -26,6 +27,7 @@ export function useCreateWarehouse() {
 export function useUpdateWarehouse() {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always', // The default can hold a save back and send it after reconnecting, even after Cancel.
     mutationFn: ({ id, warehouse }: { id: number; warehouse: { name?: string; address?: string; capacity?: number; isActive?: boolean } }) => updateWarehouse(id, warehouse),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: warehouseKeys.all });

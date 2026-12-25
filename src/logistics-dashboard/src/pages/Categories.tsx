@@ -1,4 +1,6 @@
 import { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { Plus, Trash2, Edit3, Download, Search } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
@@ -14,6 +16,7 @@ import ListNotice from '../components/shared/ListNotice';
 import { useCategoriesList, useCreateCategory, useUpdateCategory, categoryKeys } from '../hooks/queries/useCategoryQueries';
 import { deleteCategory } from '../api/categories';
 import { exportToCsv } from '../utils/exportCsv';
+import { describeWriteError } from '../utils/writeError';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
 import { useBulkDelete } from '../hooks/useBulkDelete';
@@ -23,6 +26,8 @@ import type { Category } from '../types';
 import styles from './CrudPage.module.css';
 
 type SortKey = 'name' | 'itemCount';
+
+const UNCONFIRMED = 'Could not confirm whether the category was saved. It may have been, so check the category list.';
 
 const accessor = (item: Category, key: SortKey) => {
   switch (key) {
@@ -35,9 +40,12 @@ export default function Categories() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [form, setForm] = useState({ name: '', description: '' });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [search, setSearch] = useState('');
   const { toasts, addToast, dismiss } = useToast();
 
+  const queryClient = useQueryClient();
   const list = useCategoriesList();
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateCategory();
@@ -66,14 +74,22 @@ export default function Categories() {
     shownIds: paginatedItems.map((i) => i.id),
   });
 
-  const openCreate = () => { setEditing(null); setForm({ name: '', description: '' }); setModalOpen(true); };
-  const openEdit = (item: Category) => { setEditing(item); setForm({ name: item.name, description: item.description }); setModalOpen(true); };
+  const openCreate = () => { setEditing(null); setSaveError(''); setForm({ name: '', description: '' }); setModalOpen(true); };
+  const openEdit = (item: Category) => { setEditing(item); setSaveError(''); setForm({ name: item.name, description: item.description }); setModalOpen(true); };
+
+  // The toast sits behind the open dialog, so show the error above its buttons as well.
+  const showSaveError = (message: string) => {
+    setSaveError(message);
+    addToast(message, 'danger');
+  };
 
   const handleSave = async () => {
     if (!form.name.trim()) {
-      addToast('Please fill in all required fields', 'danger');
+      showSaveError('Please fill in all required fields');
       return;
     }
+    setSaveError('');
+    setSaving(true);
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, category: form });
@@ -84,8 +100,14 @@ export default function Categories() {
       }
       setModalOpen(false);
     } catch (err) {
-      console.error(err);
-      addToast('Failed to save category', 'danger');
+      const advice = isAxiosError(err) && err.response?.status === 401
+        ? 'Your sign-in had expired. Try again.' // It is renewed by now, or will be with the next request.
+        : 'Check the category details, then try again.';
+      const message = describeWriteError(err, `Not saved. ${advice}`, UNCONFIRMED);
+      showSaveError(message);
+      if (message === UNCONFIRMED) void queryClient.invalidateQueries({ queryKey: categoryKeys.all }); // It may have been saved.
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -113,7 +135,7 @@ export default function Categories() {
             <Button variant="ghost" size="sm" onClick={handleExport}>
               <Download size={14} /> Export
             </Button>
-            <Button variant="primary" size="md" onClick={openCreate}><Plus size={14} /> Add Category</Button>
+            <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={14} /> Add Category</Button>
           </div>
         </div>
 
@@ -125,6 +147,7 @@ export default function Categories() {
           </div>
         )}
 
+        {saving && !modalOpen && <div className={styles.refreshing} role="status">Saving the category...</div>}
         <ListNotice name="categories" query={list} queryKey={categoryKeys.list()} />
 
         <Card title="All Categories" count={totalItems} noPadding>
@@ -169,7 +192,7 @@ export default function Categories() {
                   <td className={styles.mono}>{item.itemCount ?? '-'}</td>
                   <td>
                     <div className={styles.actions}>
-                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
+                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
                       <button className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
                     </div>
                   </td>
@@ -187,9 +210,19 @@ export default function Categories() {
         </Card>
 
         <Modal title={editing ? 'Edit Category' : 'Add Category'} open={modalOpen} onClose={() => setModalOpen(false)}
-          footer={<><Button onClick={() => setModalOpen(false)}>Cancel</Button><Button variant="primary" size="md" onClick={handleSave}>{editing ? 'Update' : 'Create'}</Button></>}>
-          <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Category name" />
-          <FormField label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional description" />
+          footer={
+            <>
+              {saveError && <div role="alert" className={styles.formError}>{saveError}</div>}
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" size="md" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
+              </Button>
+            </>
+          }>
+          <fieldset className={styles.formFields} disabled={saving}>
+            <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Category name" />
+            <FormField label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional description" />
+          </fieldset>
         </Modal>
         <ConfirmDialog
           title="Delete Category"
