@@ -63,12 +63,14 @@ export function exportTableToPdf(
     alternateRowStyles: {
       fillColor: bgDeep,
     },
-    didDrawPage: (data) => {
-      // Redraw background on new pages
+    willDrawPage: (data) => {
+      // Fill new pages before their rows are drawn, or the fill would cover them.
       if (data.pageNumber > 1) {
         doc.setFillColor(bgDeep);
         doc.rect(0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), 'F');
       }
+    },
+    didDrawPage: (data) => {
       // Footer
       const pageHeight = doc.internal.pageSize.getHeight();
       doc.setTextColor(textSecondary);
