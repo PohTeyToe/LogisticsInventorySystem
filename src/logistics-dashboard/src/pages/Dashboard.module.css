@@ -21,11 +21,31 @@
 .alertText { color: var(--text-secondary); flex: 1; }
 .alertText strong { color: var(--status-danger); }
 
+.kpiWidget { container-type: inline-size; }
+
+/* The user can make this widget narrow in a wide window, so its own width sets the columns. Cards that share a row are
+   at least 226px wide, which takes a figure of 12 characters, like $123,456,789, on one line. */
 .kpiRow {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1fr;
   gap: 16px;
   margin-bottom: 20px;
+  overflow-wrap: break-word; /* A figure that is still too long takes another line. Cut off, it would look like a smaller one. */
+}
+
+/* What is below the label may use the card's padding on the right, 20px in KpiCard, before it wraps or shrinks. */
+.kpiRow > * > :not(:first-child) { margin-right: -20px; }
+.kpiRow :global(.sparkline) { max-width: 100%; }
+
+@container (min-width: 468px) {
+  .kpiRow { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Up to 1024px there is no sidebar, so the widget is as wide there as in a 1280px window. It keeps two columns. */
+@media (min-width: 1025px) {
+  @container (min-width: 952px) {
+    .kpiRow { grid-template-columns: repeat(4, 1fr); }
+  }
 }
 
 .contentGrid {
@@ -319,7 +339,6 @@
 }
 
 @media (max-width: 1024px) {
-  .kpiRow { grid-template-columns: repeat(2, 1fr); }
   .contentGrid { grid-template-columns: 1fr; }
   .contentGridFull { grid-template-columns: 1fr; }
   .contentGridWithFeed { grid-template-columns: 1fr; }
@@ -333,7 +352,6 @@
 .hideMobile {}
 
 @media (max-width: 640px) {
-  .kpiRow { grid-template-columns: 1fr; }
   .content { padding: 12px; }
   .pipeline { flex-direction: column; }
   .hideMobile { display: none; }

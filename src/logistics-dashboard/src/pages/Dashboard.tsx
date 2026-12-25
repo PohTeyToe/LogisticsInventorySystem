@@ -3,7 +3,9 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Package, DollarSign, AlertTriangle, CheckCircle, Eye, ShoppingCart, Lock, Unlock, RotateCcw } from 'lucide-react';
 import { useSignalRContext } from '../hooks/useSignalRContext';
-import { ResponsiveGridLayout, type GridLayouts, type GridLayoutItem } from '../lib/gridLayout';
+import {
+  ResponsiveGridLayout, GRID_GAP, GRID_ROW_HEIGHT, growWidget, layoutsToSave, rowsForHeight, type GridLayouts, type GridLayoutItem,
+} from '../lib/gridLayout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import Header from '../components/layout/Header';
@@ -40,6 +42,7 @@ import styles from './Dashboard.module.css';
 
 const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout';
 const LOCK_STORAGE_KEY = 'logistics-dashboard-locked';
+const DRAG_HANDLE_HEIGHT = 4; // As in Dashboard.module.css. Counted when locked too, so that unlocking moves nothing.
 
 const DEFAULT_LAYOUTS: GridLayouts = {
   lg: [
@@ -102,10 +105,22 @@ export default function Dashboard() {
   const [layouts, setLayouts] = useState<GridLayouts>(loadLayouts);
   const [locked, setLocked] = useState(loadLocked);
 
-  const handleLayoutChange = useCallback((_layout: GridLayoutItem[], allLayouts: GridLayouts) => {
-    setLayouts(allLayouts);
-    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(allLayouts));
+  // The summary cards stack on a narrow window and get taller with a note or larger text, so a number of rows that is
+  // set in advance cuts them off. Their widget is shown at least as high as they are now. What is saved stays the user's.
+  const [kpiRows, setKpiRows] = useState(0);
+  const kpiRowRef = useCallback((row: HTMLDivElement | null) => {
+    if (!row || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setKpiRows(rowsForHeight(row.offsetHeight + DRAG_HANDLE_HEIGHT)));
+    observer.observe(row);
+    return () => observer.disconnect();
   }, []);
+  const shownLayouts = useMemo(() => growWidget(layouts, 'kpi', kpiRows), [layouts, kpiRows]);
+
+  const handleLayoutChange = useCallback((_layout: GridLayoutItem[], allLayouts: GridLayouts) => {
+    const next = layoutsToSave(allLayouts, shownLayouts, layouts, 'kpi');
+    setLayouts(next);
+    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(next));
+  }, [shownLayouts, layouts]);
 
   const handleResetLayout = useCallback(() => {
     setLayouts(DEFAULT_LAYOUTS);
@@ -335,21 +350,21 @@ export default function Dashboard() {
 
         <ResponsiveGridLayout
           className={`${styles.gridLayout} ${locked ? styles.gridLocked : ''}`}
-          layouts={layouts}
+          layouts={shownLayouts}
           breakpoints={{ lg: 1200, md: 996, sm: 0 }}
           cols={{ lg: 12, md: 12, sm: 12 }}
-          rowHeight={30}
+          rowHeight={GRID_ROW_HEIGHT}
           isDraggable={!locked}
           isResizable={!locked}
           onLayoutChange={handleLayoutChange}
           draggableHandle={`.${styles.widgetDragHandle}`}
           compactType="vertical"
-          margin={[16, 16]}
+          margin={[GRID_GAP, GRID_GAP]}
         >
-          <div key="kpi" className={styles.gridWidget}>
+          <div key="kpi" className={`${styles.gridWidget} ${styles.kpiWidget}`}>
             <div className={styles.widgetDragHandle} />
             {loading ? <SkeletonKpiRow /> : (
-              <div className={styles.kpiRow}>
+              <div className={styles.kpiRow} ref={kpiRowRef}>
                 <KpiCard {...reportFigure('Total Items', valuation, totalItems)} icon={<Package size={18} />} variant="teal" sparkline={!valuation.gap && <Sparkline data={sparkItems} color="var(--chart-color-1)" filled />} delay={50} />
                 <KpiCard {...reportFigure('Inventory Value', valuation, totalValue)} icon={<DollarSign size={18} />} variant="blue" sparkline={!valuation.gap && <Sparkline data={sparkValue} color="var(--chart-color-2)" filled />} delay={100} />
                 <KpiCard {...reportFigure('Low Stock Alerts', alerts, lowStockCounter)} icon={<AlertTriangle size={18} />} variant="amber" sparkline={!alerts.gap && <Sparkline data={sparkAlerts} color="var(--chart-color-3)" filled />} delay={150} />
