@@ -150,6 +150,12 @@ button.searchWrap:hover {
   .right { gap: 0; }
   .brand { display: block; font-size: 19px; font-weight: 800; font-stretch: 108%; letter-spacing: -0.04em; }
 }
+/* The menu stands in the same bar and needs the room. */
+@media (max-width: 1360px) { .right .subtitle { display: none; } }
+@media (min-width: 1025px) and (max-width: 1180px) {
+  .right .local { display: none; }
+  .right .connection { gap: 0; margin-right: 6px; font-size: 0; }
+}
 @media (max-width: 640px) {
   .subtitle, .local { display: none; } /* The strip above says it. */
   .settingsBtn { display: none; } /* It is in the menu. */

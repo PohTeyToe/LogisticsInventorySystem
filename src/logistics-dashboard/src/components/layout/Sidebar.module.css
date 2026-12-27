@@ -275,3 +275,4 @@
 
 @media (max-width: 1024px) { .bar { display: none; } }
 @media (max-width: 1240px) { .bar { gap: 20px; } .barNav { gap: 14px; } }
+@media (max-width: 1180px) { .bar { gap: 16px; } .barNav { gap: 12px; } }
