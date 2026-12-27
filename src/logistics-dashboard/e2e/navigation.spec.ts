@@ -57,6 +57,17 @@ test.describe('Navigation', () => {
     await page.close();
   });
 
+  test('the menu does not run into the controls beside it at any width', async ({ page }) => {
+    await page.goto('/');
+    const more = page.locator('summary', { hasText: 'More' });
+    const controls = page.getByTitle('Live updates').locator('..');
+    for (const width of [1025, 1100, 1180, 1181, 1240, 1280, 1360, 1361, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const [menu, bar] = [(await more.boundingBox())!, (await controls.boundingBox())!];
+      expect(bar.x - (menu.x + menu.width), `${width} wide`).toBeGreaterThanOrEqual(12);
+    }
+  });
+
   test('the audit log says on a phone what was done', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/audit-log');
