@@ -22,7 +22,7 @@ setup('authenticate', async ({ page }) => {
   }
 
   // Store auth in localStorage so the app picks it up
-  await page.goto('http://localhost:5173/login');
+  await page.goto('/login');
   await page.evaluate((token) => {
     localStorage.setItem('auth_token', token.token);
     localStorage.setItem('auth_refresh_token', token.refreshToken);
