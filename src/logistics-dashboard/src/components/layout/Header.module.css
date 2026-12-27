@@ -151,6 +151,6 @@ button.searchWrap:hover {
   .brand { display: block; font-size: 19px; font-weight: 800; font-stretch: 108%; letter-spacing: -0.04em; }
 }
 @media (max-width: 640px) {
-  .subtitle { display: none; }
+  .subtitle, .local { display: none; } /* The strip above says it. */
   .settingsBtn { display: none; } /* It is in the menu. */
 }

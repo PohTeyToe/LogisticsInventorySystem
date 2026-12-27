@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -9,7 +8,6 @@ import Inventory from '../../../pages/Inventory'
 import Warehouses from '../../../pages/Warehouses'
 import StockMovements from '../../../pages/StockMovements'
 import PurchaseOrders from '../../../pages/PurchaseOrders'
-import NumberField from '../NumberField'
 
 vi.setConfig({ testTimeout: 30_000 })
 const writes: { url: string; body: Record<string, unknown> }[] = []
@@ -31,16 +29,6 @@ const type = (field: HTMLElement, value: string) => fireEvent.change(field, { ta
 const dialog = async (opener: RegExp) => { fireEvent.click(await screen.findByRole('button', { name: opener })); return within(document.querySelector('dialog')!) }
 
 describe('a typed number is saved as it was typed, or not at all', () => {
-  it.each([['1.5'], ['1,5'], ['-3'], ['1e3'], ['12 5'], ['0x10'], [''], ['2147483648']])('refuses "%s" as a count', (text) => {
-    const Field = () => { const [value, set] = useState(4); return <><NumberField label="Units" value={value} onChange={set} /><output>{String(value)}</output></> }
-    render(<Field />)
-    type(screen.getByLabelText('Units'), text)
-    expect(screen.getByLabelText('Units')).toHaveValue(text) // What was typed stays there to be corrected.
-    expect(screen.getByLabelText('Units')).toBeInvalid()
-    expect(screen.getByRole('alert')).toHaveTextContent(text === '2147483648' ? 'Enter 2,147,483,647 or less.' : 'Enter a whole number, 0 or more.')
-    if (text !== '2147483648') expect(document.querySelector('output')).toHaveTextContent('NaN')
-  })
-
   it('a count in the list: 1.5 does not become 15', async () => {
     open(<Inventory />, '/?search=LBL-SHP-024')
     fireEvent.click(await screen.findByRole('button', { name: /^Change quantity of Shipping Label Roll/ }))

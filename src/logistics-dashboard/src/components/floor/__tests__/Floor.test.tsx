@@ -42,7 +42,7 @@ describe('Keep every stack out of the yellow', () => {
     show()
     await press(/^Take 4 down to the yellow/)
     const order = await screen.findByRole('button', { name: 'Order 8' })
-    await waitFor(() => expect(order).toHaveAttribute('aria-disabled', 'false'))
+    await waitFor(() => expect(label().getByRole('combobox')).toHaveDisplayValue('PackRight Solutions'))
     const orders = () => stored(true).orders.length as number
     const before = orders()
     client.defaults.adapter = async (config) => {
