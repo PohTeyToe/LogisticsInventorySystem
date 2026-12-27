@@ -24,7 +24,9 @@
 
 ### Fixed
 - A typed count that is not a whole number is refused instead of changed
-- An order that is pressed twice is placed once
+- An order that is pressed twice is placed once, and a key that stays down is one press
+- Undo waits until its change was saved, and sends nothing back when it was not
+- The page reads less after its own changes, so steady use stays under the limit of the API
 - A supplier can be saved without an e-mail address or a phone number
 - A page that did not load without a connection opens when it is back
 - A dashboard layout that was saved without anyone arranging it gives way to the new one

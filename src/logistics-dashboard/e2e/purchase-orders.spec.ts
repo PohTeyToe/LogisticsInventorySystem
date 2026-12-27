@@ -9,7 +9,7 @@ test.describe('Purchase Orders Page', () => {
   test('hangs the orders on the rail, each with its goods', async ({ page }) => {
     await expect(page.getByRole('table', { name: 'Purchase orders' })).toBeVisible();
     expect(await page.getByRole('row', { name: /PO-/ }).count()).toBeGreaterThanOrEqual(6);
-    await expect(page.getByRole('row', { name: /SafeGuard/ })).toContainText('N95 Respirator 20-Pack');
+    await expect(page.getByRole('row', { name: /SafeGuard.*N95 Respirator 20-Pack/ })).toHaveCount(1);
   });
 
   test('the status buttons narrow the rail to one stop', async ({ page }) => {
