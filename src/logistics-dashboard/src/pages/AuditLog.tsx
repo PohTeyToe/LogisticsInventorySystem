@@ -155,7 +155,7 @@ export default function AuditLog() {
                               </button>
                             )}
                           </td>
-                          <td className={crud.mono}>
+                          <td className={styles.when}>
                             {new Date(log.timestamp).toLocaleString()}
                             <div className={crud.onlyMobile}>{log.userId || '-'}</div>
                           </td>

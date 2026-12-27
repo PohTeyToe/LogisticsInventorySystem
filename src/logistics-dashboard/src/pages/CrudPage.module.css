@@ -71,7 +71,7 @@
 }
 @media (max-width: 640px) {
   .hideMobile { display: none; }
-  .onlyMobile { display: block; }
+  .onlyMobile { display: block; white-space: normal; overflow-wrap: anywhere; }
   .table thead th, .table td { padding-left: 8px; padding-right: 8px; }
   .checkbox { width: 22px; height: 22px; }
 }

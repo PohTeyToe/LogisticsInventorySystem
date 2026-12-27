@@ -57,6 +57,15 @@ test.describe('Navigation', () => {
     await page.close();
   });
 
+  test('the audit log says on a phone what was done', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/audit-log');
+    const action = page.locator('tbody').getByText('Create', { exact: true }).first();
+    await expect(action).toBeVisible({ timeout: 15_000 });
+    const box = (await action.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  });
+
   test('no page is wider than a phone', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
