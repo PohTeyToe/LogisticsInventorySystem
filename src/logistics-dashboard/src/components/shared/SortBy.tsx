@@ -5,10 +5,12 @@ interface SortByProps<K extends string> {
   state: SortState<K>;
   options: { key: K; label: string; up: string; down: string }[];
   onChange: (state: SortState<K>) => void;
+  /** What the order of the API is. */
+  first?: string;
 }
 
-/** For lists without a row of column headings. The first entry leaves the order of the API. */
-export default function SortBy<K extends string>({ state, options, onChange }: SortByProps<K>) {
+/** For lists without a row of column headings. */
+export default function SortBy<K extends string>({ state, options, onChange, first = 'Sort: latest first' }: SortByProps<K>) {
   return (
     <select
       className={styles.sort}
@@ -19,7 +21,7 @@ export default function SortBy<K extends string>({ state, options, onChange }: S
         onChange(key ? { key, direction } : { key: null, direction: null });
       }}
     >
-      <option value="">Sort: latest first</option>
+      <option value="">{first}</option>
       {options.flatMap(({ key, label, up, down }) => [
         <option key={`${key} asc`} value={`${key} asc`}>{label}: {up}</option>,
         <option key={`${key} desc`} value={`${key} desc`}>{label}: {down}</option>,

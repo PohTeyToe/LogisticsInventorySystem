@@ -1,0 +1,48 @@
+.building { position: relative; height: 620px; margin-top: 30px; border: 2px solid var(--border-subtle); isolation: isolate; }
+.scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.head { position: absolute; z-index: 1; left: 24px; top: 18px; max-width: 560px; pointer-events: none; }
+.head > * { pointer-events: auto; }
+.head h2 { font-size: 38px; line-height: 1; font-weight: 810; font-stretch: 108%; letter-spacing: -0.045em; }
+.head p { margin-top: 7px; font-size: 15.5px; line-height: 1.35; }
+.said { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 3px; }
+.said button { background: var(--bg-card); }
+.head .problem { padding: 8px 12px; border: 2px solid var(--status-danger); border-radius: 3px; background: var(--bg-card); font-weight: 600; }
+.none { position: absolute; left: 24px; top: 90px; font-size: 16px; font-weight: 600; }
+.none p { margin-top: 12px; }
+
+.label { position: absolute; z-index: 2; right: 20px; top: 18px; width: 310px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.what { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 12px; }
+.what svg { flex: none; max-height: 48px; }
+.what h3 { font-size: 18px; line-height: 1.1; font-weight: 750; letter-spacing: -0.015em; }
+.what p { margin-top: 2px; font-size: 13px; color: var(--ink-soft); }
+.label dl { display: grid; grid-template-columns: 1fr 1fr; border-block: 2px solid var(--ink); }
+.label dl div { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 12px; }
+.label dl div + div { border-left: 1px solid var(--ink); }
+.label dt { font-size: 13px; }
+.label dd { font-size: 21px; font-weight: 780; letter-spacing: -0.02em; }
+.label .low { background: var(--reorder); }
+.move { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 9px 12px 12px; }
+.move span { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 620; }
+.move select { width: 100%; height: 40px; padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 2px; background: var(--paper); color: inherit; font: 600 14px var(--font-ui); }
+.move button { height: 40px; padding: 0 17px; border: 0; border-radius: 2px; background: var(--ink); color: var(--paper); font: 700 15px var(--font-ui); cursor: pointer; }
+.move button:hover { background: var(--ink-soft); }
+.move button:disabled { background: var(--ink-faint); cursor: default; }
+
+/* The other buildings come to the top of the window while a stack is in the hand. */
+.bays { position: fixed; z-index: 1300; inset: 0 0 auto; display: flex; gap: 10px; padding: 12px; background: var(--ink); color: var(--paper); }
+.bays div { flex: 1; display: grid; align-content: center; justify-items: center; gap: 2px; min-width: 0; min-height: 108px; padding: 8px; border: 2px dashed var(--paper); border-radius: 4px; font-size: 14px; text-align: center; }
+.bays b { font-size: 18px; line-height: 1.1; overflow-wrap: anywhere; }
+.bays .over { border-style: solid; background: var(--paper); color: var(--ink); }
+.hand { position: fixed; z-index: 1301; left: -26px; top: -34px; display: grid; justify-items: center; pointer-events: none; }
+.hand svg + svg { margin-top: -2px; }
+.hand b { margin-top: 3px; padding: 1px 7px; border-radius: 2px; background: var(--ink); color: var(--paper); font-size: 15px; }
+
+@media (max-width: 1100px) {
+  .building { display: flex; flex-direction: column; height: auto; background: var(--concrete); }
+  .head { position: static; max-width: none; padding: 14px 14px 6px; }
+  .head h2 { font-size: 30px; }
+  .scene { position: relative; inset: auto; height: 440px; }
+  .label { position: static; width: auto; border: 0; border-top: 2px solid var(--ink); border-radius: 0; }
+  .move select, .move button { height: 46px; font-size: 16px; }
+}
+@media (max-width: 719px) { .building { margin-inline: -12px; border-inline: 0; } .scene { height: 380px; } .bays div { min-height: 92px; } .bays b { font-size: 15px; } }
