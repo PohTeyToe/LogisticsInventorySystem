@@ -36,7 +36,7 @@ const AnalyticsKpiRow = memo(function AnalyticsKpiRow({
       <KpiCard label="Units Out" value={out.value} valueRef={out.ref} icon={<ArrowUpFromLine size={18} />} variant="teal" delay={50} note={outScope} />
       <KpiCard label="Units In" value={received.value} valueRef={received.ref} icon={<ArrowDownToLine size={18} />} variant="blue" delay={100} note={inScope} />
       <KpiCard label="Above Reorder Level" value={stocked.value} valueRef={stocked.ref} icon={<PackageCheck size={18} />} variant="green" delay={150} note={`${wellStocked} of ${itemCount} items`} />
-      <KpiCard label="Inventory Value" value={value.value} valueRef={value.ref} icon={<DollarSign size={18} />} variant="amber" delay={200} note="Quantity in stock × unit price" />
+      <KpiCard label="Inventory Value" value={value.value} valueRef={value.ref} icon={<DollarSign size={18} />} variant="blue" delay={200} note="Quantity in stock × unit price" />
     </div>
   );
 });

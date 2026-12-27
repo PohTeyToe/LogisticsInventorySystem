@@ -1,13 +1,12 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import { Plus, Trash2, Edit3, Search, Eye } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import Button from '../components/shared/Button';
 import Modal from '../components/shared/Modal';
 import FormField from '../components/shared/FormField';
-import StatusBadge from '../components/shared/StatusBadge';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ToastContainer from '../components/shared/ToastContainer';
 import DetailDrawer from '../components/shared/DetailDrawer';
@@ -16,7 +15,11 @@ import ConfirmDialog from '../components/shared/ConfirmDialog';
 import ListNotice from '../components/shared/ListNotice';
 import ExportDropdown from '../components/shared/ExportDropdown';
 import BulkActionBar from '../components/shared/BulkActionBar';
-import { useInventoryList, useCreateInventoryItem, useUpdateInventoryItem, inventoryKeys } from '../hooks/queries/useInventoryQueries';
+import ItemRow from '../components/inventory/ItemRow';
+import { isLow, levels } from '../components/floor/stack';
+import { unitsOnOrder } from '../components/floor/orders';
+import { useAllInventoryItems, useInventoryList, useCreateInventoryItem, useUpdateInventoryItem, inventoryKeys } from '../hooks/queries/useInventoryQueries';
+import { useDashboardLowStock, useDashboardOrders } from '../hooks/queries/useDashboardQueries';
 import { useCategoriesList } from '../hooks/queries/useCategoryQueries';
 import { useWarehousesList } from '../hooks/queries/useWarehouseQueries';
 import { useItemMovementHistory, stockMovementKeys } from '../hooks/queries/useStockMovementQueries';
@@ -28,9 +31,10 @@ import { exportTableToPdf } from '../utils/exportPdf';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
 import { useBulkDelete } from '../hooks/useBulkDelete';
-import { getPageSize, formatCurrency } from '../hooks/useSettings';
+import { getPageSize } from '../hooks/useSettings';
 import type { InventoryItem, CreateInventoryItemRequest, UpdateInventoryItemRequest } from '../types';
 import styles from './CrudPage.module.css';
+import look from './Inventory.module.css';
 
 const toForm = (item: InventoryItem): CreateInventoryItemRequest => ({
   sku: item.sku, name: item.name, description: item.description, quantity: item.quantity,
@@ -49,6 +53,16 @@ function changedFields(item: InventoryItem, form: CreateInventoryItemRequest) {
   ) as UpdateInventoryItemRequest;
 }
 
+type Order = 'name' | 'level' | 'quantity' | 'price' | 'value';
+const COMPARE: Record<Order, (a: InventoryItem, b: InventoryItem) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name, 'en'),
+  level: (a, b) => levels(a.quantity, a.reorderLevel) - levels(b.quantity, b.reorderLevel),
+  quantity: (a, b) => a.quantity - b.quantity,
+  price: (a, b) => a.unitPrice - b.unitPrice,
+  value: (a, b) => a.quantity * a.unitPrice - b.quantity * b.unitPrice,
+};
+const NO_FILTERS = { low: false, warehouse: '', category: '' };
+
 export default function Inventory() {
   const [page, setPage] = useState(1);
   // A link here can name what to search for, also when this page is already open.
@@ -61,6 +75,8 @@ export default function Inventory() {
     setSearch(linkedSearch);
     setPage(1);
   }
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [order, setOrder] = useState<{ by: Order; down: boolean }>({ by: 'name', down: false });
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | null>(null);
   const [form, setForm] = useState<CreateInventoryItemRequest>({
@@ -78,8 +94,25 @@ export default function Inventory() {
   const pageSize = getPageSize(20);
 
   // TanStack Query hooks
-  const list = useInventoryList(page, pageSize, search || undefined);
-  const { data: inventoryData, isLoading: loading, refetch } = list;
+  // The API pages and searches the list. To filter or sort it, the page reads all of it and does the rest here.
+  const arranged = filters.low || filters.warehouse !== '' || filters.category !== '' || order.by !== 'name' || order.down;
+  const paged = useInventoryList(page, pageSize, search || undefined, !arranged);
+  const all = useAllInventoryItems(0, arranged);
+  const list = arranged ? all : paged;
+  const { isLoading: loading, refetch } = list;
+  const inventoryData = useMemo(() => {
+    if (!arranged) return paged.data;
+    if (!all.data) return undefined;
+    const term = search.trim().toLowerCase();
+    const rows = all.data.rows
+      .filter((i) => (!term || `${i.name}\n${i.sku}`.toLowerCase().includes(term)) && (!filters.low || isLow(i))
+        && (!filters.warehouse || i.warehouseName === filters.warehouse) && (!filters.category || i.categoryName === filters.category))
+      .sort((a, b) => COMPARE[order.by](a, b) * (order.down ? -1 : 1) || COMPARE.name(a, b));
+    return { items: rows.slice((page - 1) * pageSize, page * pageSize), totalCount: rows.length };
+  }, [arranged, paged.data, all.data, search, filters, order, page, pageSize]);
+  const { data: lowStock } = useDashboardLowStock();
+  const { data: orders } = useDashboardOrders();
+  const onOrder = useMemo(() => unitsOnOrder(orders ?? []), [orders]);
   const { data: categories = [] } = useCategoriesList();
   const { data: warehouses = [] } = useWarehousesList();
   const history = useItemMovementHistory(drawerItemId ?? 0);
@@ -232,26 +265,47 @@ export default function Inventory() {
   };
 
   const totalPages = Math.ceil(totalCount / pageSize);
-  const fmtCurrency = (n: number) => formatCurrency(n, 2);
+  const filter = (change: Partial<typeof NO_FILTERS>) => { setFilters((f) => ({ ...f, ...change })); setPage(1); };
+  const narrowed = search !== '' || filters.low || filters.warehouse !== '' || filters.category !== '';
+  const clear = () => { setSearch(''); filter(NO_FILTERS); };
+  const heading = (by: Order, label: string, className?: string) => (
+    <th className={className} aria-sort={order.by !== by ? undefined : order.down ? 'descending' : 'ascending'}>
+      <button type="button" className={look.sort} onClick={() => { setOrder((o) => ({ by, down: o.by === by && !o.down })); setPage(1); }}>
+        {label}<i aria-hidden="true">{order.by === by ? (order.down ? '↓' : '↑') : ''}</i>
+      </button>
+    </th>
+  );
 
   return (
     <>
       <Header title="Inventory Items" />
       <main className={styles.content}>
-        <div className={styles.toolbar}>
-          <div className={styles.searchWrap}>
-            <Search size={14} className={styles.searchIcon} />
+        <div className={look.tools}>
+          <div className={look.search}>
+            <Search size={18} aria-hidden="true" />
             <input
-              className={styles.searchInput}
               placeholder="Search by name or SKU..."
+              aria-label="Search by name or SKU"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <select aria-label="Warehouse" value={filters.warehouse} onChange={(e) => filter({ warehouse: e.target.value })}>
+            <option value="">All warehouses</option>
+            {warehouses.map((w) => <option key={w.id}>{w.name}</option>)}
+          </select>
+          <select aria-label="Category" value={filters.category} onChange={(e) => filter({ category: e.target.value })}>
+            <option value="">All categories</option>
+            {categories.map((c) => <option key={c.id}>{c.name}</option>)}
+          </select>
+          <button type="button" className={look.low} aria-pressed={filters.low} onClick={() => filter({ low: !filters.low })}>
+            In the yellow{lowStock && <b>{lowStock.length}</b>}
+          </button>
+          {narrowed && <button type="button" className={look.clear} onClick={clear}>Clear</button>}
+          <div className={look.right}>
             <ExportDropdown onExportCsv={handleExportCsv} onExportPdf={handleExportPdf} />
             <Button variant="primary" size="md" onClick={openCreate} disabled={saving}>
-              <Plus size={14} /> Add Item
+              <Plus size={16} /> Add Item
             </Button>
           </div>
         </div>
@@ -264,31 +318,30 @@ export default function Inventory() {
           </div>
         )}
 
-        <ListNotice name="inventory items" query={list} queryKey={inventoryKeys.list(page, pageSize, search || undefined)} />
+        <ListNotice name="inventory items" query={list} queryKey={arranged ? [...inventoryKeys.all, 'all-items'] : inventoryKeys.list(page, pageSize, search || undefined)} />
 
-        <Card title="All Items" count={inventoryData && totalCount} noPadding>
+        <Card title={filters.low ? 'In the yellow' : narrowed ? 'Found' : 'All Items'} count={inventoryData && totalCount} noPadding>
           <div className={styles.tableWrap}>
-          <table className={styles.table}>
+          <table className={look.table}>
             <thead>
               <tr>
-                <th className={styles.checkboxCell}>
+                <th className={look.check}>
                   <input
                     type="checkbox"
-                    className={styles.checkbox}
                     aria-label="All rows on this page"
                     checked={bulk.isAllSelected(items.map((i) => i.id))}
                     onChange={() => bulk.toggleSelectAll(items.map((i) => i.id))}
                   />
                 </th>
-                <th className={styles.hideMobile}>SKU</th>
-                <th>Name</th>
-                <th className={styles.hideMobile}>Category</th>
-                <th className={styles.hideMobile}>Warehouse</th>
-                <th>Qty</th>
-                <th className={styles.hideMobile}>Unit Price</th>
-                <th className={styles.hideMobile}>Value</th>
-                <th className={styles.hideMobile}>Status</th>
-                <th className={styles.actionsCell}></th>
+                <th className={look.wide}><span className={look.hidden}>Picture</span></th>
+                {heading('name', 'Name')}
+                <th className={look.wide}>Warehouse and category</th>
+                {heading('level', 'Stock level')}
+                {heading('quantity', 'Quantity', look.number)}
+                {heading('price', 'Unit price', `${look.number} ${look.wide}`)}
+                {heading('value', 'Value', `${look.number} ${look.wide}`)}
+                <th className={look.status}>Status</th>
+                <th className={look.wide}></th>
               </tr>
             </thead>
             {loading ? (
@@ -296,49 +349,27 @@ export default function Inventory() {
             ) : (
             <tbody>
               {items.length === 0 && (
-                <tr><td colSpan={10} className={styles.empty}>{inventoryData ? 'No inventory items found' : 'Inventory items not loaded'}</td></tr>
-              )}
-              {items.map((item) => (
-                <tr key={item.id} onClick={() => openDetail(item)} style={{ cursor: 'pointer' }} className={bulk.isSelected(item.id) ? styles.rowSelected : ''}>
-                  <td className={styles.checkboxCell} onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      className={styles.checkbox}
-                      checked={bulk.isSelected(item.id)}
-                      onChange={() => bulk.toggleSelect(item.id)}
-                    />
-                  </td>
-                  <td className={`${styles.mono} ${styles.hideMobile}`}>{item.sku}</td>
-                  <td className={`${styles.primary} ${styles.wrapMobile}`}>
-                    {item.name}
-                    <div className={`${styles.mono} ${styles.onlyMobile}`}>{item.sku}</div>
-                  </td>
-                  <td className={styles.hideMobile}>{item.categoryName}</td>
-                  <td className={styles.hideMobile}>{item.warehouseName}</td>
-                  <td className={`${styles.mono} ${item.quantity <= item.reorderLevel ? styles.lowQty : ''}`}>{item.quantity.toLocaleString()}</td>
-                  <td className={`${styles.mono} ${styles.hideMobile}`}>{fmtCurrency(item.unitPrice)}</td>
-                  <td className={`${styles.mono} ${styles.hideMobile}`}>{fmtCurrency(item.quantity * item.unitPrice)}</td>
-                  <td className={styles.hideMobile}>
-                    {item.quantity <= item.reorderLevel ? (
-                      <StatusBadge variant="danger">Low Stock</StatusBadge>
-                    ) : (
-                      <StatusBadge variant="success">In Stock</StatusBadge>
-                    )}
-                  </td>
-                  <td className={styles.actionsCell}>
-                    <div className={styles.actions}>
-                      <button className={styles.actionBtn} onClick={(e) => { e.stopPropagation(); openDetail(item); }} title="View">
-                        <Eye size={14} />
-                      </button>
-                      <button className={styles.actionBtn} disabled={saving} onClick={(e) => { e.stopPropagation(); openEdit(item); }} title="Edit">
-                        <Edit3 size={14} />
-                      </button>
-                      <button className={styles.actionBtn} disabled={bulkDelete.running} onClick={(e) => { e.stopPropagation(); bulkDelete.askRow({ id: item.id, name: item.name }); }} title="Delete">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                <tr className={look.none}>
+                  <td colSpan={10}>
+                    <p>{!inventoryData ? 'Inventory items not loaded' : filters.low && !search && !filters.warehouse && !filters.category ? 'Nothing is in the yellow. Every product is above its reorder level.' : 'No inventory items found'}</p>
+                    {inventoryData && (narrowed ? <Button onClick={clear}>Show all items</Button> : <Button onClick={openCreate}>Add the first item</Button>)}
                   </td>
                 </tr>
+              )}
+              {items.map((item) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  incoming={onOrder.get(item.sku) ?? 0}
+                  selected={bulk.isSelected(item.id)}
+                  saving={saving}
+                  deleting={bulkDelete.running}
+                  onToggle={() => bulk.toggleSelect(item.id)}
+                  onOpen={() => openDetail(item)}
+                  onEdit={() => openEdit(item)}
+                  onDelete={() => bulkDelete.askRow({ id: item.id, name: item.name })}
+                  onSaved={(message) => addToast(message, 'success')}
+                />
               ))}
             </tbody>
             )}

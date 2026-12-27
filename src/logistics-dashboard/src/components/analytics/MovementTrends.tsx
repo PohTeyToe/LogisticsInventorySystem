@@ -30,12 +30,12 @@ export default function MovementTrends({ data, scope, loading }: MovementTrendsP
           <BarChart data={data} barGap={1} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
             <XAxis
               dataKey="date"
-              tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }}
+              tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }}
+              tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }}
               axisLine={false}
               tickLine={false}
             />

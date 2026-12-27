@@ -28,7 +28,8 @@ async function openRow(page: React.ReactElement, name: string) {
       <MemoryRouter>{page}</MemoryRouter>
     </QueryClientProvider>,
   )
-  return within((await screen.findByText(name)).closest('tr')!)
+  // The filters of a list can offer the same name.
+  return within((await screen.findAllByText(name)).map((element) => element.closest('tr')).find((row) => row !== null)!)
 }
 
 beforeEach(() => {
@@ -64,7 +65,7 @@ describe.each([
   })
 })
 
-it('Inventory keeps View, Edit and Delete', async () => {
+it('Inventory keeps View, Edit and Delete, and changes the quantity in place', async () => {
   const row = await openRow(<Inventory />, 'Part 10')
-  expect(row.getAllByRole('button')).toEqual(['View', 'Edit', 'Delete'].map((name) => row.getByRole('button', { name })))
+  expect(row.getAllByRole('button')).toEqual([/^Change quantity of Part 10/, 'View', 'Edit', 'Delete'].map((name) => row.getByRole('button', { name })))
 })

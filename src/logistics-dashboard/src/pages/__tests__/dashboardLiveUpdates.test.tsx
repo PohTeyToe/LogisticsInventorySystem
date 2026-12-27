@@ -87,7 +87,7 @@ describe('Dashboard live updates', () => {
     server.lowStock = 6
     renderPage()
     await pass(100)
-    expect(screen.getByText('6 items')).toBeInTheDocument()
+    expect(screen.getByText('Low Stock Actions')).toHaveTextContent('6')
     expect(screen.queryByText(/new low stock alert/)).not.toBeInTheDocument()
 
     server.lowStock = 7

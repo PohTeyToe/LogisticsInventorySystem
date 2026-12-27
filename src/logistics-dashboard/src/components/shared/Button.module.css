@@ -1,58 +1,21 @@
 .btn {
-  border-radius: var(--radius-sm);
-  font-weight: 500;
-  font-family: var(--font-ui);
-  cursor: pointer;
-  transition: all 0.15s;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 7px;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 3px;
+  font: 650 14px/1.1 var(--font-ui);
   white-space: nowrap;
+  cursor: pointer;
 }
-
-.sm {
-  padding: 4px 10px;
-  font-size: 11px;
-}
-
-.md {
-  padding: 8px 16px;
-  font-size: 13px;
-}
-
-.ghost {
-  border: 1px solid var(--border-subtle);
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.ghost:hover {
-  border-color: var(--accent-teal);
-  color: var(--accent-teal);
-}
-
-.primary {
-  border: 1px solid var(--accent-teal);
-  background: var(--accent-teal-dim);
-  color: var(--accent-teal);
-}
-
-.primary:hover {
-  background: var(--accent-teal);
-  color: var(--bg-deep);
-}
-
-.danger {
-  border: 1px solid rgba(248, 81, 73, 0.3);
-  background: transparent;
-  color: var(--status-danger);
-}
-
-.danger:hover {
-  background: rgba(248, 81, 73, 0.12);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+.sm { min-height: 32px; padding: 0 11px; font-size: 13px; }
+.md { min-height: 40px; padding: 0 16px; }
+.ghost { background: transparent; color: var(--text-primary); }
+.ghost:hover { background: var(--accent-teal-dim); }
+.primary { background: var(--text-primary); color: var(--bg-card); }
+.primary:hover { opacity: 0.84; }
+.danger { border-color: var(--status-danger); background: transparent; color: var(--status-danger); }
+.danger:hover { background: var(--status-danger); color: var(--bg-card); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 640px) { .sm { min-height: 38px; } .md { min-height: 44px; } }

@@ -69,12 +69,10 @@
 
 .label {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
   margin-bottom: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .input {
@@ -95,8 +93,8 @@
 }
 
 .error {
-  background: rgba(248, 81, 73, 0.1);
-  border: 1px solid rgba(248, 81, 73, 0.3);
+  background: rgba(179, 51, 31, 0.1);
+  border: 1px solid rgba(179, 51, 31, 0.3);
   color: var(--status-danger);
   padding: 10px 14px;
   border-radius: var(--radius-sm);

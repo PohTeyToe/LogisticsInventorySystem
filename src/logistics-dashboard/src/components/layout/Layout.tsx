@@ -6,7 +6,7 @@ import CommandPalette from '../shared/CommandPalette';
 import KeyboardShortcuts from '../shared/KeyboardShortcuts';
 import { useAuth } from '../../hooks/useAuth';
 import { useDashboardLowStock } from '../../hooks/queries/useDashboardQueries';
-import { NEW_COPY_KEY } from '../../lib/demo';
+import { NEW_COPY_KEY, startOver } from '../../lib/demo';
 import styles from './Layout.module.css';
 
 export default function Layout() {
@@ -38,21 +38,24 @@ export default function Layout() {
   useEffect(() => sessionStorage.removeItem(NEW_COPY_KEY), []);
 
   return (
-    <div className={styles.layout}>
+    <div className={`${styles.layout} ${user?.guest ? styles.withNote : ''}`}>
       <a href="#main-content" className={styles.skipNav}>Skip to content</a>
+      {user?.guest && (
+        <p className={styles.guestNote}>
+          <span>
+            {replacesCopy
+              ? <><strong>Your earlier demo copy has ended.</strong> This is a new one, without your changes.</>
+              : <><strong>Try anything.</strong> This is your own copy of the sample data.</>}
+          </span>
+          <button type="button" onClick={() => void startOver()}>Start over</button>
+        </p>
+      )}
       <Sidebar
         lowStockCount={lowStock.length}
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
       />
       <div className={styles.mainArea} id="main-content" tabIndex={-1}>
-        {user?.guest && (
-          <p className={styles.guestNote}>
-            {replacesCopy
-              ? <><strong>Your earlier demo copy has ended.</strong> This is a new one, without your changes.</>
-              : <><strong>Try anything.</strong> This is your own copy of the sample data.</>}
-          </p>
-        )}
         <Outlet context={{ onSearchClick: open, onMenuClick: () => setMobileNavOpen(true) }} />
         <CommandPalette open={isOpen} onClose={close} />
         <KeyboardShortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

@@ -14,13 +14,13 @@ interface InventoryHeatmapProps {
   warehouses: Warehouse[];
 }
 
+/** From almost nothing left to plenty: the yellow of the reorder level, then more and more cardboard. */
+const SHADES = ['var(--reorder)', '#ffe08a', '#e9d6bd', '#cf9f66'];
+
 function getCellColor(cell: CellData | undefined): string {
   if (!cell || cell.itemCount === 0) return 'var(--bg-elevated)';
   const ratio = cell.totalQty / (cell.avgReorderLevel * cell.itemCount);
-  if (ratio > 3) return 'rgba(63, 185, 80, 0.7)';
-  if (ratio >= 1.5) return 'rgba(0, 212, 170, 0.5)';
-  if (ratio >= 0.5) return 'rgba(245, 158, 11, 0.5)';
-  return 'rgba(248, 81, 73, 0.6)';
+  return SHADES[ratio > 3 ? 3 : ratio >= 1.5 ? 2 : ratio >= 0.5 ? 1 : 0];
 }
 
 export default function InventoryHeatmap({
@@ -102,22 +102,7 @@ export default function InventoryHeatmap({
       <div className={styles.legend}>
         <span className={styles.legendLabel}>Units in stock, colored by reorder level: low</span>
         <div className={styles.legendBar}>
-          <div
-            className={styles.legendSegment}
-            style={{ backgroundColor: 'rgba(248, 81, 73, 0.6)' }}
-          />
-          <div
-            className={styles.legendSegment}
-            style={{ backgroundColor: 'rgba(245, 158, 11, 0.5)' }}
-          />
-          <div
-            className={styles.legendSegment}
-            style={{ backgroundColor: 'rgba(0, 212, 170, 0.5)' }}
-          />
-          <div
-            className={styles.legendSegment}
-            style={{ backgroundColor: 'rgba(63, 185, 80, 0.7)' }}
-          />
+          {SHADES.map((shade) => <div key={shade} className={styles.legendSegment} style={{ backgroundColor: shade }} />)}
         </div>
         <span className={styles.legendLabel}>high</span>
       </div>

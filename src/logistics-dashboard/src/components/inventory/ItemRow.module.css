@@ -1,0 +1,67 @@
+.row { border-bottom: 1px solid var(--border-muted); cursor: pointer; }
+.row:hover { background: var(--bg-elevated); }
+.picked, .picked:hover { background: var(--accent-teal-dim); }
+.counting, .counting:hover { cursor: default; background: var(--bg-elevated); box-shadow: inset 0 2px var(--text-primary), inset 0 -2px var(--text-primary); }
+.row > td { height: 62px; padding: 6px 10px; vertical-align: middle; }
+
+.row > .check { width: 42px; padding-left: 14px; padding-right: 0; }
+.check input { display: block; width: 18px; height: 18px; accent-color: var(--text-primary); cursor: pointer; }
+.row > .picture { width: 70px; }
+.picture svg { display: block; max-height: 46px; }
+
+.name b { display: block; font-size: 16px; line-height: 1.2; font-weight: 680; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.name span, .place span + span, .under { color: var(--text-secondary); font-size: 13px; }
+.place span { display: block; line-height: 1.35; }
+
+.row > .name { min-width: 226px; }
+.row > .place { min-width: 196px; }
+.row > .level { width: 23%; min-width: 180px; }
+.under { display: block; margin-top: 3px; line-height: 16px; }
+
+.row > .quantity { width: 146px; text-align: right; }
+.count { min-width: 60px; min-height: 38px; padding: 0 9px; border: 1.5px solid transparent; border-bottom-color: var(--text-muted); background: none; color: inherit; font: 760 20px var(--font-ui); letter-spacing: -0.02em; text-align: right; cursor: text; }
+.count:hover { border-color: var(--text-primary); background: var(--bg-card); }
+.low, .low:hover { background: var(--reorder); color: var(--on-reorder); border-bottom-color: #17181a; }
+
+.stepper { display: inline-grid; grid-template-columns: 36px 62px 36px; height: 40px; border: 2px solid var(--text-primary); background: var(--bg-card); }
+.stepper button { border: 0; background: none; color: inherit; font: 700 19px var(--font-ui); cursor: pointer; }
+.stepper button:hover { background: var(--accent-teal-dim); }
+.stepper input { width: 100%; border: solid var(--text-primary); border-width: 0 1px; border-radius: 0; background: none; color: inherit; font: 760 18px var(--font-ui); text-align: center; }
+.stepper input:focus-visible { outline-offset: -4px; }
+
+.money { width: 104px; text-align: right; white-space: nowrap; }
+.status { width: 104px; white-space: nowrap; }
+.row > .confirm > * { margin-right: 6px; }
+.confirm p { margin-top: 5px; max-width: 34em; font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--status-danger); }
+
+.actions { width: 122px; white-space: nowrap; }
+.actions button { width: 34px; height: 34px; border: 0; border-radius: 3px; background: none; color: var(--text-secondary); cursor: pointer; vertical-align: middle; }
+.actions button svg { display: block; margin: auto; }
+.actions button:hover { background: var(--accent-teal-dim); color: var(--text-primary); }
+.actions button:disabled { opacity: 0.35; cursor: default; }
+
+@media (max-width: 1240px) {
+  .row > .status { display: none; }
+}
+
+/* On a phone every product is a small sheet: what it is, its bar, and its count under the thumb. */
+@media (max-width: 860px) {
+  .row { display: grid; grid-template-columns: 30px 60px minmax(0, 1fr) auto; align-items: center; padding: 12px 12px 8px; }
+  .row > td, .row > .check, .row > .picture, .row > .name, .row > .level, .row > .quantity { width: auto; min-width: 0; height: auto; padding: 0; }
+  .row > .money, .row > .status { display: none; }
+  .row > .check { height: 44px; display: flex; align-items: center; }
+  .place { display: none; }
+  .row > .quantity { grid-area: 1 / 4; padding-left: 10px; }
+  .count { min-width: 64px; min-height: 46px; }
+  .row > .level { grid-column: 1 / 4; margin-top: 8px; padding-right: 14px; }
+  .row > .actions { grid-column: 4; justify-self: end; margin-top: 8px; }
+  .actions button { width: 38px; height: 44px; }
+  .counting { grid-template-columns: 30px 60px minmax(0, 1fr); }
+  .row.counting > .quantity { grid-area: auto / 1 / auto / -1; margin-top: 12px; padding: 0; }
+  .stepper { display: grid; grid-template-columns: 64px 1fr 64px; height: 52px; }
+  .stepper input { font-size: 22px; }
+  .row.counting > .level { grid-column: 1 / -1; padding: 0; }
+  .row > .confirm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; margin-top: 10px; }
+  .confirm button { flex: 1; min-height: 46px; }
+  .confirm p { flex-basis: 100%; }
+}

@@ -3,10 +3,10 @@
 import { formatCurrency } from '../../hooks/useSettings';
 
 // Chart palette — values match CSS variables --chart-color-1 through --chart-color-8 in theme.css
-export const CHART_COLORS = ['#00D4AA', '#58A6FF', '#F59E0B', '#3FB950', '#F85149', '#A371F7', '#D2A8FF', '#8B949E'];
+export const CHART_COLORS = ['#cf9f66', '#3a78bd', '#2f7d57', '#cf4630', '#7d888d', '#33353a', '#c96f3f', '#a9b09a'];
 
-// ABC class colors — A=teal (--chart-color-1), B=blue (--chart-color-2), C=muted (--text-muted)
-export const ABC_COLORS: Record<string, string> = { A: '#00D4AA', B: '#58A6FF', C: '#484F58' };
+// ABC class colors: dark to light cardboard, because the classes have an order
+export const ABC_COLORS: Record<string, string> = { A: '#a97a45', B: '#cf9f66', C: '#e2cdb0' };
 
 export const getVar = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();

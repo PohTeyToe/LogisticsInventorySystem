@@ -6,7 +6,7 @@ type ThemePreference = 'dark' | 'light' | 'system';
 const STORAGE_KEY = 'logistics-theme';
 
 function getSystemTheme(): Theme {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'dark';
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
@@ -16,10 +16,10 @@ function resolveTheme(preference: ThemePreference): Theme {
 }
 
 function getStoredPreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored === 'dark' || stored === 'light' || stored === 'system') return stored;
-  return 'dark';
+  return 'light';
 }
 
 function applyTheme(theme: Theme) {

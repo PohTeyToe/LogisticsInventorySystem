@@ -19,7 +19,7 @@ import styles from '../styles/shared.module.css';
 import crud from './CrudPage.module.css';
 
 // Chart palette — values match CSS variables --chart-color-1 through --chart-color-8 in theme.css
-const CHART_COLORS = ['#00D4AA', '#58A6FF', '#F59E0B', '#3FB950', '#F85149', '#A371F7', '#D2A8FF', '#8B949E'];
+const CHART_COLORS = ['#cf9f66', '#3a78bd', '#2f7d57', '#cf4630', '#7d888d', '#33353a', '#c96f3f', '#a9b09a'];
 
 const getVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -97,7 +97,7 @@ export default function Reports() {
             {catData.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={catData} layout="vertical">
-                  <XAxis type="number" tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} tickFormatter={formatCurrencyAxis} />
+                  <XAxis type="number" tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }} axisLine={false} tickLine={false} tickFormatter={formatCurrencyAxis} />
                   <YAxis type="category" dataKey="name" tick={{ fill: getVar('--text-muted'), fontSize: 11 }} axisLine={false} tickLine={false} width={80} />
                   <Tooltip contentStyle={{ background: getVar('--bg-surface'), border: `1px solid ${getVar('--border-muted')}`, borderRadius: 8, fontSize: 12 }} labelStyle={{ color: getVar('--text-primary') }} formatter={(value) => [fmtCurrency(Number(value)), 'Value']} />
                   <Bar dataKey="value" fill={CHART_COLORS[0]} radius={[0, 3, 3, 0]} />

@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import client from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { DEMO, TOO_MANY_VISITS } from '../../lib/demo';
+import Piece from '../floor/Piece';
+import Scene from '../floor/Scene';
+import firstStock from '../floor/firstStock.json';
 import styles from './DemoGate.module.css';
 
 const RETRY_MS = 3_000;
@@ -62,18 +66,33 @@ function Gate({ children }: { children: ReactNode }) {
     : <Waking key={attempt} />;
 }
 
+/** One product a second and a half, so that the floor is full after about as long as the server usually needs. */
+const PRODUCT_MS = 1_500;
+// Not in the order of the floor, so that it fills all over.
+const ARRIVALS = [...firstStock].sort((a, b) => ((a.id * 7) % 32) - ((b.id * 7) % 32) || a.id - b.id);
+const WAREHOUSES = [...new Set(firstStock.map((item) => item.warehouseName))]
+  .map((name) => ({ name, size: firstStock.filter((item) => item.warehouseName === name).length }))
+  .sort((a, b) => b.size - a.size);
+
+/** The wait for the server: every new copy starts with the same stock, so it can already be brought in. */
 function Waking() {
-  const [seconds, setSeconds] = useState(0);
+  const [passed, setPassed] = useState(0);
   useEffect(() => {
     const started = Date.now();
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    const timer = setInterval(() => setPassed(Date.now() - started), 250);
     return () => clearInterval(timer);
   }, []);
-  const slow = seconds * 1000 >= SLOW_MS;
+  const slow = passed >= SLOW_MS;
+  const seconds = Math.floor(passed / 1000);
+  const here = slow ? Math.min(ARRIVALS.length, 1 + Math.floor((passed - SLOW_MS) / PRODUCT_MS)) : 0;
+  const latest = ARRIVALS[here - 1];
+
+  const stacked = useMediaQuery('(max-width: 1100px)');
+  const arrived = useMemo(() => new Set(ARRIVALS.slice(0, here).map((item) => item.id)), [here]);
+  const stock = useMemo(() => firstStock.map((item) => ({ ...item, incoming: 0, group: item.warehouseName })), []);
 
   return (
-    <Screen>
-      <div className={styles.track} aria-hidden="true"><div className={styles.runner} /></div>
+    <Screen scene={<Scene items={stock} groups={WAREHOUSES} present={arrived} selectedId={latest?.id} headroom={stacked ? 310 : 160} />}>
       <div role="status">
         <h1 className={styles.title}>{slow ? 'Waking up the demo server' : 'Opening the dashboard'}</h1>
         {slow && (
@@ -82,7 +101,13 @@ function Waking() {
           </p>
         )}
       </div>
-      {slow && <p className={styles.seconds}>{seconds} s</p>}
+      {latest && (
+        <div className={styles.arrival} aria-hidden="true">
+          <Piece key={latest.sku} sku={latest.sku} width={104} className={styles.piece} />
+          <p><b>{latest.name}</b>{latest.description}</p>
+        </div>
+      )}
+      {slow && <p className={styles.seconds}><b>{seconds} s</b> {here < ARRIVALS.length ? `${here} of ${ARRIVALS.length} products brought in` : 'Everything is in place. The server needs a little longer.'}</p>}
     </Screen>
   );
 }
@@ -101,14 +126,15 @@ function Failed({ tooMany, onRetry }: { tooMany: boolean; onRetry: () => void })
   );
 }
 
-function Screen({ children }: { children: ReactNode }) {
+function Screen({ scene, children }: { scene?: ReactNode; children: ReactNode }) {
   return (
     <main className={styles.page}>
-      <div className={styles.brand}>
-        <div className={styles.brandIcon}>LP</div>
-        <div>Logistics<span>Pulse</span></div>
+      <p className={styles.strip}>Sample data. No account needed.</p>
+      <div className={styles.brand}>LogisticsPulse</div>
+      <div className={styles.floor}>
+        {scene ?? <Scene items={[]} groups={[]} />}
+        <div className={styles.words}>{children}</div>
       </div>
-      {children}
     </main>
   );
 }

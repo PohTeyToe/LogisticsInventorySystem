@@ -7,9 +7,9 @@
   width: 34px;
   height: 34px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  color: var(--text-secondary);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -24,15 +24,15 @@
 
 .badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: -1px;
+  right: -3px;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
-  background: var(--status-danger);
-  color: #fff;
-  font-size: 10px;
+  border-radius: 3px;
+  background: var(--text-primary);
+  color: var(--bg-card);
+  font-size: 12px;
   font-weight: 700;
   font-family: var(--font-data);
   display: flex;
@@ -43,7 +43,7 @@
 }
 
 .badgePulsing {
-  animation: badgePulse 2s ease-in-out infinite;
+  animation: badgePulse 0.6s ease-in-out 2;
 }
 
 @keyframes badgePulse {
@@ -60,7 +60,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: 4px 4px 0 rgba(23, 24, 26, 0.16);
   display: flex;
   flex-direction: column;
   z-index: 100;
@@ -91,7 +91,7 @@
   background: none;
   border: none;
   color: var(--accent-teal);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   font-family: var(--font-ui);
   cursor: pointer;
@@ -142,17 +142,17 @@
 }
 
 .iconDanger {
-  background: rgba(248, 81, 73, 0.12);
+  background: rgba(179, 51, 31, 0.12);
   color: var(--status-danger);
 }
 
 .iconSuccess {
-  background: rgba(63, 185, 80, 0.12);
+  background: rgba(34, 105, 74, 0.12);
   color: var(--status-success);
 }
 
 .iconInfo {
-  background: rgba(88, 166, 255, 0.12);
+  background: rgba(38, 94, 156, 0.12);
   color: var(--status-info);
 }
 
@@ -185,7 +185,7 @@
 }
 
 .message {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
   margin-top: 2px;
   white-space: nowrap;
@@ -202,7 +202,7 @@
 }
 
 .timestamp {
-  font-size: 11px;
+  font-size: 12.5px;
   font-family: var(--font-data);
   color: var(--text-muted);
   white-space: nowrap;

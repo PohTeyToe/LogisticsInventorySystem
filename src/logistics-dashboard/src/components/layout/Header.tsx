@@ -10,6 +10,8 @@ interface HeaderProps {
   connection?: ConnectionStatus;
   subtitle?: string;
   notificationSlot?: ReactNode;
+  /** The page has its own large heading, so this one is only for screen readers. */
+  quiet?: boolean;
 }
 
 const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
@@ -23,14 +25,14 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(
   (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform
 );
 
-export default function Header({ title, connection, subtitle, notificationSlot }: HeaderProps) {
+export default function Header({ title, connection, subtitle, notificationSlot, quiet = false }: HeaderProps) {
   const navigate = useNavigate();
   // Layout offers its menu and search to every page, so pages don't have to pass them on. Null outside Layout.
   const layout = useOutletContext<{ onSearchClick?: () => void; onMenuClick?: () => void } | null>();
   const openMenu = layout?.onMenuClick;
 
   return (
-    <header className={styles.header}>
+    <header className={`${styles.header} ${quiet ? styles.quiet : ''}`}>
       <div className={styles.left}>
         {openMenu && (
           <button
@@ -49,6 +51,7 @@ export default function Header({ title, connection, subtitle, notificationSlot }
           </button>
         )}
         <div className={styles.titles}>
+          {quiet && <span className={styles.brand} aria-hidden="true">LogisticsPulse</span>}
           <h1 className={styles.title}>{title}</h1>
           {connection && (
             <div className={`${styles.connection} ${styles[connection]}`} title="Live updates">
@@ -70,7 +73,7 @@ export default function Header({ title, connection, subtitle, notificationSlot }
           </button>
         )}
         {notificationSlot}
-        <button className={styles.btn} title="Settings" onClick={() => navigate('/settings')}>
+        <button className={`${styles.btn} ${styles.settingsBtn}`} title="Settings" onClick={() => navigate('/settings')}>
           <Settings size={16} />
         </button>
       </div>

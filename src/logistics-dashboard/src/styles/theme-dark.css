@@ -1,0 +1,32 @@
+/* The night shift: the lights are off, and the yellow stays. */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --concrete: #232628;
+
+  --bg-deep: #1a1c1d;
+  --bg-surface: #1a1c1d;
+  --bg-card: #232628;
+  --bg-elevated: #2c3032;
+  --bg-input: #1a1c1d;
+
+  --border-subtle: #8b9294;
+  --border-muted: #3b4043;
+
+  --text-primary: #f3f3ee;
+  --text-secondary: #c5c9c7;
+  --text-muted: #a0a6a6;
+
+  --accent-teal: #f3f3ee;
+  --accent-teal-dim: rgba(243, 243, 238, 0.12);
+
+  --status-success: #7cc7a0;
+  --status-warning: #ffd34d;
+  --status-danger: #ff8f78;
+  --status-info: #8fbcec;
+
+  --amber: #ffd34d;
+  --amber-dim: rgba(255, 198, 10, 0.16);
+
+  --chart-color-6: #c5c9c7;
+}

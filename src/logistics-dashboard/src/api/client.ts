@@ -1,5 +1,5 @@
 import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { NEW_COPY_KEY } from '../lib/demo';
+import { NEW_COPY_KEY, SAMPLE } from '../lib/demo';
 import { convertKeysToCamelCase } from '../utils/caseConverter';
 
 // In dev mode, use relative URL so requests go through Vite's proxy (avoids CORS).
@@ -18,6 +18,9 @@ const client = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// The saved answers are only in the build that uses them.
+if (SAMPLE) client.defaults.adapter = async (config) => (await import('../sample/adapter')).sampleAdapter(config);
 
 client.interceptors.request.use((config) => {
   const tenantId = localStorage.getItem('tenantId') || DEFAULT_TENANT;

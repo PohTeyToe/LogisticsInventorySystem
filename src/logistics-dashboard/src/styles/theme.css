@@ -1,86 +1,86 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+@font-face {
+  font-family: 'Archivo';
+  src: url('../assets/archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
 
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
-  --bg-deep: #0A0E14;
-  --bg-surface: #0D1117;
-  --bg-card: #161B22;
-  --bg-elevated: #1C2128;
-  --bg-input: #21262D;
+  color-scheme: light;
 
-  --border-subtle: #30363D;
-  --border-muted: #21262D;
+  /* The one signal colour. It means "at or below the reorder level", here and on every page, and nothing else. */
+  --reorder: #ffc60a;
+  --on-reorder: #17181a;
+  --concrete: #e4e7e4;
 
-  --text-primary: #E6EDF3;
-  --text-secondary: #8B949E;
-  --text-muted: #484F58;
+  --bg-deep: #eef0ed;
+  --bg-surface: #eef0ed;
+  --bg-card: #ffffff;
+  --bg-elevated: #f3f5f2;
+  --bg-input: #ffffff;
 
-  --accent-teal: #00D4AA;
-  --accent-teal-dim: rgba(0, 212, 170, 0.15);
-  --accent-teal-glow: rgba(0, 212, 170, 0.4);
+  --border-subtle: #17181a;
+  --border-muted: #d6dad5;
 
-  --status-success: #3FB950;
-  --status-warning: #D29922;
-  --status-danger: #F85149;
-  --status-info: #58A6FF;
+  --text-primary: #17181a;
+  --text-secondary: #474b4c;
+  --text-muted: #62676a;
 
-  --amber: #F59E0B;
-  --amber-dim: rgba(245, 158, 11, 0.12);
+  /* The name is from the first design. It is the colour of what can be pressed: ink. */
+  --accent-teal: #17181a;
+  --accent-teal-dim: rgba(23, 24, 26, 0.08);
+  --accent-teal-glow: transparent;
 
-  /* Chart palette — keep in sync with CHART_COLORS in Analytics.tsx / Reports.tsx */
-  --chart-color-1: #00D4AA;  /* teal   */
-  --chart-color-2: #58A6FF;  /* blue   */
-  --chart-color-3: #F59E0B;  /* amber  */
-  --chart-color-4: #3FB950;  /* green  */
-  --chart-color-5: #F85149;  /* red    */
-  --chart-color-6: #A371F7;  /* purple */
-  --chart-color-7: #D2A8FF;  /* lilac  */
-  --chart-color-8: #8B949E;  /* grey   */
+  --status-success: #22694a;
+  --status-warning: #7a5a00;
+  --status-danger: #b3331f;
+  --status-info: #265e9c;
 
-  --font-data: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
-  --font-ui: 'DM Sans', -apple-system, sans-serif;
+  --amber: #7a5a00;
+  --amber-dim: rgba(255, 198, 10, 0.28);
 
-  --sidebar-width: 260px;
+  /* Chart palette, from the goods. Keep in sync with CHART_COLORS in Analytics.tsx / Reports.tsx */
+  --chart-color-1: #cf9f66;
+  --chart-color-2: #3a78bd;
+  --chart-color-3: #2f7d57;
+  --chart-color-4: #cf4630;
+  --chart-color-5: #7d888d;
+  --chart-color-6: #33353a;
+  --chart-color-7: #c96f3f;
+  --chart-color-8: #a9b09a;
+
+  --font-data: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+  --font-ui: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+
   --header-height: 56px;
+  --strip-height: 0px;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
 }
 
 html { font-size: 14px; }
 
 body {
   font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.05em;
   background: var(--bg-deep);
   color: var(--text-primary);
   min-height: 100vh;
   overflow-x: hidden;
 }
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(0, 212, 170, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 212, 170, 0.02) 1px, transparent 1px);
-  background-size: 40px 40px;
-  pointer-events: none;
-  z-index: 0;
-}
+:focus-visible { outline: 3px solid var(--status-info); outline-offset: 2px; }
 
-#root {
-  position: relative;
-  z-index: 1;
-}
+::selection { background: var(--reorder); color: var(--on-reorder); }
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: var(--bg-surface); }
-::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+* { scrollbar-color: var(--text-muted) transparent; scrollbar-width: thin; }
 
 /* Animations */
 @keyframes slideUp {
@@ -88,9 +88,8 @@ body::before {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
 .animate-slide-up { animation: slideUp 0.5s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

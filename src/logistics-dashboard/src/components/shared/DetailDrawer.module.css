@@ -16,13 +16,11 @@
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0);
-  backdrop-filter: blur(0);
   transition: background 0.3s ease, backdrop-filter 0.3s ease;
 }
 
 .open .overlay {
   background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
 }
 
 /* Drawer panel */

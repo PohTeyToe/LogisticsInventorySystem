@@ -44,6 +44,10 @@ const navGroups = [
   },
 ];
 
+/** What the bar at the top shows on a wide screen, in this order. The rest is under "More". */
+const IN_BAR = ['/', '/inventory', '/stock-movements', '/purchase-orders', '/suppliers', '/warehouses'];
+const allItems = navGroups.flatMap((group) => group.items);
+
 interface SidebarProps {
   lowStockCount?: number;
   mobileOpen?: boolean;
@@ -55,6 +59,7 @@ export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarP
   const { status } = useSignalRContext();
   const navigate = useNavigate();
   const { key: locationKey } = useLocation();
+  const moreRef = useRef<HTMLDetailsElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const badgeCount = lowStockCount && lowStockCount > 0 ? lowStockCount : undefined;
 
@@ -77,18 +82,60 @@ export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarP
   // Covers navigation that didn't come from a drawer link, such as the browser's back button.
   useEffect(leaveDrawer, [locationKey, leaveDrawer]);
 
+  useEffect(() => { if (moreRef.current) moreRef.current.open = false; }, [locationKey]);
+  useEffect(() => {
+    const close = (e: Event) => {
+      const more = moreRef.current;
+      if (!more?.open || (e instanceof KeyboardEvent ? e.key !== 'Escape' : more.contains(e.target as Node))) return;
+      more.open = false;
+      if (e instanceof KeyboardEvent) more.querySelector('summary')?.focus();
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, []);
+
   function handleLogout() {
     logout();
     navigate('/login');
   }
 
+  const navLink = (item: (typeof allItems)[number]) => {
+    const itemBadge = item.to === '/inventory' ? badgeCount : undefined;
+    return (
+      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ''}`} onClick={leaveDrawer}>
+        <item.icon size={18} className={styles.navIcon} />
+        {item.label}
+        {itemBadge !== undefined && <span className={styles.navBadge} aria-label={`${itemBadge} low stock items`}>{itemBadge}</span>}
+      </NavLink>
+    );
+  };
+  const live = status === 'connected' ? 'Live updates on' : status === 'disconnected' ? 'Live updates off' : 'Connecting...';
+
+  const bar = (
+    <aside className={styles.bar} aria-label="Main navigation">
+      <NavLink to="/" className={styles.brandText}>LogisticsPulse</NavLink>
+      <nav className={styles.barNav} aria-label="Site navigation">
+        {IN_BAR.map((to) => navLink(allItems.find((item) => item.to === to)!))}
+        <details className={styles.more} ref={moreRef}>
+          <summary>More</summary>
+          <div className={styles.moreList}>
+            {allItems.filter((item) => !IN_BAR.includes(item.to)).map(navLink)}
+            <div className={styles.moreFoot}>
+              <p>{workspaceName(user)}. {live}.</p>
+              {user && !user.guest && <p>{user.fullName || user.email}</p>}
+              {user && <button type="button" onClick={() => (user.guest ? navigate('/login') : handleLogout())}>{user.guest ? 'Sign in' : 'Sign out'}</button>}
+            </div>
+          </div>
+        </details>
+      </nav>
+    </aside>
+  );
+
   const sidebarContent = (
     <aside className={styles.sidebar} aria-label="Main navigation">
       <div className={styles.brand}>
-        <div className={styles.brandIcon}>LP</div>
-        <div className={styles.brandText}>
-          Logistics<span>Pulse</span>
-        </div>
+        <div className={styles.brandText}>LogisticsPulse</div>
         {mobileOpen && (
           <button type="button" className={styles.closeBtn} aria-label="Close menu" onClick={() => drawerRef.current?.close()}>
             <X size={18} />
@@ -105,26 +152,7 @@ export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarP
         {navGroups.map((group) => (
           <div key={group.title} className={styles.navGroup}>
             <div className={styles.navGroupTitle}>{group.title}</div>
-            {group.items.map((item) => {
-              const itemBadge = item.to === '/inventory' ? badgeCount : undefined;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === '/'}
-                  className={({ isActive }) =>
-                    `${styles.navItem} ${isActive ? styles.active : ''}`
-                  }
-                  onClick={leaveDrawer}
-                >
-                  <item.icon size={18} className={styles.navIcon} />
-                  {item.label}
-                  {itemBadge !== undefined && itemBadge > 0 && (
-                    <span className={styles.navBadge} aria-label={`${itemBadge} low stock items`}>{itemBadge}</span>
-                  )}
-                </NavLink>
-              );
-            })}
+            {group.items.map(navLink)}
           </div>
         ))}
       </nav>
@@ -152,7 +180,7 @@ export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarP
         )}
         <div className={styles.systemStatus}>
           <div className={`${styles.statusDot} ${status === 'connected' ? styles.connected : styles.disconnected}`} />
-          {status === 'connected' ? 'Live updates on' : status === 'disconnected' ? 'Live updates off' : 'Connecting...'}
+          {live}
         </div>
       </div>
     </aside>
@@ -175,5 +203,5 @@ export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarP
     );
   }
 
-  return sidebarContent;
+  return bar;
 }

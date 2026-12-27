@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import type { InventoryItem, StockMovement } from '../../types';
 import { movementQuantity } from '../../utils/movement';
+import Barcode from '../floor/barcode';
+import Gauge from '../floor/Gauge';
+import Piece from '../floor/Piece';
 import StatusBadge from './StatusBadge';
 import styles from './InventoryDetail.module.css';
 
@@ -43,20 +46,11 @@ export default function InventoryDetail({ item, movements, notice }: InventoryDe
   const isLowStock = item.quantity <= item.reorderLevel;
   const totalValue = item.quantity * item.unitPrice;
 
-  // Stock level gauge
-  const gaugeMax = Math.max(item.reorderLevel * 4, item.quantity * 1.2, 1);
-  const fillPct = Math.min((item.quantity / gaugeMax) * 100, 100);
-  const thresholdPct = Math.min((item.reorderLevel / gaugeMax) * 100, 100);
-
-  let gaugeStatus: 'critical' | 'adequate' | 'healthy';
-  if (item.quantity <= item.reorderLevel) gaugeStatus = 'critical';
-  else if (item.quantity <= item.reorderLevel * 3) gaugeStatus = 'adequate';
-  else gaugeStatus = 'healthy';
-
   return (
     <div className={styles.root}>
       {/* Header area */}
       <div className={styles.headerArea}>
+        <Piece sku={item.sku} width={132} className={styles.picture} />
         <h3 className={styles.itemName}>{item.name}</h3>
         <div className={styles.badges}>
           <span className={styles.skuBadge}>{item.sku}</span>
@@ -70,6 +64,8 @@ export default function InventoryDetail({ item, movements, notice }: InventoryDe
           <p className={styles.description}>{item.description}</p>
         )}
       </div>
+
+      <div className={styles.code}><Barcode text={item.sku} height={34} /></div>
 
       {/* Quick Stats Grid */}
       <section className={styles.section}>
@@ -158,26 +154,8 @@ export default function InventoryDetail({ item, movements, notice }: InventoryDe
       {/* Stock Level Gauge */}
       <section className={styles.section}>
         <h4 className={styles.sectionTitle}>Stock Level</h4>
-        <div className={styles.gaugeContainer}>
-          <div className={styles.gaugeTrack}>
-            <div
-              className={`${styles.gaugeFill} ${styles[gaugeStatus]}`}
-              style={{ width: `${fillPct}%` }}
-            />
-            <div
-              className={styles.gaugeThreshold}
-              style={{ left: `${thresholdPct}%` }}
-              title={`Reorder level: ${item.reorderLevel}`}
-            />
-          </div>
-          <div className={styles.gaugeLabels}>
-            <span>0</span>
-            <span className={styles.gaugeThresholdLabel} style={{ left: `${thresholdPct}%` }}>
-              Reorder: {item.reorderLevel}
-            </span>
-            <span>{Math.round(gaugeMax)}</span>
-          </div>
-        </div>
+        <Gauge sku={item.sku} quantity={item.quantity} reorderLevel={item.reorderLevel} />
+        <p className={styles.under}>Reorder at {item.reorderLevel.toLocaleString()}</p>
       </section>
 
       {/* Movement History */}

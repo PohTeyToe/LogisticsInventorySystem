@@ -47,7 +47,7 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
               />
               <YAxis
                 yAxisId="value"
-                tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={formatCurrencyAxis}
@@ -56,7 +56,7 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
                 yAxisId="pct"
                 orientation="right"
                 domain={[0, 100]}
-                tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}

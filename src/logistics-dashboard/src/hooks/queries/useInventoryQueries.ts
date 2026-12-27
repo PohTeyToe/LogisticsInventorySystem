@@ -13,8 +13,9 @@ export const inventoryKeys = {
   lowStock: (threshold?: number) => [...inventoryKeys.all, 'low-stock', threshold] as const,
 };
 
-export function useInventoryList(page: number, pageSize: number, search?: string) {
+export function useInventoryList(page: number, pageSize: number, search?: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: inventoryKeys.list(page, pageSize, search),
     queryFn: () => getInventory(page, pageSize, search),
     ...checkedList,
@@ -30,8 +31,9 @@ export function useInventoryItem(id: number) {
 }
 
 /** Every item, read page by page. `complete` is false when the list kept changing and some may be missing. */
-export function useAllInventoryItems(refreshMs = 0) {
+export function useAllInventoryItems(refreshMs = 0, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...inventoryKeys.all, 'all-items'] as const,
     queryFn: ({ signal }) => fetchAllPages((page, pageSize) => {
       signal.throwIfAborted(); // Leaving the page or refreshing stops the remaining requests.
@@ -69,6 +71,9 @@ export function useUpdateInventoryItem() {
         items: list.items.map((row) => row.id === id
           ? { ...row, ...saved, categoryName: row.categoryName, warehouseName: row.warehouseName }
           : row),
+      });
+      queryClient.setQueryData<{ rows: InventoryItem[]; complete: boolean }>([...inventoryKeys.all, 'all-items'], (all) => all && {
+        ...all, rows: all.rows.map((row) => (row.id === id ? { ...row, ...saved, categoryName: row.categoryName, warehouseName: row.warehouseName } : row)),
       });
     },
   });

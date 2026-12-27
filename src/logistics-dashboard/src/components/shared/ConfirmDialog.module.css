@@ -2,7 +2,6 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -45,7 +44,7 @@
 }
 
 .iconDanger {
-  background: rgba(248, 81, 73, 0.12);
+  background: rgba(179, 51, 31, 0.12);
   color: var(--status-danger);
 }
 
@@ -104,8 +103,8 @@
 
 .confirmBtnDanger {
   composes: btn;
-  background: rgba(248, 81, 73, 0.12);
-  border: 1px solid rgba(248, 81, 73, 0.3);
+  background: rgba(179, 51, 31, 0.12);
+  border: 1px solid rgba(179, 51, 31, 0.3);
   color: var(--status-danger);
 }
 

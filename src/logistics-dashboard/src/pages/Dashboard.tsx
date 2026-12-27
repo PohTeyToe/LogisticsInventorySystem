@@ -9,6 +9,7 @@ import {
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import Header from '../components/layout/Header';
+import Floor from '../components/floor/Floor';
 import KpiCard from '../components/shared/KpiCard';
 import Card from '../components/shared/Card';
 import StatusBadge from '../components/shared/StatusBadge';
@@ -187,19 +188,17 @@ export default function Dashboard() {
       on('InventoryUpdated', () => refresh('reports', 'inventory', 'warehouses')),
       on('StockMovementCreated', () => refresh('stockMovements', 'reports', 'inventory')),
       on('PurchaseOrderUpdated', () => refresh('purchaseOrders', 'reports', 'inventory')),
-      on('LowStockAlert', () => {
-        refresh('reports');
-        toastRef.current('New low stock alert detected', 'warning');
-      }),
+      on('LowStockAlert', () => refresh('reports')), // The count below says whether it is a new one.
     ];
     return () => unsubs.forEach((unsub) => unsub());
   }, [on, queryClient]);
 
   // Track low stock count changes for toast notifications
+  const ownChangeRef = useRef(0); // The floor already shows what the visitor does there.
   const prevLowStockCountRef = useRef<number | null>(null);
   useEffect(() => {
     if (!lowStockUpdatedAt) return; // Not loaded yet. The first list is not news.
-    if (prevLowStockCountRef.current !== null && lowStock.length > prevLowStockCountRef.current) {
+    if (prevLowStockCountRef.current !== null && lowStock.length > prevLowStockCountRef.current && Date.now() - ownChangeRef.current > 3000) {
       toastRef.current(
         `${lowStock.length - prevLowStockCountRef.current} new low stock alert${lowStock.length - prevLowStockCountRef.current > 1 ? 's' : ''} detected`,
         'warning',
@@ -289,17 +288,17 @@ export default function Dashboard() {
       ) : (
         <Card title="Recent Stock Movements" noPadding>
           <table className={styles.dataTable}>
-            <thead><tr><th className={styles.wideOnly}>Time</th><th>Item</th><th className={styles.wideOnly}>SKU</th><th>Type</th><th>Qty</th><th className={styles.wideOnly}>Reason</th></tr></thead>
+            <thead><tr><th className={styles.wideOnly}>Time</th><th>Item</th><th className={`${styles.wideOnly} ${styles.widestOnly}`}>SKU</th><th>Type</th><th>Qty</th><th className={styles.wideOnly}>Reason</th></tr></thead>
             <tbody>
               {movements.length === 0 && <tr><td colSpan={6} className={styles.empty}>{movementsGap ?? 'No recent movements'}</td></tr>}
               {movements.map((m) => (
                 <tr key={m.id}>
                   <td className={`${styles.mono} ${styles.wideOnly}`}>{movementTime(m.timestamp)}</td>
                   <td className={`${styles.primaryText} ${styles.wrapMobile}`}>{m.itemName}</td>
-                  <td className={`${styles.mono} ${styles.wideOnly}`}>{m.itemSku}</td>
+                  <td className={`${styles.mono} ${styles.wideOnly} ${styles.widestOnly}`}>{m.itemSku}</td>
                   <td><StatusBadge variant={m.type === 'IN' ? 'in' : m.type === 'OUT' ? 'out' : 'adjustment'}>{m.type}</StatusBadge></td>
                   <td className={styles.mono}>{movementQuantity(m)}</td>
-                  <td className={styles.wideOnly}>{m.reason}</td>
+                  <td className={`${styles.wideOnly} ${styles.reason}`}>{m.reason}</td>
                 </tr>
               ))}
             </tbody>
@@ -349,7 +348,7 @@ export default function Dashboard() {
           {chartData.length > 0 ? (
             <RechartsContainer width="100%" height={240}>
               <BarChart data={chartData} layout="vertical">
-                <XAxis type="number" tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} tickFormatter={formatCurrencyAxis} />
+                <XAxis type="number" tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'Archivo' }} axisLine={false} tickLine={false} tickFormatter={formatCurrencyAxis} />
                 <YAxis type="category" dataKey="name" width={85} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: 'var(--text-primary)' }} formatter={(value) => [fmtCurrency(Number(value)), 'Value']} />
                 <Bar dataKey="value" fill="var(--chart-color-1)" radius={[0, 3, 3, 0]} />
@@ -402,21 +401,12 @@ export default function Dashboard() {
 
   return (
     <>
-      <Header title="Operations Dashboard" connection={signalRStatus} subtitle={lastUpdatedStr} notificationSlot={notificationSlot} />
+      <Header quiet title="Operations Dashboard" connection={signalRStatus} subtitle={lastUpdatedStr} notificationSlot={notificationSlot} />
+      <Floor onChange={() => { ownChangeRef.current = Date.now(); }} />
       <main className={styles.content}>
         <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />
-        {lowStock.length > 0 && (
-          <div className={styles.alertBar} role="alert">
-            <AlertTriangle size={18} className={styles.alertIcon} />
-            <div className={styles.alertText}>
-              <strong>{lowStock.length} {lowStock.length === 1 ? 'item' : 'items'}</strong> at or below the reorder level.
-            </div>
-            <Button variant="danger" size="sm" onClick={() => navigate('/reports')}>Review Alerts</Button>
-          </div>
-        )}
-
         {!loading && lowStock.length > 0 && (
-          <Card title={reportTitle('Low Stock Actions', alerts)} count={lowStock.length} noPadding>
+          <Card title={reportTitle('Low Stock Actions', alerts)} count={lowStock.length} noPadding actions={<Button onClick={() => navigate('/reports')}>Review alerts</Button>}>
             <table className={styles.dataTable}>
               <thead>
                 <tr>
@@ -435,7 +425,7 @@ export default function Dashboard() {
                     <td className={`${styles.primaryText} ${styles.wrapMobile}`}>{item.name}</td>
                     <td className={styles.hideMobile}>{item.warehouseName}</td>
                     <td className={styles.mono}>
-                      <StatusBadge variant="out">{item.currentQuantity}</StatusBadge>
+                      <StatusBadge variant="danger">{item.currentQuantity}</StatusBadge>
                     </td>
                     <td className={`${styles.mono} ${styles.hideMobile}`}>{item.reorderLevel}</td>
                     <td>

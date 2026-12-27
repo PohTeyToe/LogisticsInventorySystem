@@ -5,6 +5,7 @@ import {
   HubConnectionState,
   LogLevel,
 } from '@microsoft/signalr';
+import { SAMPLE } from '../lib/demo';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -38,6 +39,16 @@ export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
   useEffect(() => {
     mountedRef.current = true;
     if (!autoConnect) return;
+    if (SAMPLE) {
+      let stop: (() => void) | undefined;
+      let left = false;
+      void import('../sample/adapter').then(({ onSampleEvent }) => {
+        if (left) return;
+        setStatus('connected');
+        stop = onSampleEvent((event) => subscriptionsRef.current.forEach((s) => { if (s.event === event) s.handler(); }));
+      });
+      return () => { left = true; mountedRef.current = false; stop?.(); };
+    }
 
     const conn = new HubConnectionBuilder()
       .withUrl(HUB_URL, {

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Sun, Moon, Monitor, RefreshCw, Wifi, WifiOff, Info } from 'lucide-react';
+import { SAMPLE } from '../lib/demo';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import StatusBadge from '../components/shared/StatusBadge';
@@ -15,12 +16,13 @@ export default function Settings() {
 
   const [refreshInterval, setRefreshInterval] = useState(getRefreshInterval);
   const [pageSize, setPageSize] = useState(() => getPageSize());
-  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>(SAMPLE ? 'offline' : 'checking');
 
   const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '(dev proxy)' : 'http://localhost:7001');
 
   // Check API connectivity
   const checkApi = useCallback(async () => {
+    if (SAMPLE) { setApiStatus('offline'); return; }
     setApiStatus('checking');
     try {
       const baseUrl = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:7001');
@@ -32,6 +34,7 @@ export default function Settings() {
   }, []);
 
   useEffect(() => {
+    if (SAMPLE) return;
     let cancelled = false;
     const baseUrl = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:7001');
     fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(5000) })

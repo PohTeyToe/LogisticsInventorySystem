@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import AccountsOnly from './components/shared/AccountsOnly';
@@ -10,6 +10,7 @@ import UserSession from './contexts/UserSession';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import { SAMPLE } from './lib/demo';
 import NotFound from './pages/NotFound';
 
 const Inventory = lazy(() => import('./pages/Inventory'));
@@ -23,6 +24,9 @@ const Reports = lazy(() => import('./pages/Reports'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
+
+// The sample build runs from any plain web server, which knows no page but the first.
+const Router = SAMPLE ? HashRouter : BrowserRouter;
 
 function PageLoader() {
   return (
@@ -44,7 +48,7 @@ function Protected({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <AuthProvider>
         <DemoGate><UserSession>
           <Routes>
@@ -75,6 +79,6 @@ export default function App() {
           </Routes>
         </UserSession></DemoGate>
       </AuthProvider>
-    </BrowserRouter>
+    </Router>
   );
 }

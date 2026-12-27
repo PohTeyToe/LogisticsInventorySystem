@@ -42,17 +42,17 @@
 }
 
 .iconGreen {
-  background: rgba(63, 185, 80, 0.12);
+  background: rgba(34, 105, 74, 0.12);
   color: var(--status-success);
 }
 
 .iconRed {
-  background: rgba(248, 81, 73, 0.12);
+  background: rgba(179, 51, 31, 0.12);
   color: var(--status-danger);
 }
 
 .iconBlue {
-  background: rgba(88, 166, 255, 0.12);
+  background: rgba(38, 94, 156, 0.12);
   color: var(--status-info);
 }
 
@@ -76,7 +76,7 @@
 }
 
 .detail {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
   margin-top: 2px;
   white-space: nowrap;
@@ -85,7 +85,7 @@
 }
 
 .timestamp {
-  font-size: 11px;
+  font-size: 12.5px;
   font-family: var(--font-data);
   color: var(--text-muted);
   white-space: nowrap;

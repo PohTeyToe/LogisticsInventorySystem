@@ -27,10 +27,8 @@
 }
 
 .filterLabel {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   color: var(--text-muted);
 }
 
@@ -41,7 +39,7 @@
   border-radius: var(--radius-sm);
   padding: 7px 10px;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-ui);
   outline: none;
   transition: border-color 0.2s;
@@ -63,9 +61,7 @@
 .table thead th {
   padding: 10px 16px;
   text-align: left;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
+  font-size: 12.5px;
   color: var(--text-muted);
   font-weight: 600;
   background: var(--bg-elevated);
@@ -87,7 +83,7 @@
   white-space: nowrap;
 }
 
-.mono { font-family: var(--font-data); font-size: 12px; }
+.mono { font-family: var(--font-data); font-size: 13px; }
 .primary { color: var(--text-primary) !important; font-weight: 500; }
 .empty { text-align: center; padding: 40px 20px !important; color: var(--text-muted); }
 
@@ -96,24 +92,23 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 10px;
-  border-radius: 12px;
-  font-size: 11px;
+  border-radius: 3px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.3px;
 }
 
 .badgeCreate {
-  background: rgba(63, 185, 80, 0.15);
+  background: rgba(34, 105, 74, 0.15);
   color: var(--status-success);
 }
 
 .badgeUpdate {
-  background: rgba(88, 166, 255, 0.15);
+  background: rgba(38, 94, 156, 0.15);
   color: var(--status-info);
 }
 
 .badgeDelete {
-  background: rgba(248, 81, 73, 0.15);
+  background: rgba(179, 51, 31, 0.15);
   color: var(--status-danger);
 }
 
@@ -130,7 +125,7 @@
   justify-content: center;
   cursor: pointer;
   transition: all 0.15s;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .expandBtn:hover {
@@ -150,16 +145,14 @@
 .changesTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
   font-family: var(--font-data);
 }
 
 .changesTable th {
   padding: 6px 12px;
   text-align: left;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: 12.5px;
   color: var(--text-muted);
   font-weight: 600;
   border-bottom: 1px solid var(--border-muted);
