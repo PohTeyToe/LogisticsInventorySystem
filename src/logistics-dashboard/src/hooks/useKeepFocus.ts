@@ -12,8 +12,12 @@ export function useKeepFocus(area: RefObject<HTMLElement | null>, next: string[]
     const element = area.current;
     if (!element) return;
     const enter = (e: FocusEvent) => { last.current = e.target as Element; };
-    // Someone who leaves by hand is let go. An element that is taken away is not left by hand.
-    const leave = (e: FocusEvent) => { if (usable(e.target as Element) && !element.contains(e.relatedTarget as Node | null)) last.current = null; };
+    // Someone who leaves by hand is let go. A browser also says so for an element that is just being taken away, and only a
+    // moment later it is clear which of the two it was.
+    const leave = (e: FocusEvent) => {
+      const left = e.target as Element;
+      queueMicrotask(() => { if (last.current === left && usable(left) && document.activeElement !== left) last.current = null; });
+    };
     element.addEventListener('focusin', enter);
     element.addEventListener('focusout', leave);
     return () => { element.removeEventListener('focusin', enter); element.removeEventListener('focusout', leave); };

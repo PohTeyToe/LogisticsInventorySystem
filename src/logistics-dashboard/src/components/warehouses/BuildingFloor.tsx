@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDashboardOrders } from '../../hooks/queries/useDashboardQueries';
 import { useAllInventoryItems } from '../../hooks/queries/useInventoryQueries';
@@ -23,7 +23,7 @@ const LABEL = { width: 668, height: 118 };
 const TITLE = { share: 0.42, height: 168 };
 const n = (value: number) => value.toLocaleString();
 
-/** After a move the button that was pressed is for the next product, so the focus goes to the one that takes the move back. */
+/** Where the focus goes when the button that had it is gone. */
 const NEXT = ['[data-back]', '[data-move]'];
 
 interface Moved { item: InventoryItem; from: Warehouse; to: Warehouse }
@@ -65,6 +65,8 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
   const busy = useRef(false); // The page shows only a moment later that a move is on its way.
   const area = useRef<HTMLElement>(null);
   useKeepFocus(area, NEXT);
+  // The Move button is for the next product now, and a second press must not send that away too.
+  useEffect(() => { if (moved && document.activeElement?.matches('[data-move]')) area.current?.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true }); }, [moved]);
   const move = async (item: InventoryItem | undefined, from: Warehouse, destination: Warehouse | undefined) => {
     if (!item || !destination || from.id === destination.id || busy.current) return;
     setProblem('');
@@ -141,10 +143,11 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
               <div key={w.id} data-bay={w.id} className={carried.over === w.id ? styles.over : ''}>
                 <b>{w.name}</b>
                 <span>{full(w).label}{carried.over === w.id && ` → ${full(w, inHand.quantity).label}`}</span>
+                {carried.over === w.id && <i><Piece sku={inHand.sku} width={44} />+{n(inHand.quantity)}</i>}
               </div>
             ))}
           </div>
-          <div className={`${styles.hand} ${carried.over ? styles.small : ''}`} style={{ transform: `translate(${carried.x}px, ${carried.y}px)` }}>
+          <div className={`${styles.hand} ${carried.over ? styles.down : ''}`} style={{ transform: `translate(${carried.x}px, ${carried.y}px)` }}>
             {[0, 1, 2].map((i) => <Piece key={i} sku={inHand.sku} width={52} />)}
             <b>{n(inHand.quantity)}</b>
           </div>

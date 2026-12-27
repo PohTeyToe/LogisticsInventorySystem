@@ -31,13 +31,14 @@
 /* The other buildings come to the top of the window while a stack is in the hand. */
 /* It covers the strip and the bar, which nobody needs with a stack in the hand, and ends where the page title begins. */
 .bays { position: fixed; z-index: 1300; inset: 0 0 auto; display: flex; gap: 8px; height: calc(var(--strip-height) + var(--header-height) + 2px); min-height: 92px; padding: 8px; background: var(--ink); color: var(--paper); }
-.bays div { flex: 1; display: grid; align-content: center; gap: 3px; min-width: 104px; padding: 4px 14px; border: 2px dashed var(--paper); border-radius: 4px; }
+.bays div { position: relative; flex: 1; display: grid; align-content: center; gap: 3px; min-width: 104px; padding: 4px 14px; border: 2px dashed var(--paper); border-radius: 4px; }
 .bays b { font-size: 18px; line-height: 1.05; font-weight: 740; letter-spacing: -0.015em; }
 .bays span { font-size: 14px; line-height: 1.2; }
 .bays .over { border-style: solid; background: var(--paper); color: var(--ink); }
 /* Hangs from the pointer, beside the words of a building and not on them. */
 .hand { position: fixed; z-index: 1301; left: 10px; top: 14px; display: grid; justify-items: center; pointer-events: none; }
-.small svg { width: 30px; height: auto; }
+.down { display: none; } /* The building shows it. */
+.bays i { position: absolute; right: 14px; top: 50%; display: grid; justify-items: center; gap: 3px; transform: translateY(-50%); font-size: 15px; font-style: normal; font-weight: 760; }
 .hand svg + svg { margin-top: -2px; }
 .hand b { margin-top: 3px; padding: 1px 7px; border-radius: 2px; background: var(--ink); color: var(--paper); font-size: 15px; }
 
@@ -51,4 +52,4 @@
   .label dl div + div { border-top: 0; border-left: 1px solid var(--ink); }
   .move select, .move button { height: 46px; font-size: 16px; }
 }
-@media (max-width: 719px) { .building { margin-inline: -12px; border-inline: 0; } .scene { height: 380px; } .bays div { padding: 4px 8px; } .bays b { font-size: 14px; } .bays span { font-size: 13px; } .hand { top: 26px; } }
+@media (max-width: 719px) { .building { margin-inline: -12px; border-inline: 0; } .scene { height: 380px; } .bays div { padding: 4px 8px; } .bays i { display: none; } .bays b { font-size: 14px; } .bays span { font-size: 13px; } .hand { top: 26px; } }
