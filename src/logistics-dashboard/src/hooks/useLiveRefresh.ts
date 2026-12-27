@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { refreshSoon } from './queries/stockWrites';
 import { useSignalRContext } from './useSignalRContext';
 
 /** Reads again what a live update has changed. One place at a time listens: the Dashboard, or else the layout of the other pages. */
@@ -9,18 +10,8 @@ export function useLiveRefresh(enabled = true) {
 
   useEffect(() => {
     if (!enabled) return;
-    const changed = new Set<string>();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // Read once, after the last event: a delivery sends one event per order line, and all users share the API's rate limit.
-    // The timer outlives the page, because the next page can show the same views.
-    const refresh = (...views: string[]) => {
-      views.forEach((view) => changed.add(view));
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        changed.forEach((view) => queryClient.invalidateQueries({ queryKey: [view] }));
-        changed.clear();
-      }, 500);
-    };
+    // Once, after the last event: a delivery sends one event per order line, and all users share the API's rate limit.
+    const refresh = (...views: string[]) => refreshSoon(queryClient, views);
     const unsubs = [
       on('InventoryUpdated', () => refresh('reports', 'inventory', 'warehouses')),
       on('StockMovementCreated', () => refresh('stockMovements', 'reports', 'inventory')),

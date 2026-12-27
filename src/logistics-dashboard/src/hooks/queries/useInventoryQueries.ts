@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getInventory, getInventoryItem, getLowStockItems, createInventoryItem, updateInventoryItem } from '../../api/inventory';
 import { fetchAllPages } from '../../api/fetchAllPages';
 import type { CreateInventoryItemRequest, InventoryItem, PaginatedResponse, UpdateInventoryItemRequest } from '../../types';
-import { checkedList, stockWrite } from './stockWrites';
+import { checkedList, readBetweenWrites, stockWrite } from './stockWrites';
 
 export const inventoryKeys = {
   all: ['inventory'] as const,
@@ -32,13 +32,14 @@ export function useInventoryItem(id: number) {
 
 /** Every item, read page by page. `complete` is false when the list kept changing and some may be missing. */
 export function useAllInventoryItems(refreshMs = 0, enabled = true) {
+  const queryClient = useQueryClient();
   return useQuery({
     enabled,
     queryKey: [...inventoryKeys.all, 'all-items'] as const,
-    queryFn: ({ signal }) => fetchAllPages((page, pageSize) => {
+    queryFn: ({ signal }) => readBetweenWrites(queryClient, () => fetchAllPages((page, pageSize) => {
       signal.throwIfAborted(); // Leaving the page or refreshing stops the remaining requests.
       return getInventory(page, pageSize);
-    }),
+    })),
     refetchInterval: refreshMs || false,
   });
 }

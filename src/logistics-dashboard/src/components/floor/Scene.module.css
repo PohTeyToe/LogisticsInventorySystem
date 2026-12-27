@@ -69,13 +69,25 @@
 /* Stays in sight while its stacks scroll by. */
 .group span { position: sticky; left: 14px; display: inline-block; }
 
-.grip { position: absolute; left: 50%; z-index: 2; width: 52px; height: 48px; margin: -40px 0 0 -26px; display: grid; place-items: center; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; animation: fade 0.3s 1.1s backwards; }
+.grip { position: absolute; left: 50%; z-index: 2; width: 52px; height: 48px; margin: -40px 0 0 -26px; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: fade 0.3s 1.1s backwards; }
 .stack > .grip { pointer-events: auto; }
+/* Until a finger has rested on it, a swipe over it scrolls the page. */
+.pull { cursor: ns-resize; touch-action: auto; }
+.held i { transform: scale(1.18); }
 .grip i { display: grid; place-items: center; min-width: 30px; min-height: 24px; padding: 3px 6px; border-radius: 2px; background: var(--text-primary); color: var(--bg-card); font: 750 14px/16px var(--font-ui); transition: transform 0.15s; }
 .grip i::after { content: ''; position: absolute; left: 50%; top: 35px; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--text-primary); border-bottom: 0; }
 .grip:hover i, .grip:active i { transform: scale(1.12); }
 .grip:focus-visible { outline: none; }
 .grip:focus-visible i { outline: 3px solid var(--status-info); outline-offset: 2px; }
+
+/* What a delivery has just put on a stack, while the pieces land. */
+.arrived { position: absolute; left: 50%; z-index: 7; margin-top: -76px; padding: 5px 10px 6px; border-radius: 3px; background: var(--ink); color: var(--reorder); font-size: 16px; line-height: 1.1; font-weight: 780; white-space: nowrap; transform: translateX(-50%); animation: arrive 4.6s both; }
+@keyframes arrive {
+  0% { opacity: 0; transform: translate(-50%, 26px) scale(0.7); }
+  7% { opacity: 1; transform: translate(-50%, -5px) scale(1.06); }
+  11%, 86% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -10px); }
+}
 
 .rack { position: absolute; display: flex; flex-direction: column; justify-content: flex-end; border: 0; padding: 0; background: none; color: var(--ink); font: 550 13px/1.25 var(--font-ui); text-align: left; cursor: pointer; }
 .rack svg { display: block; width: 100%; }

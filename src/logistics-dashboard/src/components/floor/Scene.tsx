@@ -13,12 +13,17 @@ interface SceneProps {
   /** Which of them are here already. All of them when it is left out. */
   present?: Set<number>;
   selectedId?: number;
-  draggingId?: number;
+  /** The stack that is being pulled, and the units it had without that. */
+  pulled?: { id: number; stock: number };
+  /** Units that a delivery has just put on a stack. */
+  arrived?: { id: number; units: number };
   onSelect?: (id: number) => void;
-  /** The stack is being pulled to this many units. */
-  onPull?: (id: number, quantity: number) => void;
-  /** Let go at this many units. */
-  onRelease?: (id: number, quantity: number) => void;
+  /** The stack is being pulled, so far by this many units. */
+  onPull?: (id: number, by: number) => void;
+  /** Let go after this many units. None when it was given up. */
+  onRelease?: (id: number, by: number) => void;
+  /** Someone swiped over the handle, or did not hold it first. */
+  onMiss?: () => void;
   /** Tells how many units a stack shows while its pieces come and go one by one. */
   onCount?: (id: number, quantity: number) => void;
   /** The whole stack is picked up to be carried away, instead of pulled up and down. */
@@ -36,6 +41,11 @@ interface SceneProps {
 const GAP = 24;
 const COUNT = 26;
 const REST = 148;
+/** A finger has to rest on the handle this long before it pulls, and stay within this many pixels. */
+const HOLD_MS = 130;
+const SLIP = 9;
+/** A pull starts when it has gone this far, and more up or down than aside. */
+const CLEAR = 4;
 
 type Sizes = { names: number; caption: number; map: number; pad: number; tail: number; least: number };
 const WIDE: Sizes = { names: 118, caption: 26, map: 0, pad: 28, tail: 116, least: 25 };
@@ -96,7 +106,7 @@ function useEdge(width: number) {
   return { ref, strike };
 }
 
-interface StackProps extends Pick<SceneProps, 'onSelect' | 'onPull' | 'onRelease' | 'onCount' | 'onLift'> {
+interface StackProps extends Pick<SceneProps, 'onSelect' | 'onPull' | 'onRelease' | 'onMiss' | 'onCount' | 'onLift'> {
   item: SceneItem;
   x: number;
   width: number;
@@ -107,6 +117,9 @@ interface StackProps extends Pick<SceneProps, 'onSelect' | 'onPull' | 'onRelease
   nameTop: number;
   selected: boolean;
   dragging: boolean;
+  /** Its units without the pull. */
+  stock: number;
+  arrived?: number;
   /** One stack takes the Tab key. The arrows go on from there. */
   reachable: boolean;
   onStep: (from: number, by: number) => void;
@@ -115,7 +128,7 @@ interface StackProps extends Pick<SceneProps, 'onSelect' | 'onPull' | 'onRelease
 }
 
 const Stack = memo(function Stack({
-  item, x, width, line, floor, order, narrow, nameTop, selected, dragging, reachable, onStep, layer, strike, onSelect, onPull, onRelease, onCount, onLift,
+  item, x, width, line, floor, order, narrow, nameTop, selected, dragging, stock, arrived, reachable, onStep, layer, strike, onSelect, onPull, onRelease, onMiss, onCount, onLift,
 }: StackProps) {
   const [shown, setShown] = useState(item.quantity);
   const [falls] = useState(() => !landed.has(item.sku));
@@ -169,36 +182,75 @@ const Stack = memo(function Stack({
   const low = isLow({ quantity: shown, reorderLevel: item.reorderLevel });
   const incoming = levels(item.incoming, item.reorderLevel) * line;
 
-  // What was asked for last. Keys can repeat faster than the page is drawn, and the pause after them ends later than it.
-  const latest = useRef(item.quantity);
-  const release = useRef(onRelease);
-  useLayoutEffect(() => { latest.current = item.quantity; }, [item.quantity]);
-  useLayoutEffect(() => { release.current = onRelease; });
+  // A pull is counted in units from where it began, not to a count, because the count can change under it: somewhere else
+  // someone takes a unit too, and then both have to stand. Keys can repeat faster than the page is drawn.
+  const pull = useRef<{ by: number; x: number; y: number; live: boolean } | null>(null);
+  const [held, setHeld] = useState(false);
   const typed = useRef(0);
-  const pull = useRef<{ y: number; quantity: number } | null>(null);
-  const letGo = () => { if (pull.current) { pull.current = null; release.current?.(item.id, latest.current); } };
+  const hold = useRef(0);
+  const now = useRef({ stock, onRelease, onPull });
+  useLayoutEffect(() => { now.current = { stock, onRelease, onPull }; });
+  const pullBy = (by: number) => {
+    if (!pull.current) return;
+    pull.current.by = Math.max(-now.current.stock, by);
+    now.current.onPull?.(item.id, pull.current.by);
+  };
+  const end = useCallback((keep: boolean) => {
+    clearTimeout(typed.current);
+    clearTimeout(hold.current);
+    const last = pull.current;
+    pull.current = null;
+    setHeld(false);
+    if (last?.live) now.current.onRelease?.(item.id, keep ? last.by : 0);
+  }, [item.id]);
+
   const grab = (e: PointerEvent) => {
     if (e.button !== 0) return;
     if (onLift) { onLift(item.id, e); return; }
-    e.currentTarget.setPointerCapture(e.pointerId);
-    pull.current = { y: e.clientY, quantity: item.quantity };
+    end(true); // What the keys had asked for until now.
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    pull.current = { by: 0, x: e.clientX, y: e.clientY, live: false };
+    if (e.pointerType === 'touch') hold.current = window.setTimeout(() => setHeld(true), HOLD_MS);
+    else setHeld(true);
   };
   const drag = (e: PointerEvent) => {
-    if (!pull.current) return;
-    const perPixel = Math.max(item.reorderLevel, 1) / line;
-    latest.current = Math.max(0, Math.round(pull.current.quantity - (e.clientY - pull.current.y) * perPixel));
-    onPull?.(item.id, latest.current);
+    const start = pull.current;
+    if (!start) return;
+    const down = e.clientY - start.y;
+    const aside = Math.abs(e.clientX - start.x);
+    if (!start.live) {
+      if (!held) { if (Math.hypot(down, aside) > SLIP) { end(false); onMiss?.(); } return; }
+      if (Math.abs(down) < CLEAR || Math.abs(down) < aside) return;
+      start.live = true;
+    }
+    pullBy(Math.round((-down * Math.max(item.reorderLevel, 1)) / line));
   };
   const press = (e: KeyboardEvent) => {
     const step = unitsPerPiece(item.sku, item.reorderLevel, width, line);
-    const by = { ArrowDown: -1, ArrowLeft: -1, ArrowUp: 1, ArrowRight: 1, PageDown: -step * 3, PageUp: step * 3, Home: -item.quantity }[e.key];
+    const by = { ArrowDown: -1, ArrowLeft: -1, ArrowUp: 1, ArrowRight: 1, PageDown: -step * 3, PageUp: step * 3, Home: -Infinity }[e.key];
     if (by === undefined) return;
     e.preventDefault();
-    latest.current = Math.max(0, latest.current + by);
-    onPull?.(item.id, latest.current);
+    pull.current ??= { by: 0, x: 0, y: 0, live: true };
+    pullBy(pull.current.by + by);
     clearTimeout(typed.current);
-    typed.current = window.setTimeout(() => release.current?.(item.id, latest.current), 700);
+    typed.current = window.setTimeout(() => end(true), 700);
   };
+  // Escape gives a pull up, wherever the focus is.
+  useEffect(() => {
+    if (!dragging) return;
+    const leave = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
+    window.addEventListener('keydown', leave, true);
+    return () => window.removeEventListener('keydown', leave, true);
+  }, [dragging, end]);
+  // A finger that is held on the handle pulls it. One that goes over it scrolls the page, as anywhere else.
+  const grip = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const element = grip.current;
+    if (!element || !held) return;
+    const stay = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    element.addEventListener('touchmove', stay, { passive: false });
+    return () => element.removeEventListener('touchmove', stay);
+  }, [held]);
 
   const gripTop = Math.max(floor - drawn.height, 44);
   return (
@@ -239,12 +291,14 @@ const Stack = memo(function Stack({
       />
       <span className={styles.count} style={{ top: floor + 5 }} aria-hidden="true">{shown.toLocaleString()}</span>
       <span className={styles.name} style={{ top: nameTop }} aria-hidden="true">{item.name}</span>
+      {arrived !== undefined && <span className={styles.arrived} style={{ top: gripTop }} aria-hidden="true">+{arrived.toLocaleString()} delivered</span>}
       {selected && onLift && (
         <span className={styles.grip} style={{ top: gripTop }} onPointerDown={grab} aria-hidden="true"><i><Move size={16} strokeWidth={2.6} /></i></span>
       )}
       {selected && onPull && (
         <span
-          className={styles.grip}
+          ref={grip}
+          className={`${styles.grip} ${styles.pull} ${held ? styles.held : ''}`}
           style={{ top: gripTop }}
           role="slider"
           tabIndex={0}
@@ -255,8 +309,9 @@ const Stack = memo(function Stack({
           aria-valuenow={item.quantity}
           onPointerDown={grab}
           onPointerMove={drag}
-          onPointerUp={letGo}
-          onPointerCancel={letGo}
+          onPointerUp={() => end(true)}
+          onPointerCancel={() => end(false)}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={press}
         >
           <i>{dragging ? item.quantity.toLocaleString() : <ArrowUpDown size={16} strokeWidth={2.6} aria-hidden="true" />}</i>
@@ -288,7 +343,7 @@ function FloorMap({ items, places, full, view, scroller }: {
 
 /** Products as stacks on one floor. All stacks share one scale: how often the stock covers the reorder level. */
 export default function Scene({
-  items, groups, present, selectedId, draggingId, onSelect, onPull, onRelease, onCount, onLift, rest, headroom = 150, title, label, narrow = false,
+  items, groups, present, selectedId, pulled, arrived, onSelect, onPull, onRelease, onMiss, onCount, onLift, rest, headroom = 150, title, label, narrow = false,
 }: SceneProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -402,7 +457,9 @@ export default function Scene({
               narrow={narrow}
               nameTop={nameTop}
               selected={item.id === selectedId}
-              dragging={item.id === draggingId}
+              dragging={item.id === pulled?.id}
+              stock={item.id === pulled?.id ? pulled.stock : item.quantity}
+              arrived={item.id === arrived?.id ? arrived.units : undefined}
               reachable={selectedId === undefined || !places.has(selectedId) || item.id === selectedId}
               onStep={step}
               layer={layer}
@@ -410,6 +467,7 @@ export default function Scene({
               onSelect={onSelect}
               onPull={onPull}
               onRelease={onRelease}
+              onMiss={onMiss}
               onCount={onCount}
               onLift={onLift}
             />

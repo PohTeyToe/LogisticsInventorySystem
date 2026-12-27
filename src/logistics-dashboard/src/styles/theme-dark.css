@@ -1,8 +1,20 @@
-/* The night shift: the lights are off, and the yellow stays. */
+/* The night shift: the lights are off. The yellow stays, a little lower. */
 [data-theme="dark"] {
   color-scheme: dark;
 
   --concrete: #232628;
+  --reorder: #e2b01f;
+
+  --label-paper: #2c3032;
+  --label-ink: #f3f3ee;
+  --label-soft: #c5c9c7;
+  --label-faint: #a0a6a6;
+  --label-line: #4a5054;
+  --label-shade: #3a3f42;
+  --label-alarm: #ff8f78;
+  --press: #e2b01f;
+  --press-hover: #f0c23c;
+  --on-press: #17181a;
 
   --bg-deep: #1a1c1d;
   --bg-surface: #1a1c1d;

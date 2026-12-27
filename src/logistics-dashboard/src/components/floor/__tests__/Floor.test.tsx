@@ -1,39 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import client from '../../../api/client'
-import { forgetCopy, sampleAdapter } from '../../../sample/adapter'
+import { sampleAdapter } from '../../../sample/adapter'
 import type { InventoryItem } from '../../../types'
-import Floor from '../Floor'
-import { landed } from '../stack'
-
-// The whole way through takes a while on a busy machine.
-vi.setConfig({ testTimeout: 30_000 })
-configure({ asyncUtilTimeout: 6_000 })
-
-const COPY = 'logistics-sample-copy'
-
-const show = () => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter><Floor /></MemoryRouter>
-  </QueryClientProvider>,
-)
-const press = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
-const label = () => within(screen.getByRole('region', { name: 'Chosen product' }))
-const inStock = () => label().getByText('In stock').nextElementSibling!.textContent
-// By attribute: looking for a role among hundreds of drawn pieces takes seconds here.
-const part = (name: string) => document.querySelector<HTMLElement>(`section [aria-label^="${name}"]`)!
-const stack = (name: string) => part(name).closest<HTMLElement>('[data-stack]')!
-const onFloor = (name: string) => stack(name).querySelector('[class*="count"]')!.textContent
-
-beforeEach(() => {
-  localStorage.clear()
-  forgetCopy()
-  landed.clear()
-  client.defaults.adapter = sampleAdapter
-})
-afterEach(cleanup)
+import { COPY, inStock, label, onFloor, part, pause, press, show, stack, stored } from './onTheFloor'
 
 describe('Keep every stack out of the yellow', () => {
   it('goes from taking units to the refilled stack, and counts the same everywhere', async () => {
@@ -68,20 +38,40 @@ describe('Keep every stack out of the yellow', () => {
     expect(stack('Shipping Label Roll').querySelector('[class*="incoming"]')).not.toBeInTheDocument()
   })
 
-  it('can be pulled with the keys, and saves what was taken', async () => {
+  it('places one order for two taps, also while the list of orders is slow', async () => {
     show()
-    await waitFor(() => expect(part('Units of Shipping Label Roll 4x6')).toBeInTheDocument())
-    const handle = part('Units of Shipping Label Roll 4x6')
-    for (let i = 0; i < 5; i++) fireEvent.keyDown(handle, { key: 'ArrowDown' })
-    expect(handle).toHaveAttribute('role', 'slider')
-    expect(handle).toHaveAttribute('aria-valuenow', '7')
-    await waitFor(() => {
-      // One movement for all presses in a row, unless this machine is slower than the pause after them.
-      const { movements } = JSON.parse(localStorage.getItem(COPY)!) as { movements: { id: number; itemSKU: string; type: string; quantity: number }[] }
-      const taken = movements.filter((m) => m.id >= 1000)
-      expect(taken.every((m) => m.itemSKU === 'LBL-SHP-024' && m.type === 'OUT')).toBe(true)
-      expect(taken.reduce((sum, m) => sum + m.quantity, 0)).toBe(5)
-    })
+    await press(/^Take 4 down to the yellow/)
+    const order = await screen.findByRole('button', { name: 'Order 8' })
+    await waitFor(() => expect(order).toHaveAttribute('aria-disabled', 'false'))
+    const orders = () => stored(true).orders.length as number
+    const before = orders()
+    client.defaults.adapter = async (config) => {
+      if (config.method === 'get') await pause(2_000)
+      return sampleAdapter(config)
+    }
+    order.click()
+    order.click() // Before the page is drawn again.
+    await waitFor(() => expect(orders()).toBe(before + 1))
+    // The next step is there without waiting for the list, and has the focus of the button before it.
+    order.click()
+    expect(await screen.findByRole('button', { name: 'Approve the order' })).toBeInTheDocument()
+    await pause(300)
+    expect(orders()).toBe(before + 1)
+  })
+
+  it('keeps the focus on the next step, from taking units to the delivery', async () => {
+    show()
+    const go = async (name: RegExp) => { const button = await screen.findByRole('button', { name }); button.focus(); fireEvent.click(button) }
+    await go(/^Take 4 down to the yellow/)
+    expect(document.activeElement).toHaveTextContent('Order 8')
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-disabled', 'false'))
+    fireEvent.click(document.activeElement!)
+    for (const next of ['Approve the order', 'Mark as shipped', 'Receive the delivery']) {
+      await waitFor(() => expect(document.activeElement).toHaveTextContent(next))
+      fireEvent.click(document.activeElement!)
+    }
+    expect(await screen.findByText('+8 delivered', { selector: 'p b' })).toBeInTheDocument()
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('+8 delivered'))
   })
 
   it('reads again once after many presses, because the API counts every request', async () => {
@@ -118,7 +108,7 @@ describe('A floor with 300 products', () => {
     const copy = JSON.parse(localStorage.getItem(COPY)!)
     const [sample] = copy.items
     for (let i = 0; copy.items.length < 300; i++) {
-      copy.items.push({ ...sample, id: 5000 + i, sku: `MAD-UP-${i}`, name: `Made up ${i}`, quantity: 60 + i, reorderLevel: 10, warehouseName: i % 2 ? 'Hazmat Bay' : 'Cold Storage Unit' })
+      copy.items.push({ ...sample, id: 5000 + i, sku: `MAD-UP-${i}`, name: `Made up ${i}`, quantity: 60 + i, reorderLevel: 10, warehouseId: copy.warehouses.find((w: { name: string }) => w.name === (i % 2 ? 'Hazmat Bay' : 'Cold Storage Unit')).id })
     }
     localStorage.setItem(COPY, JSON.stringify(copy))
   })

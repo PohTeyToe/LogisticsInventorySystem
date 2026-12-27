@@ -16,7 +16,7 @@
   --on-reorder: #17181a;
   --concrete: #e4e7e4;
 
-  /* Printed things: labels, slips and the roll. Paper stays white and ink stays black, also when the lights are off. */
+  /* Printed things: labels, slips and the roll. Paper stays white and ink stays black, also when the lights are off, except for the label on the floor. */
   --ink: #17181a;
   --ink-soft: #474b4c;
   --ink-faint: #62676a;
@@ -24,6 +24,19 @@
   --paper-shade: #e9ece8;
   --paper-line: #d6dad5;
   --paper-alarm: #a52c19;
+
+  /* The label of a product and what is printed from it. */
+  --label-paper: #ffffff;
+  --label-ink: #17181a;
+  --label-soft: #474b4c;
+  --label-faint: #62676a;
+  --label-line: #d6dad5;
+  --label-shade: #e9ece8;
+  --label-alarm: #a52c19;
+  /* The one button that fills a stack again, in the colours of the floor it is for. */
+  --press: #17181a;
+  --press-hover: #35383a;
+  --on-press: #ffc60a;
 
   --shade: rgba(23, 24, 26, 0.55);
   --lift: 5px 5px 0 rgba(23, 24, 26, 0.18);
