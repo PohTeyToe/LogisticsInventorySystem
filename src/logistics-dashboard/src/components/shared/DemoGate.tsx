@@ -97,7 +97,7 @@ function Waking({ mayStart }: { mayStart: boolean }) {
   const groups = useMemo(() => arrange(STOCK, 'warehouse', narrow), [narrow]);
 
   return (
-    <Screen scene={<Scene items={STOCK} groups={groups} present={arrived} selectedId={latest?.id} narrow={narrow} headroom={stacked ? 300 : 230} />}>
+    <Screen scene={<Scene items={STOCK} groups={groups} present={arrived} selectedId={latest?.id} narrow={narrow} headroom={narrow ? 350 : stacked ? 300 : 230} />}>
       <div role="status">
         <h1 className={styles.title}>{slow ? 'Waking up the demo server' : 'Opening the dashboard'}</h1>
         {slow && (

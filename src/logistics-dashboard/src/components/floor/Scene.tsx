@@ -335,8 +335,9 @@ export default function Scene({
   const [scale, setScale] = useState<{ groups: typeof groups; items: SceneItem[] }>({ groups, items });
   if (scale.groups !== groups || scale.items.length !== items.length) setScale({ groups, items });
   const line = useMemo(() => {
-    if (narrow) return Math.max(34, Math.min(84, floor / 3.3));
     const highest = (list: SceneItem[], orders: number) => Math.max(3.4, ...list.map((i) => levels(i.quantity + i.incoming * orders, i.reorderLevel)));
+    // While the stock is brought in there is text above it. Later, only the low stacks matter on a phone.
+    if (narrow) return Math.max(24, Math.min(84, present ? (floor - headroom) / highest(scale.items, 0) : floor / 3.3));
     const at = (i: SceneItem) => places.get(i.id) ?? 0;
     const left = title ? scale.items.filter((i) => at(i) + width / 2 < size.width * title.share) : [];
     const under = label ? scale.items.filter((i) => at(i) + width > size.width - label.width - 40) : [];
@@ -347,7 +348,7 @@ export default function Scene({
       title && left.length ? (floor - title.height) / highest(left, 1) : Infinity,
       label && under.length ? (floor - label.height) / highest(under, 1) : Infinity,
     ));
-  }, [narrow, floor, headroom, title, label, scale, places, width, size.width]);
+  }, [narrow, present, floor, headroom, title, label, scale, places, width, size.width]);
 
   const neighbours = useRef({ places, onSelect });
   useLayoutEffect(() => { neighbours.current = { places, onSelect }; });

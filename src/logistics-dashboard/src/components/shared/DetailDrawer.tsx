@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import styles from './DetailDrawer.module.css';
 
@@ -40,7 +41,8 @@ export default function DetailDrawer({ open, onClose, children, title, width = 4
     };
   }, [open]);
 
-  return (
+  // On the body, or a page with layers of its own could cover it.
+  return createPortal(
     <div className={`${styles.wrapper} ${open ? styles.open : ''}`}>
       <div className={styles.overlay} onClick={onClose} />
       <aside ref={drawer} className={styles.drawer} style={{ width }} role="dialog" aria-modal="true" aria-labelledby={id} aria-hidden={!open} tabIndex={-1}>
@@ -52,6 +54,7 @@ export default function DetailDrawer({ open, onClose, children, title, width = 4
         </div>
         <div className={styles.content}>{children}</div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
