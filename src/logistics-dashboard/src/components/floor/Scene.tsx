@@ -443,6 +443,8 @@ export default function Scene({
 
   const full = Math.max(total, size.width);
   const wide = full > size.width + 1;
+  // On a short screen the yellow is too thin for the label's two lines.
+  const thin = !narrow && line < 40;
   const atEnd = left >= full - size.width - 8;
   const { ref: edge, strike } = useEdge(full);
 
@@ -469,7 +471,7 @@ export default function Scene({
           <div className={styles.zone} style={{ top: floor - line }} />
           <svg className={styles.edge} style={{ top: floor - line - 40 }} width={full} height={80} aria-hidden="true"><path ref={edge} d={`M0 40H${full}V80H0Z`} /></svg>
           <div className={styles.ground} style={{ top: floor }} />
-          <div className={styles.level} style={{ top: floor - line + 6 }}>Reorder level</div>
+          <div className={`${styles.level} ${thin ? styles.oneLine : ''}`} style={{ top: floor - line + (thin ? (line - 13) / 2 : 6) }}>Reorder level</div>
           {rest && restAt !== undefined && <RackBlock count={rest.count} onOpen={rest.onOpen} style={{ left: restAt, width: REST, bottom: size.height - floor }} />}
           {items.map((item) => (!present || present.has(item.id)) && places.has(item.id) && (
             <Stack
