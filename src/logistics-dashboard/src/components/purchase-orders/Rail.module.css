@@ -14,8 +14,8 @@
 .slip::before { content: ''; position: absolute; left: 50%; top: -25px; width: 26px; height: 32px; margin-left: -13px; border: 2px solid var(--ink); border-radius: 3px 3px 7px 7px; background: linear-gradient(var(--g-steel) 60%, var(--g-steel-dark) 60%); }
 .slip:hover { background: var(--paper-shade); }
 .dragged { opacity: 0.35; }
-.head button { padding: 0; border: 0; background: none; color: inherit; font: 800 20px var(--font-ui); letter-spacing: -0.03em; cursor: pointer; }
-.head button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.head a { color: inherit; font-size: 20px; font-weight: 800; letter-spacing: -0.03em; text-decoration: none; }
+.head a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .supplier { grid-column: 1 / -1; font-size: 15px; font-weight: 620; overflow-wrap: anywhere; }
 .date { grid-area: 1 / 2; align-self: center; font-size: 13.5px; color: var(--ink-soft); }
 .goods { grid-column: 1 / -1; margin: 7px 0 5px; border-block: 1px dashed var(--ink); }

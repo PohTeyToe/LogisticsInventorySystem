@@ -6,6 +6,7 @@ import Piece from '../floor/Piece';
 import styles from './LowTickets.module.css';
 
 const MOST = 5;
+const units = new Intl.NumberFormat();
 
 /** What to order next, the scarcest first. */
 export default function LowTickets({ alerts }: { alerts: LowStockAlert[] }) {
@@ -19,7 +20,7 @@ export default function LowTickets({ alerts }: { alerts: LowStockAlert[] }) {
             <b>{item.name}</b>
             <span>{item.sku}, {item.warehouseName}</span>
           </div>
-          <p><strong>{item.currentQuantity.toLocaleString()}</strong> left, reorder at {item.reorderLevel.toLocaleString()}</p>
+          <p><strong>{units.format(item.currentQuantity)}</strong> left, reorder at {units.format(item.reorderLevel)}</p>
           <div className={styles.actions}>
             <Button variant="primary" onClick={() => navigate(`/purchase-orders?item=${item.itemId}&quantity=${Math.max(1, item.reorderLevel - item.currentQuantity)}`)}>
               <ShoppingCart size={15} aria-hidden="true" /> Create PO

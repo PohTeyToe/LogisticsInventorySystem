@@ -118,7 +118,7 @@ export default function Inventory() {
     const found = rows
       .filter((i) => (!needsAll || !term || `${i.name}\n${i.sku}`.toLowerCase().includes(term)) && (!filters.low || isLow(i))
         && (!filters.warehouse || i.warehouseName === filters.warehouse) && (!filters.category || i.categoryName === filters.category))
-      .sort((a, b) => COMPARE[order.by](a, b) * (order.down ? -1 : 1) || COMPARE.name(a, b));
+      .sort((a, b) => COMPARE[order.by](a, b) * (order.down ? -1 : 1)); // Equal ones stay in the order of the API, by name.
     return { items: found.slice((page - 1) * pageSize, page * pageSize), totalCount: found.length };
   }, [needsAll, onePage, paged.data, all.data, search, filters, order, page, pageSize]);
   const { data: lowStock } = useDashboardLowStock();

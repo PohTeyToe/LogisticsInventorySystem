@@ -1,42 +1,58 @@
 import { test, expect } from '@playwright/test';
 
-const sidebarLinks = [
-  { label: 'Dashboard', path: '/', heading: /dashboard/i },
-  { label: 'Reports', path: '/reports', heading: /reports/i },
-  { label: 'Analytics', path: '/analytics', heading: /analytics/i },
-  { label: 'Items', path: '/inventory', heading: /inventory/i },
-  { label: 'Categories', path: '/categories', heading: /categories/i },
-  { label: 'Warehouses', path: '/warehouses', heading: /warehouses/i },
-  { label: 'Suppliers', path: '/suppliers', heading: /suppliers/i },
-  { label: 'Purchase Orders', path: '/purchase-orders', heading: /purchase orders/i },
-  { label: 'Stock Movements', path: '/stock-movements', heading: /stock movements/i },
-  { label: 'CSV Import', path: '/import', heading: /import/i },
-  { label: 'Settings', path: '/settings', heading: /settings/i },
+const links = [
+  { label: 'Dashboard', path: '/', heading: 'Operations Dashboard' },
+  { label: 'Items', path: '/inventory', heading: 'Inventory Items' },
+  { label: 'Stock Movements', path: '/stock-movements', heading: 'Stock Movements' },
+  { label: 'Purchase Orders', path: '/purchase-orders', heading: 'Purchase Orders' },
+  { label: 'Suppliers', path: '/suppliers', heading: 'Suppliers' },
+  { label: 'Warehouses', path: '/warehouses', heading: 'Warehouses' },
+  { label: 'Reports', path: '/reports', heading: 'Reports', more: true },
+  { label: 'Analytics', path: '/analytics', heading: 'Analytics', more: true },
+  { label: 'Categories', path: '/categories', heading: 'Categories', more: true },
+  { label: 'CSV Import', path: '/import', heading: 'CSV Import', more: true },
+  { label: 'Audit Log', path: '/audit-log', heading: 'Audit Log', more: true },
+  { label: 'Settings', path: '/settings', heading: 'Settings', more: true },
 ];
 
-test.describe('Sidebar Navigation', () => {
-  test('all sidebar links navigate to correct pages', async ({ page }) => {
+test.describe('Navigation', () => {
+  test('all links in the bar and under More lead to their pages', async ({ page }) => {
     await page.goto('/');
-    await page.waitForLoadState('networkidle');
-
-    for (const link of sidebarLinks) {
-      const nav = page.locator('aside[aria-label="Main navigation"] nav');
-      await nav.getByText(link.label, { exact: true }).click();
+    const nav = page.getByRole('navigation', { name: 'Site navigation' });
+    for (const link of links) {
+      if (link.more) await nav.getByText('More', { exact: true }).click();
+      await nav.getByRole('link', { name: link.label }).click();
       await page.waitForURL(`**${link.path}`, { timeout: 10_000 });
-      await page.waitForLoadState('networkidle');
-      // Page should have some content — not a blank page
+      await expect(page.getByRole('heading', { name: link.heading, exact: true, level: 1 })).toBeAttached();
+      await expect(page.getByRole('button', { name: /^Notifications/ })).toBeVisible();
       await expect(page.locator('main')).toBeVisible();
     }
   });
 
-  test('unknown routes show not-found page', async ({ page }) => {
-    await page.goto('/nonexistent-route');
-    await page.waitForLoadState('networkidle');
-    await expect(page.getByText('Page not found')).toBeVisible({ timeout: 10_000 });
+  test('on a phone the menu has every page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.getByRole('dialog', { name: 'Menu' });
+    for (const { label } of links) await expect(menu.getByRole('link', { name: label })).toBeVisible();
+    await menu.getByRole('link', { name: 'Suppliers' }).click();
+    await expect(page.getByRole('heading', { name: 'Suppliers', level: 1 })).toBeVisible();
   });
 
-  test('sidebar brand is visible', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByText('LogisticsPulse')).toBeVisible();
+  test('unknown routes show not-found page', async ({ page }) => {
+    await page.goto('/nonexistent-route');
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('link', { name: 'Back to Dashboard' }).click();
+    await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
+  });
+
+  test('no page is wider than a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const { path } of links) {
+      await page.goto(path);
+      await expect(page.locator('main')).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+    }
   });
 });

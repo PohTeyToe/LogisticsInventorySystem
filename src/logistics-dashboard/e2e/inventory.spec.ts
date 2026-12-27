@@ -29,6 +29,23 @@ test.describe('Inventory Page', () => {
     ).toBeVisible({ timeout: 10_000 });
   });
 
+  test('the scarcest products come first', async ({ page }) => {
+    await expect(page.locator('tbody tr').first()).toContainText('Low Stock', { timeout: 10_000 });
+    await page.getByRole('button', { name: /^In the yellow/ }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(4);
+  });
+
+  test('changes a count in place, and the change is still there after a reload', async ({ page }) => {
+    await page.getByPlaceholder(/search by name or sku/i).fill('FBR-GLS-034');
+    await page.getByRole('button', { name: /^Change quantity of Fiberglass Cloth/ }).click();
+    await page.getByRole('textbox', { name: /^Quantity of Fiberglass Cloth/ }).fill('15');
+    await expect(page.getByText('At the reorder level')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: /Fiberglass Cloth 50in, now 15/ })).toBeVisible();
+    await page.goto('/inventory?search=FBR-GLS-034');
+    await expect(page.locator('tbody tr').first()).toContainText('Low Stock', { timeout: 10_000 });
+  });
+
   test('pagination controls are visible', async ({ page }) => {
     // Wait for table data to load
     const table = page.locator('table');

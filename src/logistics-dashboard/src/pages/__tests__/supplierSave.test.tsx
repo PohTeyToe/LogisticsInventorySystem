@@ -26,7 +26,8 @@ vi.mock('../../api/client', () => {
   }
   return {
     default: {
-      get: async () => {
+      get: async (url: string) => {
+        if (url !== '/api/supplier') return { data: [] } // The orders that are on their way.
         server.reads += 1
         return { data: server.rows }
       },

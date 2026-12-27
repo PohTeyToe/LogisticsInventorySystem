@@ -3,33 +3,41 @@ import { test, expect } from '@playwright/test';
 test.describe('Purchase Orders Page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/purchase-orders');
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('row', { name: /PO-/ }).first()).toBeVisible({ timeout: 15_000 });
   });
 
-  test('page loads and shows heading', async ({ page }) => {
-    await expect(page.getByText(/purchase orders/i).first()).toBeVisible();
+  test('hangs the orders on the rail, each with its goods', async ({ page }) => {
+    await expect(page.getByRole('table', { name: 'Purchase orders' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /PO-/ })).toHaveCount(6);
+    await expect(page.getByRole('row', { name: /SafeGuard/ })).toContainText('N95 Respirator 20-Pack');
   });
 
-  test('table renders with order data', async ({ page }) => {
-    const table = page.locator('table');
-    await expect(table).toBeVisible();
-    // Should have header columns
-    await expect(table.locator('th').first()).toBeVisible();
+  test('the status buttons narrow the rail to one stop', async ({ page }) => {
+    await page.getByRole('button', { name: 'Shipped', exact: true }).click();
+    await expect(page).toHaveURL(/status=Shipped/);
+    await expect(page.getByRole('row', { name: /PO-/ })).toHaveCount(1);
   });
 
-  test('status filter buttons are visible', async ({ page }) => {
-    // The PO page typically has status filter pills
-    const filterArea = page.getByText(/pending/i).or(page.getByText(/all/i));
-    await expect(filterArea.first()).toBeVisible();
+  test('an order moves on with its button and by dragging it', async ({ page }) => {
+    const order = page.getByRole('row', { name: /PackRight/ });
+    await order.getByRole('button', { name: 'Approve' }).click();
+    await expect(order.getByRole('button', { name: 'Ship' })).toBeEnabled({ timeout: 10_000 });
+    await order.dragTo(page.getByRole('rowgroup').nth(3));
+    await expect(order.getByRole('button', { name: 'Deliver' })).toBeVisible({ timeout: 10_000 });
   });
 
-  test('create PO button opens modal', async ({ page }) => {
-    const createBtn = page.getByRole('button', { name: /add|create|new/i });
-    if (await createBtn.isVisible().catch(() => false)) {
-      await createBtn.click();
-      // Modal should appear with supplier selection
-      const modal = page.locator('[class*="modal"], [role="dialog"]');
-      await expect(modal.first()).toBeVisible();
-    }
+  test('create PO button opens the form', async ({ page }) => {
+    await page.getByRole('button', { name: 'Create PO' }).click();
+    const form = page.getByRole('dialog', { name: 'Create Purchase Order' });
+    await expect(form.getByLabel('Supplier')).toBeVisible();
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toBeHidden();
+  });
+
+  test('opens an order', async ({ page }) => {
+    await page.getByRole('link', { name: /^PO-/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'What it brings' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'What it brings' })).toBeHidden();
   });
 });

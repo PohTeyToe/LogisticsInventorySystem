@@ -63,7 +63,9 @@ export default function PurchaseOrders() {
   const setFilter = (status: typeof filter) => setLink(status === 'All' ? {} : { status }, { replace: true });
   const linkedItemId = Number(link.get('item')) || undefined;
   const [createModalOpen, setCreateModalOpen] = useState(linkedItemId !== undefined);
-  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
+  // Which order is open is in the address, so it can be linked to and the back button closes it.
+  const detailOrderId = Number(link.get('order')) || null;
+  const closeDetail = () => setLink((now) => { now.delete('order'); return now; });
   const { toasts, addToast, dismiss } = useToast();
   const queryClient = useQueryClient();
 
@@ -167,7 +169,7 @@ export default function PurchaseOrders() {
               counts={search ? undefined : counts}
               mayAdvance={mayAdvance}
               onAdvance={(order) => void advanceStatus(order.id, order.status)}
-              onOpen={(order) => setDetailOrderId(order.id)}
+              onOpen={(order) => setLink((now) => { now.set('order', String(order.id)); return now; })}
             />
             <Pagination
               page={page} totalPages={totalPages} pageSize={pageSize}
@@ -190,7 +192,7 @@ export default function PurchaseOrders() {
 
         <DetailDrawer
           open={detailOrderId !== null}
-          onClose={() => setDetailOrderId(null)}
+          onClose={closeDetail}
           title={detailOrderId ? orderNumber(detailOrderId) : 'Order Details'}
         >
           {detailOrderId && <PurchaseOrderDetail orderId={detailOrderId} />}

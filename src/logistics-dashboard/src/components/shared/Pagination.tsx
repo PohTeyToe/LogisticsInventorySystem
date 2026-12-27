@@ -35,7 +35,7 @@ export default function Pagination({
           ))}
         </select>
       </span>
-      <div className={styles.pageButtons}>
+      <div className={styles.pageButtons} role="group" aria-label="Pages">
         <button
           className={styles.actionBtn}
           aria-label="Previous page"
@@ -57,7 +57,6 @@ export default function Pagination({
             ) : (
               <button
                 key={p}
-                aria-label={`Page ${p}`}
                 aria-current={p === page ? 'page' : undefined}
                 className={`${styles.pageBtn} ${p === page ? styles.pageBtnActive : ''}`}
                 onClick={() => onPageChange(p)}

@@ -1,0 +1,28 @@
+import { test, expect } from '@playwright/test';
+
+// The page as the public site serves it, but without any server behind it. Run with VITE_DEMO=true.
+test.describe('Without the server', () => {
+  test.skip(process.env.VITE_DEMO !== 'true', 'Only the public site has guests');
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('the floor fills up while the server sleeps, and the visitor can start in the browser', async ({ page }) => {
+    let awake = false;
+    await page.route('**/api/**', (route) => (awake ? route.fulfill({ status: 200, body: '{}' }) : route.abort()));
+    await page.route('**/hubs/**', (route) => route.abort());
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Waking up the demo server' })).toBeVisible();
+    await expect(page.locator('[data-stack]').first()).toBeAttached();
+
+    await page.getByRole('button', { name: 'Start now in this browser' }).click({ timeout: 10_000 });
+    await expect(page.getByText('Saved sample data.')).toBeVisible();
+    await page.getByRole('button', { name: /down to the yellow/ }).click();
+    await expect(page.getByText('5 stacks of 32')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('5 stacks of 32')).toBeVisible();
+
+    await page.goto('/import');
+    await expect(page.getByRole('note')).toContainText('need the live server');
+    awake = true;
+    await expect(page.getByRole('button', { name: /live server is ready/ })).toBeVisible({ timeout: 25_000 });
+  });
+});

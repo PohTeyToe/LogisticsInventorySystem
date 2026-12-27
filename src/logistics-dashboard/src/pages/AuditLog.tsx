@@ -100,17 +100,20 @@ export default function AuditLog() {
       <Header title="Audit Log" />
       <main className={crud.content}>
         <div className={crud.toolbar}>
-          <label className={styles.filter}>Entity Type
-            <select value={entityType} onChange={(e) => handleEntityTypeChange(e.target.value)}>
+          <div className={styles.filter}>
+            <label htmlFor="audit-entity">Entity Type</label>
+            <select id="audit-entity" value={entityType} onChange={(e) => handleEntityTypeChange(e.target.value)}>
               {ENTITY_TYPES.map((t) => <option key={t} value={t}>{t === 'All' ? 'All' : spaced(t)}</option>)}
             </select>
-          </label>
-          <label className={styles.filter}>From
-            <input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} />
-          </label>
-          <label className={styles.filter}>To
-            <input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} />
-          </label>
+          </div>
+          <div className={styles.filter}>
+            <label htmlFor="audit-from">From</label>
+            <input id="audit-from" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} />
+          </div>
+          <div className={styles.filter}>
+            <label htmlFor="audit-to">To</label>
+            <input id="audit-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} />
+          </div>
         </div>
 
         <Card title="Activity History" count={totalCount} noPadding>

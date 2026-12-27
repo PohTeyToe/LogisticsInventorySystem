@@ -152,8 +152,8 @@ describe('Analytics says which movements its figures cover', () => {
     server.movements = makeMovements(51)
     renderPage()
 
-    const row = (await screen.findByText('MOVER')).parentElement!
-    expect([...row.children].map((cell) => cell.textContent)).toEqual(['MOVER', 'Mover', '+17', '-34', '-17', 'Net Out'])
+    const row = (await screen.findByText('Mover')).closest('tr')!
+    expect([...row.children].map((cell) => cell.textContent)).toEqual(['MoverMOVER', '+17', '-34', '-17', 'Net Out'])
   })
 
   it('follows the newest 50 through each refresh', async () => {

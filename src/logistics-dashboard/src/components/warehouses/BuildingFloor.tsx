@@ -69,7 +69,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
   return (
     <section className={styles.building} aria-labelledby="building-title">
       <div className={styles.head}>
-        <h2 id="building-title">{warehouse.name}</h2>
+        <h2 id="building-title">Inside {warehouse.name}</h2>
         <p>
           {query.isPending ? 'Bringing in the stock.' : query.isLoadingError ? 'The stock could not be loaded.' : `${all.length} ${all.length === 1 ? 'product' : 'products'}. ${all.length && others.length ? 'Drag a stack to move it to another building.' : ''}`}
         </p>

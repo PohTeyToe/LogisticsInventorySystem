@@ -11,7 +11,7 @@
 .entry { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 118px minmax(0, 1fr); align-items: center; min-height: 62px; border-top: 1px dashed var(--paper-line); }
 /* The line down the middle that the times stand on. */
 .entry::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--ink); }
-.time { position: relative; grid-area: 1 / 2; justify-self: center; padding: 3px 5px; background: var(--paper); font-size: 13px; line-height: 1.2; font-weight: 600; text-align: center; white-space: nowrap; }
+.time { position: relative; grid-area: 1 / 2; justify-self: center; padding: 3px 5px; background: var(--paper); font-size: 13px; line-height: 1.2; font-weight: 600; text-align: center; }
 .time i { display: block; font-style: normal; font-weight: 450; color: var(--ink-soft); }
 
 .what { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 0; }

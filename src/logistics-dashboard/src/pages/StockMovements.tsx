@@ -115,7 +115,7 @@ export default function StockMovements() {
           actions={<span role="status" className={styles.refreshing}>{list.isRefetching && 'Refreshing. May be out of date.'}</span>}
           noPadding
         >
-          {list.isLoading ? <SkeletonTable rows={8} cols={3} standalone /> : <Roll movements={paginatedItems} asGiven empty={emptyText} />}
+          {list.isLoading ? <SkeletonTable rows={8} cols={3} standalone /> : <Roll movements={paginatedItems} asGiven exact empty={emptyText} />}
         </Card>
         <Pagination
           page={page} totalPages={totalPages} pageSize={pageSize}

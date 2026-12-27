@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type DragEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../../types';
 import { formatCurrency } from '../../hooks/useSettings';
@@ -33,6 +34,8 @@ interface RailProps {
 export default function Rail({ orders, only, counts, mayAdvance, onAdvance, onOpen }: RailProps) {
   const [dragged, setDragged] = useState<PurchaseOrder>();
   const [over, setOver] = useState<PurchaseOrderStatus>();
+  const [query] = useSearchParams();
+  const openLink = (order: PurchaseOrder) => { const next = new URLSearchParams(query); next.set('order', String(order.id)); return `?${next}`; };
   const cancelled = orders.some((o) => o.status === 'Cancelled');
   const stops = only ? [only] : cancelled ? [...STOPS, 'Cancelled' as const] : STOPS;
   const target = dragged && NEXT[dragged.status];
@@ -72,7 +75,7 @@ export default function Rail({ orders, only, counts, mayAdvance, onAdvance, onOp
                 onClick={() => onOpen(order)}
               >
                 <div role="cell" className={styles.head}>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(order); }} aria-label={`Open ${orderNumber(order.id)}`}>{orderNumber(order.id)}</button>
+                  <Link to={openLink(order)} onClick={(e) => e.stopPropagation()}>{orderNumber(order.id)}</Link>
                 </div>
                 <div role="cell" className={styles.supplier}>{order.supplierName}</div>
                 <div role="cell" className={styles.date}>{new Date(order.orderDate).toLocaleDateString()}</div>

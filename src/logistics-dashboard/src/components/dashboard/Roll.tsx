@@ -16,13 +16,15 @@ interface RollProps {
   most?: number;
   /** In the order that they are given, instead of the newest first. */
   asGiven?: boolean;
+  /** With the year and the seconds. */
+  exact?: boolean;
   empty: ReactNode;
 }
 
 const SIDE = { IN: styles.in, OUT: styles.out, ADJUSTMENT: styles.count } as const;
 
 /** What came in on the left, what went out on the right, and the time between them. A new count and an order stand across. */
-export default function Roll({ movements, orders = [], most = Infinity, asGiven, empty }: RollProps) {
+export default function Roll({ movements, orders = [], most = Infinity, asGiven, exact, empty }: RollProps) {
   const entries: Entry[] = [
     ...movements.map((movement) => ({ key: `m${movement.id}`, at: movement.timestamp, movement })),
     ...orders.map((order) => ({ key: `o${order.id}`, at: order.orderDate, order })),
@@ -35,7 +37,7 @@ export default function Roll({ movements, orders = [], most = Infinity, asGiven,
       <div className={styles.sides} aria-hidden="true"><b>In</b><b>Out</b></div>
       <ol>
         {entries.slice(0, most).map((entry) => {
-          const time = <time className={styles.time} dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>{movementTime(entry.at)}<i>{timeAgo(entry.at)}</i></time>;
+          const time = <time className={styles.time} dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>{exact ? new Date(entry.at).toLocaleString() : movementTime(entry.at)}<i>{timeAgo(entry.at)}</i></time>;
           if ('order' in entry) {
             const { order } = entry;
             return (

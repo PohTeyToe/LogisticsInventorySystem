@@ -15,7 +15,7 @@ export default function ExportDropdown({ onExportCsv, onExportPdf, disabled }: E
 
   useEffect(() => {
     if (!open) return;
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    ref.current?.querySelector<HTMLElement>('[data-entry]')?.focus();
     const handleClick = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -33,7 +33,7 @@ export default function ExportDropdown({ onExportCsv, onExportPdf, disabled }: E
       setOpen(false);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const entries = [...ref.current!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const entries = [...ref.current!.querySelectorAll<HTMLElement>('[data-entry]')];
       const at = entries.indexOf(document.activeElement as HTMLElement);
       entries[(at + (e.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length]?.focus();
     }
@@ -47,18 +47,18 @@ export default function ExportDropdown({ onExportCsv, onExportPdf, disabled }: E
 
   return (
     <div className={styles.wrap} ref={ref} onKeyDown={handleKeyDown}>
-      <button ref={trigger} type="button" className={styles.trigger} disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={styles.trigger} disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Download size={16} aria-hidden="true" />
         Export
         <ChevronDown size={14} aria-hidden="true" className={open ? styles.chevronOpen : ''} />
       </button>
       {open && (
-        <div className={styles.menu} role="menu">
-          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => choose(onExportCsv)}>
+        <div className={styles.menu}>
+          <button type="button" data-entry className={styles.menuItem} onClick={() => choose(onExportCsv)}>
             <FileSpreadsheet size={16} aria-hidden="true" />
             Export CSV
           </button>
-          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => choose(onExportPdf)}>
+          <button type="button" data-entry className={styles.menuItem} onClick={() => choose(onExportPdf)}>
             <FileText size={16} aria-hidden="true" />
             Export PDF
           </button>
