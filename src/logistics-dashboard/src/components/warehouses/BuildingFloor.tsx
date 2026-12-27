@@ -17,6 +17,8 @@ import { useCarry } from './useCarry';
 import styles from './BuildingFloor.module.css';
 
 const LABEL = { width: 668, height: 118 };
+/** The heading, and under it what was moved last. */
+const TITLE = { share: 0.42, height: 168 };
 const n = (value: number) => value.toLocaleString();
 
 interface Moved { item: InventoryItem; from: Warehouse; to: Warehouse }
@@ -84,7 +86,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
         {problem && <p role="alert" className={styles.problem}>{problem}</p>}
       </div>
       <div className={styles.scene}>
-        <Scene items={shown} groups={groups} rest={block} narrow={narrow} selectedId={chosen?.id} onSelect={setPicked} onLift={others.length ? onLift : undefined} headroom={stacked ? 40 : 140} label={stacked ? undefined : LABEL} />
+        <Scene items={shown} groups={groups} rest={block} narrow={narrow} selectedId={chosen?.id} onSelect={setPicked} onLift={others.length ? onLift : undefined} headroom={stacked ? 40 : 140} label={stacked ? undefined : LABEL} title={stacked ? undefined : TITLE} />
         {query.data && all.length === 0 && (
           <div className={styles.none}><EmptySpot /><p>This building is empty.{others.length > 0 && ' Open another one and drag a stack here.'}</p></div>
         )}

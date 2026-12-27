@@ -46,6 +46,16 @@ test.describe('Navigation', () => {
     await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
   });
 
+  test('the sign-in pages fit on a phone', async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, storageState: { cookies: [], origins: [] } });
+    for (const [path, button] of [['/login', 'Sign in'], ['/register', 'Create account']]) {
+      await page.goto(path);
+      const box = (await page.getByRole('button', { name: button, exact: true }).boundingBox())!;
+      expect(box.x + box.width, path).toBeLessThanOrEqual(390);
+    }
+    await page.close();
+  });
+
   test('no page is wider than a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const { path } of links) {
