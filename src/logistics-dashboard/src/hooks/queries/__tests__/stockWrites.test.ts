@@ -57,13 +57,13 @@ describe('when the page reads again', () => {
     expect(reads).toEqual(['inventory'])
   })
 
-  it('soon after a change from somewhere else, and then at most every four seconds', async () => {
+  it('soon after a change from somewhere else, and then less and less often', async () => {
     refreshSoon(client, ['inventory'], { name: 'movement 5' })
     await pass(600)
     expect(reads).toEqual(['inventory'])
     for (let i = 0; i < 30; i++) { refreshSoon(client, ['inventory'], { name: `movement ${6 + i}` }); await pass(500) }
-    expect(reads.length).toBeLessThanOrEqual(5)
-    await pass(4_000)
+    expect(reads.length).toBeLessThanOrEqual(3)
+    await pass(13_000)
     reads.length = 0
     await pass(60_000)
     expect(reads).toEqual([])

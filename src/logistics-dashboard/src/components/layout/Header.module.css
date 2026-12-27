@@ -156,4 +156,9 @@ button.searchWrap:hover {
   /* Only the dot, and the word for a screen reader: these are longer than the room beside the name of the app. */
   .connecting, .reconnecting { font-size: 0; }
 }
-@media (max-width: 374px) { .connection { font-size: 0; } }
+@media (max-width: 374px) {
+  .connection { font-size: 0; }
+  .left { gap: 4px; }
+  .brand { font-size: 17.5px; }
+  .title { font-size: 17.5px; }
+}

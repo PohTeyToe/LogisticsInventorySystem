@@ -59,3 +59,4 @@
 }
 @media (min-width: 720px) and (max-width: 1100px) { .scene { height: clamp(470px, 62svh, 560px); } .head h2 { max-width: none; } }
 @media (max-width: 719px) { .sort { flex-wrap: nowrap; justify-content: space-between; gap: 8px; white-space: nowrap; } }
+@media (max-width: 374px) { .sort { flex-wrap: wrap; } }

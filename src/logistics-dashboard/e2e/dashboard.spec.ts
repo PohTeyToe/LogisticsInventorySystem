@@ -57,10 +57,31 @@ test.describe('Dashboard Page', () => {
       await page.keyboard.press('Enter');
     }
     await expect(focused).toContainText('delivered');
-    await expect(focused).toHaveText(/down to the yellow/, { timeout: 10_000 }); // The slip goes, and the next thing to do is there.
+    await expect(focused).toHaveText(/^Fire Extinguisher/, { timeout: 10_000 }); // The slip goes, and another Enter does nothing.
     expect(Number(await page.getByRole('slider', { name: /Fire Extinguisher/ }).getAttribute('aria-valuenow'))).toBe(12);
     expect(before).toBeGreaterThan(6);
   });
+});
+
+test('Enter that stays down orders, and does not run the order through', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^7-inch LCD/ }).focus({ timeout: 15_000 });
+  await page.keyboard.press('Enter');
+  const label = page.getByRole('region', { name: 'Chosen product' });
+  await page.route('**/api/purchaseorder**', async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.continue(); });
+  await label.getByRole('button', { name: /down to the yellow/ }).click();
+  await expect(page.locator(':focus')).toHaveText(/^Order \d+$/);
+  await expect(page.locator(':focus')).not.toHaveAttribute('aria-disabled', 'true');
+  const hold = async (key: string, ms: number) => {
+    for (const end = Date.now() + ms; Date.now() < end;) { await page.keyboard.down(key); await page.waitForTimeout(33); }
+    await page.keyboard.up(key);
+  };
+  await hold('Enter', 1_500);
+  await expect(page.locator(':focus')).toHaveText('Approve the order');
+  await hold('Space', 1_500);
+  await expect(page.locator(':focus')).toHaveText('Mark as shipped');
+  await page.waitForTimeout(700);
+  await expect(label.getByText('Approved')).toHaveAttribute('aria-current', 'step');
 });
 
 test.describe('The floor under a finger', () => {
@@ -90,7 +111,12 @@ test.describe('The floor under a finger', () => {
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
 
     await page.evaluate(() => window.scrollTo(0, 0));
-    await move(350, 40);
+    await move(220, 60); // A thumb that rests a moment before it scrolls.
+    await page.waitForTimeout(900);
+    expect(await units()).toBe(before);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await move(600, 40);
     await expect.poll(units).toBeLessThan(before);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(units).toBe(before);

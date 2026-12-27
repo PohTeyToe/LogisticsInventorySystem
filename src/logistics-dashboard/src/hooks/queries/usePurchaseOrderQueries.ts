@@ -52,6 +52,11 @@ function showOrder(queryClient: QueryClient, order: PurchaseOrder | undefined) {
   return true;
 }
 
+/** When a write to an order last got no answer, or was refused. */
+const IN_DOUBT = ['order-in-doubt'];
+/** Whether this list can still show an order as it was before such a write. */
+export const listInDoubt = (queryClient: QueryClient, readAt: number) => (queryClient.getQueryData<number>(IN_DOUBT) ?? 0) >= readAt;
+
 /**
  * After a write to an order. When the page already shows the answer, one read does for all steps of a burst. Without an
  * answer, it reads at once: a lost reply does not prove that nothing was saved.
@@ -63,6 +68,7 @@ function settleOrder(queryClient: QueryClient, order: PurchaseOrder | undefined,
     if (movesStock) markPlaces(queryClient);
     return;
   }
+  if (!order) queryClient.setQueryData(IN_DOUBT, Date.now());
   refreshOrders(queryClient);
   if (movesStock) invalidateStock(queryClient);
 }

@@ -10,8 +10,9 @@ type AllItems = { rows: InventoryItem[]; complete: boolean };
 const QUIET_MS = 500;
 /** but not longer after the first one than this, */
 const PATIENCE_MS = 2_000;
-/** and not sooner after the last read. */
+/** and not sooner after the last read, or later when the news does not stop. */
 const GAP_MS = 4_000;
+const BUSY_GAP_MS = 12_000;
 /** The page shows its own changes by itself. It checks them once, when the visitor has stopped, */
 const OWN_QUIET_MS = 3_000;
 /** or after this long when they go on. */
@@ -20,14 +21,14 @@ const OWN_PATIENCE_MS = 12_000;
 interface Wish { views: string[]; own: boolean; mine?: () => boolean }
 interface Book {
   pending: number; sent: number; waiting: (() => void)[];
-  wishes: Wish[]; timer?: ReturnType<typeof setTimeout>; lastRead: number;
+  wishes: Wish[]; timer?: ReturnType<typeof setTimeout>; lastRead: number; gap: number;
   ownSince?: number; ownAt?: number; otherSince?: number; otherAt?: number;
   /** What this page has just written, by the names that the live updates give it. */
   marks: Map<string, number>;
 }
 const books = new WeakMap<QueryClient, Book>();
 function bookOf(queryClient: QueryClient) {
-  const book: Book = books.get(queryClient) ?? { pending: 0, sent: 0, waiting: [], wishes: [], lastRead: -Infinity, marks: new Map() };
+  const book: Book = books.get(queryClient) ?? { pending: 0, sent: 0, waiting: [], wishes: [], lastRead: -Infinity, gap: GAP_MS, marks: new Map() };
   books.set(queryClient, book);
   return book;
 }
@@ -85,7 +86,7 @@ export function refreshSoon(queryClient: QueryClient, views: string[], { own = f
     book.ownAt = Math.min(now + OWN_QUIET_MS, book.ownSince + OWN_PATIENCE_MS);
   } else {
     book.otherSince ??= now;
-    book.otherAt = Math.max(Math.min(now + QUIET_MS, book.otherSince + PATIENCE_MS), book.lastRead + GAP_MS);
+    book.otherAt = Math.max(Math.min(now + QUIET_MS, book.otherSince + PATIENCE_MS), book.lastRead + book.gap);
   }
   arm(queryClient, book);
 }
@@ -108,6 +109,7 @@ function readWishes(queryClient: QueryClient, book: Book) {
   book.wishes = [];
   book.ownAt = book.ownSince = book.otherAt = book.otherSince = undefined;
   if (!views.size) return;
+  book.gap = now - book.lastRead < BUSY_GAP_MS + PATIENCE_MS ? BUSY_GAP_MS : GAP_MS;
   book.lastRead = now;
   // The stock says it all, where the page has all of it: see `showReports`.
   if (views.has('inventory') && reportsFollow(queryClient)) views.delete('reports');

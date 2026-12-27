@@ -17,7 +17,7 @@ import CreatePurchaseOrderModal from '../components/purchase-orders/CreatePurcha
 import { NEXT_STATUS } from '../components/floor/orders';
 import Rail from '../components/purchase-orders/Rail';
 import PurchaseOrderDetail from '../components/purchase-orders/PurchaseOrderDetail';
-import { refreshOrders, usePurchaseOrdersList, useUpdatePurchaseOrderStatus, orderStatusWrite, purchaseOrderKeys } from '../hooks/queries/usePurchaseOrderQueries';
+import { listInDoubt, refreshOrders, usePurchaseOrdersList, useUpdatePurchaseOrderStatus, orderStatusWrite, purchaseOrderKeys } from '../hooks/queries/usePurchaseOrderQueries';
 import { describeWriteError } from '../utils/writeError';
 import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
@@ -71,8 +71,8 @@ export default function PurchaseOrders() {
     : current ? 'No purchase orders found' : 'No purchase orders in the last loaded list';
   const statusMutation = useUpdatePurchaseOrderStatus();
   // A repeated delivery could add its stock twice. So no status changes while one is saving, here or since an
-  // earlier visit, or while the list may still show the status from before it.
-  const mayAdvance = useIsMutating(orderStatusWrite) === 0 && current;
+  // earlier visit, or while the list may still show the status from before it. A check in the background is no reason.
+  const mayAdvance = useIsMutating(orderStatusWrite) === 0 && list.isSuccess && (current || !listInDoubt(queryClient, list.dataUpdatedAt));
 
   const filtered = useMemo(() => {
     if (!search.trim()) return orders;
