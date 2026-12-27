@@ -1,8 +1,6 @@
 import { useCallback, useRef, useMemo, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { Package, DollarSign, AlertTriangle, ClipboardList, Eye, ShoppingCart, Lock, Unlock, RotateCcw } from 'lucide-react';
-import { useSignalRContext } from '../hooks/useSignalRContext';
 import {
   ResponsiveGridLayout, GRID_GAP, GRID_ROW_HEIGHT, growWidget, layoutsToSave, rowsForHeight, type GridLayouts, type GridLayoutItem,
 } from '../lib/gridLayout';
@@ -19,10 +17,9 @@ import SkeletonKpiRow from '../components/shared/SkeletonKpiRow';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ActivityFeed from '../components/shared/ActivityFeed';
 import InventoryHeatmap from '../components/shared/InventoryHeatmap';
-import NotificationCenter from '../components/shared/NotificationCenter';
 import { useAnimatedCounter } from '../hooks/useAnimatedCounter';
+import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { useNotifications } from '../hooks/useNotifications';
 import { useToast } from '../hooks/useToastSimple';
 import ToastContainer from '../components/shared/ToastContainer';
 import {
@@ -167,31 +164,7 @@ export default function Dashboard() {
   const ordersGap = orderList.gap;
   const inventoryGap = useReportState(inventoryQuery).gap;
 
-  // SignalR: real-time updates — invalidate React Query caches on server events
-  const { status: signalRStatus, on } = useSignalRContext();
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    const changed = new Set<string>();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // Read once, after the last event: a delivery sends one event per order line, and all users share the API's rate limit.
-    // The timer outlives the page, because the next page can show the same views.
-    const refresh = (...views: string[]) => {
-      views.forEach((view) => changed.add(view));
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        changed.forEach((view) => queryClient.invalidateQueries({ queryKey: [view] }));
-        changed.clear();
-      }, 500);
-    };
-    const unsubs = [
-      on('InventoryUpdated', () => refresh('reports', 'inventory', 'warehouses')),
-      on('StockMovementCreated', () => refresh('stockMovements', 'reports', 'inventory')),
-      on('PurchaseOrderUpdated', () => refresh('purchaseOrders', 'reports', 'inventory')),
-      on('LowStockAlert', () => refresh('reports')), // The count below says whether it is a new one.
-    ];
-    return () => unsubs.forEach((unsub) => unsub());
-  }, [on, queryClient]);
+  useLiveRefresh();
 
   // Track low stock count changes for toast notifications
   const ownChangeRef = useRef(0); // The floor already shows what the visitor does there.
@@ -238,21 +211,6 @@ export default function Dashboard() {
     enabled: !loading,
     duration: 800,
   });
-
-  const { notifications, markRead, markAllRead, dismissNotification } = useNotifications({
-    lowStock,
-    orders,
-    movements,
-  });
-
-  const notificationSlot = (
-    <NotificationCenter
-      notifications={notifications}
-      onMarkRead={markRead}
-      onMarkAllRead={markAllRead}
-      onDismiss={dismissNotification}
-    />
-  );
 
   const pipelineCounts = orders.reduce<Record<string, number>>((acc, o) => {
     acc[o.status] = (acc[o.status] || 0) + 1;
@@ -401,7 +359,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <Header quiet title="Operations Dashboard" connection={signalRStatus} subtitle={lastUpdatedStr} notificationSlot={notificationSlot} />
+      <Header quiet title="Operations Dashboard" subtitle={lastUpdatedStr} />
       <Floor onChange={() => { ownChangeRef.current = Date.now(); }} />
       <main className={styles.content}>
         <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />

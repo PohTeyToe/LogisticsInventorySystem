@@ -1,29 +1,34 @@
 import { drawingOf } from './goods';
-import { levels } from './stack';
+import { isLow, levels } from './stack';
 import styles from './Gauge.module.css';
 
-const SCALE = 6.5;
-const tiles = new Map<string, string>();
+/** Two pieces reach the reorder level, whatever the product is. */
+const PER_LEVEL = 2;
+const MOST = 13;
+const PIECE = 23;
 
-/** The product itself, as a tile to line up along the bar. */
-function tileOf(sku: string) {
-  let tile = tiles.get(sku);
-  if (!tile) {
-    tile = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="26" height="17">${drawingOf(sku)(26, 17, 0)}</svg>`)}")`;
-    tiles.set(sku, tile);
-  }
-  return tile;
+/** How many pieces stand for a stock. They are always whole, and more than two only when the stock is above the level. */
+export function wholePieces(quantity: number, reorderLevel: number) {
+  if (quantity <= 0) return 0;
+  const pieces = Math.round(levels(quantity, reorderLevel) * PER_LEVEL);
+  return isLow({ quantity, reorderLevel }) ? Math.min(PER_LEVEL, Math.max(1, pieces)) : Math.max(PER_LEVEL + 1, pieces);
 }
 
 /** A stack laid on its side: the yellow ends at the reorder level, and what is on order is dashed. */
 export default function Gauge({ sku, quantity, reorderLevel, incoming = 0 }: { sku: string; quantity: number; reorderLevel: number; incoming?: number }) {
-  const at = (units: number) => `${Math.min(levels(units, reorderLevel) / SCALE, 1) * 100}%`;
-  const over = levels(quantity, reorderLevel) > SCALE;
+  const pieces = wholePieces(quantity, reorderLevel);
+  const shown = Math.min(pieces, MOST);
+  const more = Math.min(wholePieces(quantity + incoming, reorderLevel), MOST);
+  const draw = drawingOf(sku);
+  let goods = '';
+  for (let i = 0; i < shown; i++) goods += `<g transform="translate(${i * PIECE} 10)">${draw(PIECE - 1, 16, i)}</g>`;
   return (
-    <span className={styles.gauge} aria-hidden="true">
-      {reorderLevel > 0 && <span className={styles.zone} style={{ width: `${100 / SCALE}%` }} />}
-      {incoming > 0 && <span className={styles.incoming} style={{ width: at(quantity + incoming) }} />}
-      <span className={`${styles.bar} ${over ? styles.over : ''}`} style={{ width: at(quantity), backgroundImage: tileOf(sku) }} />
-    </span>
+    <svg className={styles.gauge} viewBox={`0 0 ${MOST * PIECE + 6} 28`} aria-hidden="true">
+      {reorderLevel > 0 && <rect className={styles.zone} width={PER_LEVEL * PIECE} height="27" />}
+      {incoming > 0 && more > shown && <path className={styles.incoming} d={`M${shown * PIECE} 10H${more * PIECE - 1}V26`} />}
+      <g dangerouslySetInnerHTML={{ __html: goods }} />
+      {pieces > MOST && <path className={styles.on} d={`M${MOST * PIECE + 1} 13l4 5l-4 5`} />}
+      <path className={styles.ground} d={`M0 27H${MOST * PIECE + 6}`} />
+    </svg>
   );
 }

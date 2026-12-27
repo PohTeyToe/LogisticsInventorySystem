@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getStockMovements, createStockMovement, getItemMovementHistory } from '../../api/stockMovements';
+import { getStockMovements, createStockMovement, getItemMovementHistory, transferStock } from '../../api/stockMovements';
 import type { StockMovementType } from '../../types';
-import { checkedList, stockWrite } from './stockWrites';
+import { checkedList, invalidateStock, stockWrite } from './stockWrites';
 
 export const stockMovementKeys = {
   all: ['stockMovements'] as const,
@@ -32,5 +32,17 @@ export function useCreateStockMovement() {
   return useMutation({
     mutationFn: (movement: { inventoryItemId: number; type: StockMovementType; quantity: number; reason?: string }) => createStockMovement(movement),
     ...stockWrite(queryClient),
+  });
+}
+
+export function useTransferStock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: transferStock,
+    ...stockWrite(queryClient),
+    onSettled: () => {
+      invalidateStock(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['warehouses'] }); // The page that moves stock shows how full they are.
+    },
   });
 }

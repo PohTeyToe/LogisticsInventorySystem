@@ -1,6 +1,6 @@
 /* The same floor as the first screen, in the same place, so that opening the app moves nothing. */
 .page { --strip-height: 32px; display: flex; flex-direction: column; min-height: 100svh; }
-.strip { display: grid; place-items: center; height: var(--strip-height); background: #17181a; color: #fff; font-size: 13px; }
+.strip { display: grid; place-items: center; height: var(--strip-height); background: var(--ink); color: var(--paper); font-size: 13px; }
 .brand {
   display: flex;
   align-items: center;
@@ -19,17 +19,18 @@
 .seconds { margin-top: 12px; font-size: 16px; }
 .seconds b { margin-right: 8px; font-weight: 760; }
 
-.arrival { position: fixed; right: 28px; top: calc(var(--strip-height) + var(--header-height) + 24px); display: flex; align-items: center; gap: 18px; width: 372px; min-height: 104px; padding: 14px; border: 2px solid #17181a; border-radius: 6px; background: #fff; color: #17181a; }
+.arrival { position: fixed; right: 28px; top: calc(var(--strip-height) + var(--header-height) + 24px); display: flex; align-items: center; gap: 18px; width: 372px; min-height: 104px; padding: 14px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); }
 .arrival p { font-size: 13px; line-height: 1.35; }
 .arrival b { display: block; margin-bottom: 3px; font-size: 19px; line-height: 1.1; font-weight: 760; letter-spacing: -0.015em; }
 .piece { flex: none; }
 
 .retry { min-height: 44px; margin-top: 18px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--text-primary); color: var(--bg-card); font: 700 15px var(--font-ui); cursor: pointer; }
 .retry:hover { opacity: 0.84; }
+.again { background: none; border: 2px solid var(--text-primary); color: var(--text-primary); }
+.start { max-width: 30em; }
+.start .retry { margin-top: 14px; }
+.start p { margin-top: 8px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
 
-@media (max-width: 1100px) {
-  .arrival { position: static; margin-top: 16px; width: auto; max-width: 372px; min-height: 84px; padding: 10px; }
-}
 @media (max-width: 1100px) {
   .page { --strip-height: 44px; }
   .brand { padding-inline: 18px; }

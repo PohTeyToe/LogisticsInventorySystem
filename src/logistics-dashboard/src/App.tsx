@@ -10,7 +10,7 @@ import UserSession from './contexts/UserSession';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import { SAMPLE } from './lib/demo';
+import { SAMPLE_BUILD } from './lib/demo';
 import NotFound from './pages/NotFound';
 
 const Inventory = lazy(() => import('./pages/Inventory'));
@@ -26,7 +26,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 
 // The sample build runs from any plain web server, which knows no page but the first.
-const Router = SAMPLE ? HashRouter : BrowserRouter;
+const Router = SAMPLE_BUILD ? HashRouter : BrowserRouter;
 
 function PageLoader() {
   return (

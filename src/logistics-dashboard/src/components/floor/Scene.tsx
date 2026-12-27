@@ -312,13 +312,13 @@ export default function Scene({
     let x = pad;
     const block = rest && !narrow ? x : undefined;
     if (block !== undefined) x += REST + GAP;
-    const ranges = groups.map((group) => {
-      const start = x;
-      group.ids.forEach((id) => { at.set(id, x); x += width; });
-      const range = { x: start, width: x - start };
+    const ranges: { x: number; width: number }[] = [];
+    for (const group of groups) {
+      const from = x;
+      for (const id of group.ids) { at.set(id, x); x += width; }
+      ranges.push({ x: from, width: x - from });
       if (group.ids.length) x += GAP;
-      return range;
-    });
+    }
     const last = rest && narrow ? x : undefined;
     if (last !== undefined) x += REST + GAP;
     return { places: at, spans: ranges, restAt: block ?? last, total: x - GAP + tail };

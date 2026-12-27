@@ -8,7 +8,6 @@
 @media (min-width: 1025px) {
   .right { position: absolute; z-index: 20; right: 28px; top: var(--strip-height); height: var(--header-height); }
   .quiet { padding: 0; }
-  .quiet .titles { position: absolute; z-index: 20; right: 190px; top: var(--strip-height); height: var(--header-height); }
 }
 .quiet .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -41,11 +40,9 @@
   color: var(--text-muted);
 }
 
-.right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.right { display: flex; align-items: center; gap: 6px; }
+.right .connection { margin-right: 10px; white-space: nowrap; }
+.right .subtitle { margin-right: 6px; white-space: nowrap; }
 
 /* .btn below also sets display, so these need the extra class to win. */
 .btn.menuBtn {

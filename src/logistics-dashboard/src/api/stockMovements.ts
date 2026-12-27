@@ -15,3 +15,9 @@ export async function getItemMovementHistory(itemId: number) {
   const { data } = await client.get<StockMovement[]>(`/api/stockmovement/item/${itemId}/history`);
   return data;
 }
+
+/** Moves the whole stock of an item. `quantity` is the stock that the user saw: the API refuses a transfer of any other number. */
+export async function transferStock(transfer: { sourceWarehouseId: number; destinationWarehouseId: number; inventoryItemId: number; quantity: number }) {
+  const { data } = await client.post<{ outMovement: StockMovement; inMovement: StockMovement }>('/api/stockmovement/transfer', transfer);
+  return data;
+}

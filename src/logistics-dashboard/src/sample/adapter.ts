@@ -3,8 +3,9 @@ import type { Category, InventoryItem, PurchaseOrder, StockMovement, Supplier, S
 import guest from './guest.json';
 
 /**
- * Answers in place of the API, for a build with VITE_SAMPLE=true. It starts from what a new guest got from the real one
- * on the day in guest.json, and applies writes by the same rules. As there, a copy lasts four hours and survives a reload.
+ * Answers in place of the API: in a build with VITE_SAMPLE=true, and for a visitor who starts in the browser instead of
+ * waiting for the server. It starts from what a new guest got from the real one on the day in guest.json, and applies
+ * writes by the same rules. As there, a copy lasts four hours and survives a reload.
  */
 
 type Stored<T> = Omit<T, 'itemSku'> & { itemSKU: string };
@@ -101,6 +102,28 @@ function warehouseView(copy: Copy, warehouse: Warehouse) {
   return { ...warehouse, itemCount: rows.length, utilizationPercentage: warehouse.capacity > 0 ? Math.round((units / warehouse.capacity) * 1000) / 10 : 0 };
 }
 
+interface Transfer { sourceWarehouseId: number; destinationWarehouseId: number; inventoryItemId: number; quantity: number }
+
+/** A SKU has one place, so a transfer moves all of it. */
+function transfer(copy: Copy, asked: Transfer, move: (item: InventoryItem, type: StockMovement['type'], quantity: number, reason: string) => unknown) {
+  const source = copy.warehouses.find((w) => w.id === asked.sourceWarehouseId);
+  if (!source) throw new Refused(400, 'Source warehouse not found.');
+  const destination = copy.warehouses.find((w) => w.id === asked.destinationWarehouseId);
+  if (!destination) throw new Refused(400, 'Destination warehouse not found.');
+  const item = copy.items.find((i) => i.id === asked.inventoryItemId);
+  if (!item) throw new Refused(400, 'Inventory item not found.');
+  if (source.id === destination.id) throw new Refused(400, 'Source and destination warehouses must be different.');
+  if (item.warehouseName !== source.name) throw new Refused(400, `Item '${item.name}' is not located in the source warehouse.`);
+  if (item.quantity < asked.quantity) throw new Refused(400, `Insufficient stock. Available: ${item.quantity}, Requested: ${asked.quantity}`);
+  if (item.quantity !== asked.quantity) throw new Refused(400, `An item can only be stored in one warehouse. Transfer the full quantity (${item.quantity}).`);
+  const reason = `Inter-warehouse transfer from ${source.name} to ${destination.name}`;
+  Object.assign(item, { warehouseName: destination.name, warehouseZone: null, location: null });
+  return {
+    outMovement: move(item, 'OUT', asked.quantity, `Transfer OUT to ${destination.name} - ${reason}`),
+    inMovement: move(item, 'IN', asked.quantity, `Transfer IN from ${source.name} - ${reason}`),
+  };
+}
+
 const OPEN = ['Pending', 'Approved', 'Shipped'];
 
 function answer(copy: Copy, method: string, url: string, params: Record<string, unknown>, body: Record<string, unknown>, emit: (event: string) => void): unknown {
@@ -126,7 +149,7 @@ function answer(copy: Copy, method: string, url: string, params: Record<string, 
     case 'health': return {};
     case 'auth':
       if (id === 'guest') return { token: 'sample', tenantId: 1 };
-      throw new Refused(401, 'This page runs on saved sample answers, so nobody can sign in here.');
+      throw new Refused(401, 'Signing in needs the live server. This is saved sample data.');
 
     case 'inventory': {
       if (method === 'post') {
@@ -184,6 +207,7 @@ function answer(copy: Copy, method: string, url: string, params: Record<string, 
         const sku = params.itemId ? find(copy.items, params.itemId).sku : undefined;
         return rows.filter((m) => (!sku || m.itemSKU === sku) && (!params.type || m.type === params.type)).slice(0, Number(params.limit ?? 50));
       }
+      if (id === 'transfer') return transfer(copy, body as unknown as Transfer, move);
       const { inventoryItemId, type, quantity, reason } = body as { inventoryItemId: number; type: StockMovement['type']; quantity: number; reason?: string };
       const item = copy.items.find((i) => i.id === inventoryItemId);
       if (!item) throw new Refused(400, 'Inventory item not found.');
@@ -299,17 +323,14 @@ function answer(copy: Copy, method: string, url: string, params: Record<string, 
       copy.orders.filter((o) => o.supplierName === before).forEach((o) => { o.supplierName = supplier.name; });
       return view(supplier);
     }
-    default: throw new Refused(400, 'This needs the real server. This page runs on saved sample answers.');
+    default: throw new Refused(400, 'This needs the live server. This is saved sample data.');
   }
 }
-
-/** `?wait=20` on the first visit makes the server take 20 seconds to wake up, to look at the page that covers it. */
-const wakesAt = Date.now() + Number(new URLSearchParams(window.location.search).get('wait') ?? 0) * 1000;
 
 export const sampleAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
   const reply = (status: number, data: unknown): AxiosResponse => ({ data, status, statusText: '', headers: {}, config, request: {} });
   const method = (config.method ?? 'get').toLowerCase();
-  await new Promise((done) => setTimeout(done, Math.max(method === 'get' ? 30 : 120, wakesAt - Date.now())));
+  await new Promise((done) => setTimeout(done, method === 'get' ? 30 : 120));
 
   const copy = load();
   const events: string[] = [];
