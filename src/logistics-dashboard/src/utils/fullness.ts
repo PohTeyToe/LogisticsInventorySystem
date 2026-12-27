@@ -12,7 +12,9 @@ export function fullness({ utilizationPercentage, capacity }: Pick<Warehouse, 'u
     percent: Math.round(share),
     label: over ? 'Over capacity' : `${Math.round(share)}% full`,
     numbers: `${units.toLocaleString()} units, room for ${capacity.toLocaleString()}`,
-    /** Both in one line, for where there is one. */
+    /** The same for where there is hardly room. */
+    short: over ? `Over capacity: ${units.toLocaleString()} for ${capacity.toLocaleString()}` : undefined,
+    /** Both in one line. */
     line: over ? `over capacity: ${units.toLocaleString()} units, room for ${capacity.toLocaleString()}` : `${Math.round(share)}% full`,
   };
 }

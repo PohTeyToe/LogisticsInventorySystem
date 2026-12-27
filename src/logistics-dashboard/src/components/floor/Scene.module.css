@@ -67,6 +67,7 @@
 
 .group { position: absolute; padding-top: 3px; border-top: 2px solid var(--ink); font-size: 13px; line-height: 1.2; font-stretch: 88%; white-space: nowrap; color: var(--ink); }
 .group b { font-weight: 750; }
+.group strong { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
 /* Stays in sight while its stacks scroll by. */
 .group span { position: sticky; left: 14px; display: inline-block; }
 

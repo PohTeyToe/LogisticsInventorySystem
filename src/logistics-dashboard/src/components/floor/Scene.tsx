@@ -9,7 +9,7 @@ import styles from './Scene.module.css';
 interface SceneProps {
   items: SceneItem[];
   /** The groups from left to right. */
-  groups: (FloorGroup & { note?: ReactNode })[];
+  groups: (FloorGroup & { note?: ReactNode; warning?: string; title?: string })[];
   /** Which of them are here already. All of them when it is left out. */
   present?: Set<number>;
   selectedId?: number;
@@ -365,7 +365,8 @@ export default function Scene({
   }, []);
 
   const middle = !narrow && size.width <= 1100;
-  const { names, caption, map: mapHeight, pad, tail, least } = narrow ? NARROW : middle ? MIDDLE : WIDE;
+  const { names, caption: captionHeight, map: mapHeight, pad, tail, least } = narrow ? NARROW : middle ? MIDDLE : WIDE;
+  const caption = captionHeight + (groups.some((group) => group.warning) ? 17 : 0);
   const blocks = groups.length + (rest ? 1 : 0);
   const free = size.width - pad - tail - GAP * Math.max(blocks - 1, 0) - (rest ? REST : 0);
   const width = Math.min(66, Math.max(least, free / Math.max(items.length, 1)));
@@ -479,8 +480,9 @@ export default function Scene({
             />
           ))}
           {groups.map((group, i) => spans[i]?.width > 0 && (
-            <div key={group.name} className={styles.group} style={{ left: spans[i].x, width: spans[i].width - 4, top: captionTop }}>
+            <div key={group.name} className={styles.group} style={{ left: spans[i].x, width: spans[i].width - 4, top: captionTop }} title={group.title}>
               <span><b>{group.name}</b> {group.note}</span>
+              {group.warning && <strong>{group.warning}</strong>}
             </div>
           ))}
           <div className={styles.air} ref={layer} aria-hidden="true" />

@@ -117,6 +117,21 @@ export function fromFirstDashboard(saved: GridLayouts, defaults: GridLayouts): G
       const before = saved[size]?.find((item) => item.i === widget.i);
       return before ? { ...widget, x: before.x, y: before.y, w: before.w, h: Math.max(before.h, widget.h) } : { ...widget, y: 1_000 + widget.y };
     });
-    return [size, saved[size]?.length ? kept : widgets];
+    return [size, saved[size]?.length ? closeGaps(kept) : widgets];
   }));
+}
+
+const COLUMNS = 12;
+
+/** A widget that is gone leaves a hole, and one that has grown makes it larger. Whatever would stand far below such a hole goes into it. */
+function closeGaps(widgets: GridLayoutItem[]): GridLayoutItem[] {
+  const filled = Array<number>(COLUMNS).fill(0);
+  const topAt = (x: number, w: number) => Math.max(...filled.slice(x, x + w));
+  return [...widgets].sort((a, b) => a.y - b.y || a.x - b.x).map((widget) => {
+    const higher = [0, COLUMNS - widget.w].sort((a, b) => topAt(a, widget.w) - topAt(b, widget.w))[0];
+    const x = topAt(widget.x, widget.w) - topAt(higher, widget.w) > 4 ? higher : widget.x;
+    const y = topAt(x, widget.w);
+    filled.fill(y + widget.h, x, x + widget.w);
+    return { ...widget, x, y };
+  });
 }

@@ -99,7 +99,8 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
   const held = useMemo(() => unitsByWarehouse(items ?? []), [items]);
   const groups = useMemo(() => places.map((group) => {
     const warehouse = arrangement === 'warehouse' ? warehouses?.find((w) => w.name === group.name) : undefined;
-    return { ...group, note: warehouse && fullness(warehouse, held.get(warehouse.name) ?? 0).line };
+    const full = warehouse && fullness(warehouse, held.get(warehouse.name) ?? 0);
+    return { ...group, note: full?.over ? undefined : full?.label, warning: full?.short, title: full?.line };
   }), [places, arrangement, warehouses, held]);
 
   const chosen = items?.find((i) => i.id === chosenId);

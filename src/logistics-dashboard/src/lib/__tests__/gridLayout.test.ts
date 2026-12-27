@@ -83,7 +83,12 @@ describe('gridLayout', () => {
 
     it('keeps the places that somebody chose, high enough for what the widgets show now', () => {
       const mine = { ...looked, lg: looked.lg.map((item) => (item.i === 'movements' ? { ...item, x: 6 } : item.i === 'warehouses' ? { ...item, x: 0 } : item.i === 'chart' ? { ...item, h: 15 } : item)) }
-      expect(fromFirstDashboard(mine, defaults).lg).toMatchObject([{ i: 'kpi' }, { i: 'movements', x: 6, w: 6, h: 19 }, { i: 'chart', x: 0, w: 6, h: 15 }])
+      expect(fromFirstDashboard(mine, defaults).lg).toMatchObject([{ i: 'kpi', y: 0 }, { i: 'movements', x: 6, y: 3, w: 6, h: 19 }, { i: 'chart', x: 0, y: 3, w: 6, h: 15 }])
+    })
+
+    it('fills the hole that a widget has left', () => {
+      const mine = { lg: [at('kpi', 0, 0, 12, 3), at('warehouses', 0, 3, 6, 9), at('movements', 6, 3, 6, 9), at('chart', 6, 12, 6, 8)] }
+      expect(fromFirstDashboard(mine, defaults).lg).toMatchObject([{ i: 'kpi' }, { i: 'movements', x: 6, y: 3, h: 19 }, { i: 'chart', x: 0, y: 3 }])
     })
   })
 })

@@ -44,8 +44,8 @@ const accessor = (item: Supplier, key: SortKey) => {
   }
 };
 
-/** An e-mail address that goes on to the next line after a sign, and not in the middle of a word. */
-const Address = ({ text }: { text: string | null }) => (text ?? '').split(/([@.])/).map((part, i) => (i % 2 ? <Fragment key={i}>{part}<wbr /></Fragment> : part));
+/** An e-mail address that goes on to the next line after the @, and not in the middle of a word. */
+const Address = ({ text }: { text: string | null }) => (text ?? '').split(/(@)/).map((part, i) => (i % 2 ? <Fragment key={i}>{part}<wbr /></Fragment> : part));
 
 export default function Suppliers() {
   const [modalOpen, setModalOpen] = useState(false);
