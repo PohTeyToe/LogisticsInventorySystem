@@ -1,37 +1,15 @@
 import Skeleton from './Skeleton';
+import card from './KpiCard.module.css';
 import styles from '../../styles/shared.module.css';
-
-const cardStyle: React.CSSProperties = {
-  background: 'var(--bg-card)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 'var(--radius-lg)',
-  padding: '20px',
-};
-
-const headerStyle: React.CSSProperties = {
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'flex-start',
-  marginBottom: '12px',
-};
-
-const valueStyle: React.CSSProperties = {
-  marginBottom: '6px',
-};
 
 export default function SkeletonKpiRow() {
   return (
     <div className={styles.kpiRow}>
       {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} style={cardStyle}>
-          <div style={headerStyle}>
-            <Skeleton width={80} height={12} />
-            <Skeleton variant="rect" width={36} height={36} />
-          </div>
-          <div style={valueStyle}>
-            <Skeleton width={100} height={28} />
-          </div>
-          <Skeleton width={60} height={11} />
+        <div key={i} className={card.card}>
+          <div className={card.header}><Skeleton width={110} height={14} /></div>
+          <Skeleton width={130} height={40} />
+          <div className={card.note}><Skeleton width={150} height={13} /></div>
         </div>
       ))}
     </div>

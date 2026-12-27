@@ -25,6 +25,9 @@
   --paper-line: #d6dad5;
   --paper-alarm: #a52c19;
 
+  --shade: rgba(23, 24, 26, 0.55);
+  --lift: 5px 5px 0 rgba(23, 24, 26, 0.18);
+
   /* The goods, in the colours that the catalogue gives them. */
   --g-kraft: #cf9f66;
   --g-kraft-dark: #a97a45;

@@ -1,9 +1,4 @@
-.content {
-  padding: 48px 24px;
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.8;
-  color: var(--text-secondary);
-}
-
-.content a { color: var(--accent-teal); }
+.content { display: grid; justify-items: start; gap: 14px; max-width: 520px; padding: 34px 28px; font-size: 16px; line-height: 1.5; }
+.content svg { width: 210px; height: auto; }
+.content a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+@media (max-width: 640px) { .content { padding: 26px 16px; } }

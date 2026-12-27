@@ -1,18 +1,9 @@
 import { drawingOf } from './goods';
-import { isLow, levels } from './stack';
+import { PER_LEVEL, wholePieces } from './stack';
 import styles from './Gauge.module.css';
 
-/** Two pieces reach the reorder level, whatever the product is. */
-const PER_LEVEL = 2;
 const MOST = 13;
 const PIECE = 23;
-
-/** How many pieces stand for a stock. They are always whole, and more than two only when the stock is above the level. */
-export function wholePieces(quantity: number, reorderLevel: number) {
-  if (quantity <= 0) return 0;
-  const pieces = Math.round(levels(quantity, reorderLevel) * PER_LEVEL);
-  return isLow({ quantity, reorderLevel }) ? Math.min(PER_LEVEL, Math.max(1, pieces)) : Math.max(PER_LEVEL + 1, pieces);
-}
 
 /** A stack laid on its side: the yellow ends at the reorder level, and what is on order is dashed. */
 export default function Gauge({ sku, quantity, reorderLevel, incoming = 0 }: { sku: string; quantity: number; reorderLevel: number; incoming?: number }) {

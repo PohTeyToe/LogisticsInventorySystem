@@ -1,0 +1,5 @@
+.spot { display: block; width: 240px; max-width: 100%; height: auto; }
+.zone { fill: var(--reorder); }
+.ground { stroke: var(--ink); stroke-width: 2; }
+.carton { fill: var(--g-kraft); stroke: var(--ink); stroke-width: 1.4; }
+.gone { fill: none; stroke: var(--text-primary); stroke-width: 1.8; stroke-dasharray: 5 5; }

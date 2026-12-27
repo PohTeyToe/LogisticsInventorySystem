@@ -352,7 +352,7 @@ export default function Scene({
 
   const full = Math.max(total, size.width);
   const wide = full > size.width + 1;
-  const edge = useEdge(full);
+  const { ref: edge, strike } = useEdge(full);
 
   // Brings the chosen stack into view, unless it already is.
   const chosenAt = selectedId === undefined ? undefined : places.get(selectedId);
@@ -375,7 +375,7 @@ export default function Scene({
       >
         <div className={styles.floor} style={{ width: full }}>
           <div className={styles.zone} style={{ top: floor - line }} />
-          <svg className={styles.edge} style={{ top: floor - line - 40 }} width={full} height={80} aria-hidden="true"><path ref={edge.ref} d={`M0 40H${full}V80H0Z`} /></svg>
+          <svg className={styles.edge} style={{ top: floor - line - 40 }} width={full} height={80} aria-hidden="true"><path ref={edge} d={`M0 40H${full}V80H0Z`} /></svg>
           <div className={styles.ground} style={{ top: floor }} />
           <div className={styles.level} style={{ top: floor - line + 6 }}>Reorder level</div>
           {rest && restAt !== undefined && <RackBlock count={rest.count} onOpen={rest.onOpen} style={{ left: restAt, width: REST, bottom: size.height - floor }} />}
@@ -395,7 +395,7 @@ export default function Scene({
               reachable={selectedId === undefined || !places.has(selectedId) || item.id === selectedId}
               onStep={step}
               layer={layer}
-              strike={edge.strike}
+              strike={strike}
               onSelect={onSelect}
               onPull={onPull}
               onRelease={onRelease}

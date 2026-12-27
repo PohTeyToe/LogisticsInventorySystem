@@ -23,9 +23,9 @@ export default function Pagination({
   return (
     <div className={styles.pagination}>
       <span>
-        {startIndex + 1}–{endIndex} of {totalItems}
-        {' | '}
+        {startIndex + 1} to {endIndex} of {totalItems}{' '}
         <select
+          aria-label="Rows per page"
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
           className={styles.pageSizeSelect}
@@ -38,6 +38,7 @@ export default function Pagination({
       <div className={styles.pageButtons}>
         <button
           className={styles.actionBtn}
+          aria-label="Previous page"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
@@ -56,6 +57,8 @@ export default function Pagination({
             ) : (
               <button
                 key={p}
+                aria-label={`Page ${p}`}
+                aria-current={p === page ? 'page' : undefined}
                 className={`${styles.pageBtn} ${p === page ? styles.pageBtnActive : ''}`}
                 onClick={() => onPageChange(p)}
               >
@@ -65,6 +68,7 @@ export default function Pagination({
           )}
         <button
           className={styles.actionBtn}
+          aria-label="Next page"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
         >

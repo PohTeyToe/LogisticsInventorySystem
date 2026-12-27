@@ -47,3 +47,13 @@ export function drawStack(sku: string, quantity: number, reorderLevel: number, w
   }
   return { height, pieces, pieceHeight, svg };
 }
+
+/** On a gauge, two pieces reach the reorder level, whatever the product is. */
+export const PER_LEVEL = 2;
+
+/** How many pieces stand for a stock. They are always whole, and more than two only when the stock is above the level. */
+export function wholePieces(quantity: number, reorderLevel: number) {
+  if (quantity <= 0) return 0;
+  const pieces = Math.round(levels(quantity, reorderLevel) * PER_LEVEL);
+  return isLow({ quantity, reorderLevel }) ? Math.min(PER_LEVEL, Math.max(1, pieces)) : Math.max(PER_LEVEL + 1, pieces);
+}

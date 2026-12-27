@@ -1,3 +1,4 @@
+import type { InventoryItem } from '../../types';
 import { isLow, levels } from './stack';
 
 export interface SceneItem {
@@ -11,6 +12,11 @@ export interface SceneItem {
   warehouse: string;
   category: string;
 }
+
+export const toSceneItem = (item: InventoryItem, onOrder: Map<string, number>): SceneItem => ({
+  id: item.id, sku: item.sku, name: item.name, quantity: item.quantity, reorderLevel: item.reorderLevel,
+  incoming: onOrder.get(item.sku) ?? 0, warehouse: item.warehouseName ?? '', category: item.categoryName ?? '',
+});
 
 export type Arrangement = 'lowest' | 'warehouse' | 'category';
 

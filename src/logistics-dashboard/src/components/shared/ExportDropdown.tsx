@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Download, ChevronDown, FileText, FileSpreadsheet } from 'lucide-react';
 import styles from './ExportDropdown.module.css';
 
@@ -11,32 +11,55 @@ interface ExportDropdownProps {
 export default function ExportDropdown({ onExportCsv, onExportPdf, disabled }: ExportDropdownProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    if (open) document.addEventListener('mousedown', handleClick);
+    if (!open) return;
+    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const handleClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [open]);
 
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (!open) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const entries = [...ref.current!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const at = entries.indexOf(document.activeElement as HTMLElement);
+      entries[(at + (e.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length]?.focus();
+    }
+  };
+
+  const choose = (action: () => void) => {
+    setOpen(false);
+    trigger.current?.focus();
+    action();
+  };
+
   return (
-    <div className={styles.wrap} ref={ref}>
-      <button className={styles.trigger} disabled={disabled} onClick={() => setOpen(!open)}>
-        <Download size={14} />
+    <div className={styles.wrap} ref={ref} onKeyDown={handleKeyDown}>
+      <button ref={trigger} type="button" className={styles.trigger} disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Download size={16} aria-hidden="true" />
         Export
-        <ChevronDown size={12} className={open ? styles.chevronOpen : ''} />
+        <ChevronDown size={14} aria-hidden="true" className={open ? styles.chevronOpen : ''} />
       </button>
       {open && (
-        <div className={styles.menu}>
-          <button className={styles.menuItem} onClick={() => { onExportCsv(); setOpen(false); }}>
-            <FileSpreadsheet size={14} />
+        <div className={styles.menu} role="menu">
+          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => choose(onExportCsv)}>
+            <FileSpreadsheet size={16} aria-hidden="true" />
             Export CSV
           </button>
-          <button className={styles.menuItem} onClick={() => { onExportPdf(); setOpen(false); }}>
-            <FileText size={14} />
+          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => choose(onExportPdf)}>
+            <FileText size={16} aria-hidden="true" />
             Export PDF
           </button>
         </div>

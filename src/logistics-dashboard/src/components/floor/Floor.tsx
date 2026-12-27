@@ -10,7 +10,7 @@ import ItemLabel from './ItemLabel';
 import RestList from './RestList';
 import Scene from './Scene';
 import { unitsOnOrder } from './orders';
-import { MOST_STACKS, arrange, standsOnFloor, type Arrangement, type SceneItem } from './plan';
+import { MOST_STACKS, arrange, standsOnFloor, toSceneItem, type Arrangement } from './plan';
 import { isLow, levels } from './stack';
 import { useFloorStock } from './useFloorStock';
 import styles from './Floor.module.css';
@@ -21,11 +21,6 @@ const EVERYTHING = { search: '', warehouse: '', category: '' };
 const LABEL = { width: 372, height: 336 };
 
 const inWords = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
-
-export const toSceneItem = (item: InventoryItem, onOrder: Map<string, number>): SceneItem => ({
-  id: item.id, sku: item.sku, name: item.name, quantity: item.quantity, reorderLevel: item.reorderLevel,
-  incoming: onOrder.get(item.sku) ?? 0, warehouse: item.warehouseName ?? '', category: item.categoryName ?? '',
-});
 
 /** The first screen: the stock on one floor, with the yellow up to the reorder level. */
 export default function Floor({ onChange }: { onChange?: () => void }) {

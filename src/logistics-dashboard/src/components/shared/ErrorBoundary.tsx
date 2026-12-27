@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import EmptySpot from './EmptySpot';
 import styles from './ErrorBoundary.module.css';
 
 interface Props {
@@ -38,16 +39,10 @@ export default class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div className={styles.container}>
-          <div className={styles.icon}>
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-          </div>
+          <div className={styles.icon}><EmptySpot /></div>
           <h2 className={styles.title}>Something went wrong</h2>
           <p className={styles.message}>
-            An unexpected error occurred while rendering this page. Try again, or navigate to a different page.
+            This page could not be shown. Try again, or go to another page.
           </p>
           <button className={styles.retryButton} onClick={this.handleRetry}>
             Try again

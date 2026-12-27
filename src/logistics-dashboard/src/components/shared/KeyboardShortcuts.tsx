@@ -27,6 +27,14 @@ const groups: ShortcutGroup[] = [
       { keys: 'Escape', description: 'Close modal / drawer / dialog' },
     ],
   },
+  {
+    title: 'On the stock floor',
+    shortcuts: [
+      { keys: '← →', description: 'Go to the next stack' },
+      { keys: '↑ ↓', description: 'Put one on or take one off, with the handle selected' },
+      { keys: 'Page Up / Page Down', description: 'Several at once' },
+    ],
+  },
 ];
 
 interface Props {
@@ -51,7 +59,7 @@ export default function KeyboardShortcuts({ open, onClose }: Props) {
       <div className={styles.modal}>
         <div className={styles.header}>
           <h2 className={styles.title}>Keyboard Shortcuts</h2>
-          <button className={styles.close} onClick={onClose}>
+          <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </div>

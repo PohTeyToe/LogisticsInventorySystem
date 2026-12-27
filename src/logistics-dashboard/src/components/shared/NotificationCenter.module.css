@@ -1,239 +1,30 @@
-.wrapper {
-  position: relative;
-}
+.wrapper { position: relative; }
+.bellButton { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 3px; background: none; color: var(--text-primary); cursor: pointer; }
+.bellButton:hover { background: var(--accent-teal-dim); }
+.badge { position: absolute; top: -2px; right: -5px; display: grid; place-items: center; min-width: 19px; height: 17px; padding: 0 4px; border-radius: 3px; background: var(--text-primary); color: var(--bg-card); font-size: 12px; font-weight: 750; pointer-events: none; }
+.badgePulsing { animation: bump 0.5s; }
+@keyframes bump { 40% { transform: scale(1.25); } }
 
-.bellButton {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background: none;
-  color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s;
-}
+.dropdown { position: absolute; z-index: 100; right: 0; top: calc(100% + 9px); display: flex; flex-direction: column; width: 410px; max-width: calc(100vw - 20px); max-height: min(560px, 76vh); border: 2px solid var(--border-subtle); border-radius: 4px; background: var(--bg-card); color: var(--text-primary); }
+.header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 4px 10px 4px 16px; border-bottom: 2px solid var(--border-subtle); }
+.headerTitle { font-size: 18px; font-weight: 780; letter-spacing: -0.02em; }
+.markAllBtn { min-height: 34px; padding: 0 6px; border: 0; background: none; color: inherit; font: 650 13.5px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.list { overflow-y: auto; }
+.empty { padding: 34px 16px; text-align: center; font-size: 15px; color: var(--text-secondary); }
 
-.bellButton:hover {
-  border-color: var(--accent-teal);
-  color: var(--accent-teal);
-}
-
-.badge {
-  position: absolute;
-  top: -1px;
-  right: -3px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: var(--text-primary);
-  color: var(--bg-card);
-  font-size: 12px;
-  font-weight: 700;
-  font-family: var(--font-data);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.badgePulsing {
-  animation: badgePulse 0.6s ease-in-out 2;
-}
-
-@keyframes badgePulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(1.1); }
-}
-
-.dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: 380px;
-  max-height: 480px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: 4px 4px 0 rgba(23, 24, 26, 0.16);
-  display: flex;
-  flex-direction: column;
-  z-index: 100;
-  animation: dropdownIn 0.15s ease;
-}
-
-@keyframes dropdownIn {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.header {
-  padding: 14px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--border-muted);
-  flex-shrink: 0;
-}
-
-.headerTitle {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.markAllBtn {
-  background: none;
-  border: none;
-  color: var(--accent-teal);
-  font-size: 12.5px;
-  font-weight: 500;
-  font-family: var(--font-ui);
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  transition: background 0.15s;
-}
-
-.markAllBtn:hover {
-  background: var(--accent-teal-dim);
-}
-
-.list {
-  overflow-y: auto;
-  flex: 1;
-}
-
-.notificationItem {
-  display: flex;
-  gap: 12px;
-  padding: 12px 16px;
-  transition: background 0.15s;
-  cursor: pointer;
-  position: relative;
-}
-
-.notificationItem:hover {
-  background: var(--bg-elevated);
-}
-
-.notificationItem:not(:last-child) {
-  border-bottom: 1px solid var(--border-muted);
-}
-
-.iconCircle {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.iconWarning {
-  background: var(--amber-dim);
-  color: var(--amber);
-}
-
-.iconDanger {
-  background: rgba(179, 51, 31, 0.12);
-  color: var(--status-danger);
-}
-
-.iconSuccess {
-  background: rgba(34, 105, 74, 0.12);
-  color: var(--status-success);
-}
-
-.iconInfo {
-  background: rgba(38, 94, 156, 0.12);
-  color: var(--status-info);
-}
-
-.content {
-  flex: 1;
-  min-width: 0;
-}
-
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.notifTitle {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.unreadDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent-teal);
-  flex-shrink: 0;
-}
-
-.message {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  padding-top: 2px;
-}
-
-.timestamp {
-  font-size: 12.5px;
-  font-family: var(--font-data);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.dismissBtn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.15s;
-}
-
-.notificationItem:hover .dismissBtn {
-  opacity: 1;
-}
-
-.dismissBtn:hover {
-  color: var(--text-primary);
-  background: var(--bg-input);
-}
-
-.empty {
-  text-align: center;
-  padding: 40px 16px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
+.notificationItem { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; padding: 10px 8px 10px 14px; border-bottom: 1px solid var(--border-muted); cursor: pointer; }
+.notificationItem:hover { background: var(--bg-elevated); }
+.iconCircle { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 3px; }
+/* Low stock, so it is yellow here too. */
+.iconWarning { background: var(--reorder); color: var(--on-reorder); }
+.iconDanger { color: var(--status-danger); }
+.iconSuccess, .iconInfo { color: var(--text-secondary); }
+.titleRow { display: flex; align-items: baseline; gap: 7px; }
+.notifTitle { font-size: 14.5px; line-height: 1.3; font-weight: 680; overflow-wrap: anywhere; }
+.unreadDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-primary); }
+.message { margin-top: 1px; font-size: 13.5px; line-height: 1.35; color: var(--text-secondary); overflow-wrap: anywhere; }
+.meta { display: flex; align-items: flex-start; gap: 2px; }
+.timestamp { padding-top: 2px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.dismissBtn { display: grid; place-items: center; width: 30px; height: 30px; margin-top: -4px; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
+.dismissBtn:hover { background: var(--accent-teal-dim); }
+@media (max-width: 640px) { .bellButton { width: 42px; height: 42px; } .badge { top: 2px; right: 0; } .dropdown { position: fixed; top: 106px; left: 10px; right: 10px; width: auto; } }
