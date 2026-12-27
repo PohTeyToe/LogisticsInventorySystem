@@ -26,7 +26,8 @@
 .none td { padding: 56px 20px; text-align: center; }
 .none p { margin-bottom: 14px; font-size: 18px; font-weight: 650; }
 
-@media (max-width: 1240px) { .status { display: none; } }
+@media (max-width: 1240px) { .table .place { display: none; } }
+@media (max-width: 1100px) { .table .value { display: none; } .table th { padding-inline: 7px; } }
 
 @media (max-width: 860px) {
   .tools { margin-bottom: 20px; }

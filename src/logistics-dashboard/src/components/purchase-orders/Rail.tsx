@@ -1,17 +1,15 @@
-import { useState, type CSSProperties, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../../types';
 import { formatCurrency } from '../../hooks/useSettings';
 import { orderNumber } from '../../utils/orderNumber';
 import Button from '../shared/Button';
+import { NEXT_STATUS, STEP } from '../floor/orders';
 import Piece from '../floor/Piece';
 import styles from './Rail.module.css';
 
 const STOPS: PurchaseOrderStatus[] = ['Pending', 'Approved', 'Shipped', 'Delivered'];
-const NEXT: Partial<Record<PurchaseOrderStatus, PurchaseOrderStatus>> = { Pending: 'Approved', Approved: 'Shipped', Shipped: 'Delivered' };
-/** What the button does that moves an order on. */
-const STEP: Partial<Record<PurchaseOrderStatus, string>> = { Pending: 'Approve', Approved: 'Ship', Shipped: 'Deliver' };
 const NOTHING: Record<PurchaseOrderStatus, string> = {
   Pending: 'Nothing waits for approval.', Approved: 'Nothing waits to be shipped.', Shipped: 'Nothing is on the way.', Delivered: 'Nothing has arrived yet.', Cancelled: 'No order was cancelled.',
 };
@@ -23,6 +21,8 @@ interface RailProps {
   /** How many orders each stop has in all. Unknown until the whole list has loaded. */
   counts?: Partial<Record<PurchaseOrderStatus, number>>;
   mayAdvance: boolean;
+  /** The order that was moved on last. Its slip hangs somewhere else now, and the focus goes there with it. */
+  moved?: number;
   onAdvance: (order: PurchaseOrder) => void;
   onOpen: (order: PurchaseOrder) => void;
 }
@@ -31,14 +31,23 @@ interface RailProps {
  * Printed orders on a rail, from Pending to Delivered, each with the goods it brings. It is one table, so that a screen
  * reader hears rows. A slip can be dragged to the next stop, and its button does the same.
  */
-export default function Rail({ orders, only, counts, mayAdvance, onAdvance, onOpen }: RailProps) {
+export default function Rail({ orders, only, counts, mayAdvance, moved, onAdvance, onOpen }: RailProps) {
   const [dragged, setDragged] = useState<PurchaseOrder>();
   const [over, setOver] = useState<PurchaseOrderStatus>();
   const [query] = useSearchParams();
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (moved === undefined || !mayAdvance) return;
+    const now = document.activeElement;
+    if (now && now !== document.body && !now.matches(':disabled')) return; // Someone is somewhere else by now.
+    const slip = rail.current?.querySelector(`[data-order="${moved}"]`);
+    (slip?.querySelector<HTMLElement>('button') ?? slip?.querySelector('a'))?.focus({ preventScroll: true });
+    slip?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [moved, mayAdvance]);
   const openLink = (order: PurchaseOrder) => { const next = new URLSearchParams(query); next.set('order', String(order.id)); return `?${next}`; };
   const cancelled = orders.some((o) => o.status === 'Cancelled');
   const stops = only ? [only] : cancelled ? [...STOPS, 'Cancelled' as const] : STOPS;
-  const target = dragged && NEXT[dragged.status];
+  const target = dragged && NEXT_STATUS[dragged.status];
 
   const start = (e: DragEvent, order: PurchaseOrder) => {
     e.dataTransfer.effectAllowed = 'move';
@@ -48,7 +57,7 @@ export default function Rail({ orders, only, counts, mayAdvance, onAdvance, onOp
   const end = () => { setDragged(undefined); setOver(undefined); };
 
   return (
-    <div className={`${styles.rail} ${only ? styles.single : ''}`} role="table" aria-label="Purchase orders" style={{ '--stops': stops.length } as CSSProperties}>
+    <div ref={rail} className={`${styles.rail} ${only ? styles.single : ''}`} role="table" aria-label="Purchase orders" style={{ '--stops': stops.length } as CSSProperties}>
       <div role="rowgroup" className={styles.spoken}>
         <div role="row">{['Order', 'Supplier', 'Date', 'Goods', 'Total', 'Status', 'Next step'].map((name) => <span key={name} role="columnheader">{name}</span>)}</div>
       </div>
@@ -68,8 +77,9 @@ export default function Rail({ orders, only, counts, mayAdvance, onAdvance, onOp
               <div
                 key={order.id}
                 role="row"
+                data-order={order.id}
                 className={`${styles.slip} ${dragged?.id === order.id ? styles.dragged : ''}`}
-                draggable={mayAdvance && NEXT[order.status] !== undefined}
+                draggable={mayAdvance && NEXT_STATUS[order.status] !== undefined}
                 onDragStart={(e) => start(e, order)}
                 onDragEnd={end}
                 onClick={() => onOpen(order)}

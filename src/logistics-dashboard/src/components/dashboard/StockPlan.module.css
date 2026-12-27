@@ -6,9 +6,12 @@
 .plan thead a { display: block; color: inherit; font-size: 16px; line-height: 1.15; font-weight: 740; letter-spacing: -0.01em; text-decoration: none; }
 .plan thead a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .plan thead span { display: block; margin-top: 3px; font-size: 13px; color: var(--text-secondary); }
-.plan thead .full { position: relative; display: flex; align-items: center; height: 22px; margin-top: 8px; border: 1.5px solid var(--border-subtle); }
-.full i { position: absolute; inset: 0 auto 0 0; background: var(--accent-teal-dim); border-right: 1.5px solid var(--border-subtle); }
-.full b { position: relative; padding: 0 7px; font-size: 13px; font-weight: 680; color: var(--text-primary); }
+/* The number has a place of its own, or the bar would run through it. */
+.plan thead .full { display: flex; align-items: center; gap: 9px; margin-top: 8px; }
+.full > i { flex: 1; min-width: 24px; height: 14px; border: 1.5px solid var(--border-subtle); }
+.full i i { display: block; height: 100%; min-width: 2px; background: var(--text-primary); }
+.full b { flex: none; font-size: 13px; font-weight: 680; color: var(--text-primary); }
+.over b { font-weight: 780; }
 
 .plan tbody th { padding: 8px 12px 8px 0; font-size: 15px; font-weight: 680; border-bottom: 1px solid var(--border-muted); }
 .plan tbody td { height: 78px; padding: 8px 12px; border-left: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-muted); vertical-align: top; }

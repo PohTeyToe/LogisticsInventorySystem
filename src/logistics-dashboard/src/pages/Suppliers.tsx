@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { Fragment, useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Plus, Trash2, Edit3, Download, BarChart3 } from 'lucide-react';
@@ -43,6 +43,9 @@ const accessor = (item: Supplier, key: SortKey) => {
     case 'phone': return item.phone || '';
   }
 };
+
+/** An e-mail address that goes on to the next line after a sign, and not in the middle of a word. */
+const Address = ({ text }: { text: string | null }) => (text ?? '').split(/([@.])/).map((part, i) => (i % 2 ? <Fragment key={i}>{part}<wbr /></Fragment> : part));
 
 export default function Suppliers() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -225,10 +228,10 @@ export default function Suppliers() {
                   <td>
                     <div className={styles.onlyMobile}><Truck load={loads.get(item.name) ?? []} /></div>
                     <span className={styles.primary}>{item.name}</span>
-                    <div className={`${styles.subMobile} ${styles.onlyMobile}`}>{item.contactEmail}</div>
+                    <div className={`${styles.subMobile} ${styles.onlyMobile}`}><Address text={item.contactEmail} /></div>
                     <div className={styles.subMobile}>{item.activeOrderCount ? `${item.activeOrderCount} open ${item.activeOrderCount === 1 ? 'order' : 'orders'}` : 'No open orders'}</div>
                   </td>
-                  <td className={styles.hideMobile}>{item.contactEmail || '-'}</td>
+                  <td className={styles.hideMobile}>{item.contactEmail ? <Address text={item.contactEmail} /> : '-'}</td>
                   <td className={`${styles.mono} ${styles.hideMobile}`}>{item.phone || '-'}</td>
                   <td className={styles.hideMobile}>{item.address || '-'}</td>
                   <td>

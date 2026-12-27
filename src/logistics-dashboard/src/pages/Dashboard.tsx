@@ -2,7 +2,7 @@ import { useCallback, useRef, useMemo, useEffect, useState, type ReactNode } fro
 import { Link, useNavigate } from 'react-router-dom';
 import { Package, DollarSign, AlertTriangle, ClipboardList, Lock, Unlock, RotateCcw } from 'lucide-react';
 import {
-  ResponsiveGridLayout, GRID_GAP, GRID_ROW_HEIGHT, growWidget, layoutsToSave, rowsForHeight, type GridLayouts, type GridLayoutItem,
+  ResponsiveGridLayout, GRID_GAP, GRID_ROW_HEIGHT, fromFirstDashboard, growWidget, layoutsToSave, rowsForHeight, type GridLayouts, type GridLayoutItem,
 } from '../lib/gridLayout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -37,7 +37,8 @@ import { formatCurrency, formatCurrencyCounter } from '../hooks/useSettings';
 import { isAffected, reportFigure, reportTitle, useReportState } from '../utils/reportState';
 import styles from './Dashboard.module.css';
 
-const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout-v2'; // The first version saved heights that cut the cards off.
+const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout-v3';
+const FIRST_LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout-v2'; // From the dashboard before this one, with other widgets.
 const LOCK_STORAGE_KEY = 'logistics-dashboard-locked';
 const DRAG_HANDLE_HEIGHT = 4; // As in Dashboard.module.css. Counted when locked too, so that unlocking moves nothing.
 
@@ -70,6 +71,8 @@ function loadLayouts(): GridLayouts {
   try {
     const stored = localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (stored) return JSON.parse(stored);
+    const first = localStorage.getItem(FIRST_LAYOUT_STORAGE_KEY);
+    if (first) return fromFirstDashboard(JSON.parse(first), DEFAULT_LAYOUTS);
   } catch { /* ignore */ }
   return DEFAULT_LAYOUTS;
 }
@@ -114,12 +117,14 @@ export default function Dashboard() {
   const handleLayoutChange = useCallback((_layout: GridLayoutItem[], allLayouts: GridLayouts) => {
     const next = layoutsToSave(allLayouts, shownLayouts, layouts, 'kpi');
     setLayouts(next);
-    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(next));
-  }, [shownLayouts, layouts]);
+    // Only what somebody arranged. The grid also reports the default, and that may change with the next version.
+    if (!locked) localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(next));
+  }, [shownLayouts, layouts, locked]);
 
   const handleResetLayout = useCallback(() => {
     setLayouts(DEFAULT_LAYOUTS);
     localStorage.removeItem(LAYOUT_STORAGE_KEY);
+    localStorage.removeItem(FIRST_LAYOUT_STORAGE_KEY);
     addToast('Dashboard layout reset to default', 'success');
   }, [addToast]);
 

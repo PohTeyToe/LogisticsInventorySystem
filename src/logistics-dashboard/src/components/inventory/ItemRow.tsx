@@ -135,7 +135,7 @@ export default memo(function ItemRow({ item, incoming, selected, saving, deletin
       ) : (
         <>
           <td className={styles.money}>{formatCurrency(item.unitPrice, 2)}</td>
-          <td className={styles.money}>{formatCurrency(item.quantity * item.unitPrice, 2)}</td>
+          <td className={`${styles.money} ${styles.value}`}>{formatCurrency(item.quantity * item.unitPrice, 2)}</td>
           <td className={styles.status}>{low ? <StatusBadge variant="danger">Low Stock</StatusBadge> : <StatusBadge variant="success">In Stock</StatusBadge>}</td>
           <td className={styles.actions} {...stay}>
             <button type="button" onClick={onOpen} title="View"><Eye size={16} /></button>

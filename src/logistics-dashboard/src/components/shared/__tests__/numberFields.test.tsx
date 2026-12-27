@@ -15,6 +15,7 @@ vi.setConfig({ testTimeout: 30_000 })
 const writes: { url: string; body: Record<string, unknown> }[] = []
 
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.open = true } // Not in jsdom.
   localStorage.clear()
   forgetCopy()
   writes.length = 0

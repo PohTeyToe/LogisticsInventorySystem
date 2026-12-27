@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
+import { PageNotLoaded } from './lib/pageNotLoaded';
 import AccountsOnly from './components/shared/AccountsOnly';
 import DemoGate from './components/shared/DemoGate';
 import ProtectedRoute from './components/shared/ProtectedRoute';
@@ -14,17 +15,20 @@ import { SAMPLE_BUILD } from './lib/demo';
 import NotFound from './pages/NotFound';
 import styles from './App.module.css';
 
-const Inventory = lazy(() => import('./pages/Inventory'));
-const Categories = lazy(() => import('./pages/Categories'));
-const Warehouses = lazy(() => import('./pages/Warehouses'));
-const Suppliers = lazy(() => import('./pages/Suppliers'));
-const PurchaseOrders = lazy(() => import('./pages/PurchaseOrders'));
-const StockMovements = lazy(() => import('./pages/StockMovements'));
-const CsvImport = lazy(() => import('./pages/CsvImport'));
-const Reports = lazy(() => import('./pages/Reports'));
-const Analytics = lazy(() => import('./pages/Analytics'));
-const Settings = lazy(() => import('./pages/Settings'));
-const AuditLog = lazy(() => import('./pages/AuditLog'));
+/** A page whose file did not arrive can only be had by loading the app again, and the boundary has to know that. */
+const page = <T,>(load: () => Promise<T>) => () => load().catch((error: unknown) => { throw new PageNotLoaded('The page could not be loaded', { cause: error }); });
+
+const Inventory = lazy(page(() => import('./pages/Inventory')));
+const Categories = lazy(page(() => import('./pages/Categories')));
+const Warehouses = lazy(page(() => import('./pages/Warehouses')));
+const Suppliers = lazy(page(() => import('./pages/Suppliers')));
+const PurchaseOrders = lazy(page(() => import('./pages/PurchaseOrders')));
+const StockMovements = lazy(page(() => import('./pages/StockMovements')));
+const CsvImport = lazy(page(() => import('./pages/CsvImport')));
+const Reports = lazy(page(() => import('./pages/Reports')));
+const Analytics = lazy(page(() => import('./pages/Analytics')));
+const Settings = lazy(page(() => import('./pages/Settings')));
+const AuditLog = lazy(page(() => import('./pages/AuditLog')));
 
 // The sample build runs from any plain web server, which knows no page but the first.
 const Router = SAMPLE_BUILD ? HashRouter : BrowserRouter;

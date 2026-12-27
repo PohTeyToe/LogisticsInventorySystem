@@ -1,6 +1,9 @@
 import type { InventoryItem, PurchaseOrder, PurchaseOrderStatus, Supplier } from '../../types';
 
 export const STEPS: PurchaseOrderStatus[] = ['Pending', 'Approved', 'Shipped', 'Delivered'];
+/** Where an order goes next, and what the button does that sends it there. */
+export const NEXT_STATUS: Partial<Record<PurchaseOrderStatus, PurchaseOrderStatus>> = { Pending: 'Approved', Approved: 'Shipped', Shipped: 'Delivered' };
+export const STEP: Partial<Record<PurchaseOrderStatus, string>> = { Pending: 'Approve', Approved: 'Ship', Shipped: 'Deliver' };
 /** Not delivered yet, and still coming. */
 export const isOpen = (order: PurchaseOrder) => order.status !== 'Delivered' && order.status !== 'Cancelled';
 

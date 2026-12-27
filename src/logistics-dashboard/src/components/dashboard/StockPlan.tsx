@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { Category, InventoryItem, Warehouse } from '../../types';
+import { fullness, unitsByWarehouse } from '../../utils/fullness';
 import Piece from '../floor/Piece';
 import { isLow, levels } from '../floor/stack';
 import styles from './StockPlan.module.css';
@@ -22,6 +23,8 @@ export default function StockPlan({ items, categories, warehouses }: StockPlanPr
     cells.set(key, [...(cells.get(key) ?? []), item]);
   }
 
+  const held = unitsByWarehouse(items);
+
   return (
     <div className={styles.wrap}>
       <table className={styles.plan}>
@@ -29,14 +32,15 @@ export default function StockPlan({ items, categories, warehouses }: StockPlanPr
           <tr>
             <td />
             {warehouses.map((w) => {
-              const full = Math.round(w.utilizationPercentage || 0);
+              const full = fullness(w, held.get(w.name) ?? 0);
               return (
                 <th key={w.id} scope="col">
                   <Link to={`/warehouses?show=${w.id}`}>{w.name}</Link>
                   <span>{w.itemCount || 0} items, {w.isActive ? 'active' : 'inactive'}</span>
-                  <span className={styles.full} role="progressbar" aria-valuenow={full} aria-valuemin={0} aria-valuemax={100} aria-label={`${w.name} utilization`}>
-                    <i style={{ width: `${Math.min(full, 100)}%` }} /><b>{full}% full</b>
+                  <span className={`${styles.full} ${full.over ? styles.over : ''}`} role="progressbar" aria-valuenow={Math.min(full.percent, 100)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={full.line} aria-label={`${w.name} utilization`}>
+                    <i><i style={{ width: `${Math.min(full.percent, 100)}%` }} /></i><b>{full.label}</b>
                   </span>
+                  {full.over && <span>{full.numbers}</span>}
                 </th>
               );
             })}

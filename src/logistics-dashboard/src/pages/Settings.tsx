@@ -35,7 +35,7 @@ export default function Settings() {
   const [pageSize, setPageSize] = useState(() => getPageSize());
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>(SAMPLE ? 'offline' : 'checking');
 
-  const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '(dev proxy)' : 'http://localhost:7001');
+  const apiUrl = SAMPLE ? 'None. The data is in this browser.' : import.meta.env.DEV ? window.location.origin : import.meta.env.VITE_API_URL || 'http://localhost:7001';
 
   // Check API connectivity
   const checkApi = useCallback(async () => {
@@ -113,7 +113,7 @@ export default function Settings() {
         </Card>
 
         <Card title="About">
-          <p className={styles.about}>Logistics Inventory System</p>
+          <p className={styles.about}>LogisticsPulse</p>
           <dl className={styles.facts}>
             <div><dt>Version</dt><dd>1.0.0</dd></div>
             <div><dt>Frontend</dt><dd>React 19 + TypeScript + Vite</dd></div>

@@ -107,8 +107,8 @@ export default function Inventory() {
   const matches = paged.data?.totalCount ?? 0;
   const tooMany = matches > MOST_SORTED;
   const onePage = page === 1 && paged.data !== undefined && paged.data.items.length >= matches;
-  const { data: read } = useAllInventoryItems(0, false); // While a new search is on its way, the rows that are here can answer.
-  const needsAll = (filtered || (!byName && !tooMany)) && !onePage && (paged.data ?? read) !== undefined;
+  const { data: allRead } = useAllInventoryItems(0, false); // While a new search is on its way, the rows that are here can answer.
+  const needsAll = (filtered || (!byName && !tooMany)) && !onePage && (paged.data ?? allRead) !== undefined;
   const all = useAllInventoryItems(0, needsAll);
   const list = needsAll ? all : paged;
   const { isLoading: loading, refetch } = list;
@@ -131,6 +131,8 @@ export default function Inventory() {
   const history = useItemMovementHistory(drawerItemId ?? 0);
 
   const items = inventoryData?.items ?? [];
+  // As it is now, because an order can arrive while its drawer is open.
+  const drawnItem = items.find((i) => i.id === drawerItemId);
   const totalCount = inventoryData?.totalCount ?? 0;
 
   // Bulk select
@@ -353,11 +355,11 @@ export default function Inventory() {
                 </th>
                 <th className={look.wide}><span className={look.hidden}>Picture</span></th>
                 {heading('name', 'Name')}
-                <th className={look.wide}>Warehouse and category</th>
+                <th className={`${look.wide} ${look.place}`}>Warehouse and category</th>
                 {heading('level', 'Stock level')}
                 {heading('quantity', 'Quantity', look.number)}
                 {heading('price', 'Unit price', `${look.number} ${look.wide}`)}
-                {heading('value', 'Value', `${look.number} ${look.wide}`)}
+                {heading('value', 'Value', `${look.number} ${look.wide} ${look.value}`)}
                 <th className={look.status}>Status</th>
                 <th className={look.wide}></th>
               </tr>
@@ -451,7 +453,10 @@ export default function Inventory() {
         >
           {drawerItem && (
             <InventoryDetail
-              item={drawerItem}
+              key={drawerItem.id}
+              item={drawnItem ?? drawerItem}
+              items={allRead?.rows ?? items}
+              orders={orders}
               movements={history.data}
               notice={drawerItemId && <ListNotice name="the movement history" query={history} queryKey={stockMovementKeys.itemHistory(drawerItemId)} />}
             />

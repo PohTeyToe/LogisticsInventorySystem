@@ -14,9 +14,10 @@ import DetailDrawer from '../components/shared/DetailDrawer';
 import ListNotice from '../components/shared/ListNotice';
 import ExportDropdown from '../components/shared/ExportDropdown';
 import CreatePurchaseOrderModal from '../components/purchase-orders/CreatePurchaseOrderModal';
+import { NEXT_STATUS } from '../components/floor/orders';
 import Rail from '../components/purchase-orders/Rail';
 import PurchaseOrderDetail from '../components/purchase-orders/PurchaseOrderDetail';
-import { usePurchaseOrdersList, useUpdatePurchaseOrderStatus, orderStatusWrite, purchaseOrderKeys } from '../hooks/queries/usePurchaseOrderQueries';
+import { refreshOrders, usePurchaseOrdersList, useUpdatePurchaseOrderStatus, orderStatusWrite, purchaseOrderKeys } from '../hooks/queries/usePurchaseOrderQueries';
 import { describeWriteError } from '../utils/writeError';
 import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
@@ -26,14 +27,6 @@ import { usePagination } from '../hooks/usePagination';
 import { orderNumber } from '../utils/orderNumber';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../types';
 import styles from './CrudPage.module.css';
-
-const statusFlow: Record<string, PurchaseOrderStatus | null> = {
-  Pending: 'Approved',
-  Approved: 'Shipped',
-  Shipped: 'Delivered',
-  Delivered: null,
-  Cancelled: null,
-};
 
 const allStatuses: (PurchaseOrderStatus | 'All')[] = ['All', 'Pending', 'Approved', 'Shipped', 'Delivered', 'Cancelled'];
 
@@ -67,6 +60,7 @@ export default function PurchaseOrders() {
   const detailOrderId = Number(link.get('order')) || null;
   const closeDetail = () => setLink((now) => { now.delete('order'); return now; });
   const { toasts, addToast, dismiss } = useToast();
+  const [moved, setMoved] = useState<number>();
   const queryClient = useQueryClient();
 
   const queryStatus = filter === 'All' ? undefined : filter;
@@ -93,13 +87,14 @@ export default function PurchaseOrders() {
   const { sortedItems, sortState, setSort } = useTableSort<PurchaseOrder, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
 
-  const refreshOrders = () => { void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all }); void queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }); };
 
   const advanceStatus = async (id: number, currentStatus: PurchaseOrderStatus) => {
-    const next = statusFlow[currentStatus];
+    const next = NEXT_STATUS[currentStatus];
+    setMoved(undefined);
     if (!next || queryClient.isMutating(orderStatusWrite)) return; // Also covers a press before the buttons turn off.
     try {
       await statusMutation.mutateAsync({ id, status: next });
+      setMoved(id);
       addToast(`Order advanced to ${next}`, 'success');
     } catch (err) {
       console.error(err);
@@ -108,7 +103,7 @@ export default function PurchaseOrders() {
         'Failed to advance order status',
         'Could not confirm the change. Check the order status before trying again.',
       ), 'danger');
-      refreshOrders();
+      refreshOrders(queryClient);
     }
   };
 
@@ -168,6 +163,7 @@ export default function PurchaseOrders() {
               only={filter === 'All' ? undefined : filter}
               counts={search ? undefined : counts}
               mayAdvance={mayAdvance}
+              moved={detailOrderId ? undefined : moved}
               onAdvance={(order) => void advanceStatus(order.id, order.status)}
               onOpen={(order) => setLink((now) => { now.set('order', String(order.id)); return now; })}
             />
@@ -186,7 +182,6 @@ export default function PurchaseOrders() {
           }}
           itemId={linkedItemId}
           quantity={Number(link.get('quantity')) || undefined}
-          onSettled={refreshOrders}
           addToast={addToast}
         />
 
@@ -195,7 +190,7 @@ export default function PurchaseOrders() {
           onClose={closeDetail}
           title={detailOrderId ? orderNumber(detailOrderId) : 'Order Details'}
         >
-          {detailOrderId && <PurchaseOrderDetail orderId={detailOrderId} />}
+          {detailOrderId && <PurchaseOrderDetail orderId={detailOrderId} mayAdvance={mayAdvance} onAdvance={(order) => void advanceStatus(order.id, order.status)} />}
         </DetailDrawer>
 
         <ToastContainer toasts={toasts} dismiss={dismiss} />

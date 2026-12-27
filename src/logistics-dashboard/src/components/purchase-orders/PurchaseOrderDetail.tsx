@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react';
+import { ArrowRight } from 'lucide-react';
+import Button from '../shared/Button';
+import { STEP } from '../floor/orders';
 import Piece from '../floor/Piece';
-import { getPurchaseOrder } from '../../api/purchaseOrders';
-import { orderNumber } from '../../utils/orderNumber';
+import { usePurchaseOrder } from '../../hooks/queries/usePurchaseOrderQueries';
 import type { PurchaseOrder } from '../../types';
 import styles from '../shared/Detail.module.css';
 
 interface PurchaseOrderDetailProps {
   orderId: number;
+  mayAdvance: boolean;
+  onAdvance: (order: PurchaseOrder) => void;
 }
 
 function formatCurrency(value: number): string {
@@ -21,29 +24,22 @@ function formatDate(iso: string): string {
   });
 }
 
-export default function PurchaseOrderDetail({ orderId }: PurchaseOrderDetailProps) {
-  const [result, setResult] = useState<{ id: number; order: PurchaseOrder | null } | null>(null);
+/** What the next step does, for someone who opened the order to decide on it. */
+const MEANS: Partial<Record<PurchaseOrder['status'], string>> = {
+  Pending: 'It waits for approval.', Approved: 'The supplier can send it.', Shipped: 'It is on the way. Receiving it puts the goods on the shelf.',
+  Delivered: 'It has arrived, and the goods are on the shelf.', Cancelled: 'It was cancelled.',
+};
 
-  const loading = !result || result.id !== orderId;
-  const order = result?.id === orderId ? result.order : null;
-
-  useEffect(() => {
-    let cancelled = false;
-    getPurchaseOrder(orderId)
-      .then((data) => { if (!cancelled) setResult({ id: orderId, order: data }); })
-      .catch(() => { if (!cancelled) setResult({ id: orderId, order: null }); });
-    return () => { cancelled = true; };
-  }, [orderId]);
-
-  if (loading) return <div className={styles.wait}>Loading order details...</div>;
-  if (!order) return <div className={styles.wait}>Unable to load order details.</div>;
+export default function PurchaseOrderDetail({ orderId, mayAdvance, onAdvance }: PurchaseOrderDetailProps) {
+  const { data: order, isError } = usePurchaseOrder(orderId);
+  if (!order) return <div className={styles.wait}>{isError ? 'Unable to load order details.' : 'Loading order details...'}</div>;
   const lines = order.items ?? [];
+  const step = STEP[order.status];
 
   return (
     <div>
       <div className={styles.head}>
-        <h3 className={styles.title}>{orderNumber(order.id)}</h3>
-        <p className={styles.sub}>From {order.supplierName}, ordered on {formatDate(order.orderDate)}</p>
+        <p className={styles.sub}>From <b>{order.supplierName}</b>, ordered on {formatDate(order.orderDate)}</p>
       </div>
       <dl className={styles.figures}>
         <div><dt>Status</dt><dd>{order.status}</dd></div>
@@ -51,8 +47,12 @@ export default function PurchaseOrderDetail({ orderId }: PurchaseOrderDetailProp
         <div><dt>Line Items</dt><dd>{lines.length}</dd></div>
         <div><dt>Total Qty</dt><dd>{lines.reduce((s, li) => s + li.quantity, 0).toLocaleString()}</dd></div>
       </dl>
+      <div className={styles.next} role="status">
+        <p>{MEANS[order.status]}</p>
+        {step && <Button variant="primary" size="md" aria-busy={!mayAdvance} onClick={() => { if (mayAdvance) onAdvance(order); }}>{step} <ArrowRight size={16} aria-hidden="true" /></Button>}
+      </div>
       <section className={styles.section}>
-        <h4>What it brings</h4>
+        <h3>What it brings</h3>
         {lines.length === 0 ? <p className={styles.empty}>No line items on this order.</p> : (
           <table className={styles.lines}>
             <thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>

@@ -22,8 +22,6 @@ interface LineItem {
 interface CreatePurchaseOrderModalProps {
   open: boolean;
   onClose: () => void;
-  /** After every attempt: a failed one may still have created the order. */
-  onSettled: () => void;
   addToast: (message: string, variant: 'success' | 'danger') => void;
   /** What the first line starts with. */
   itemId?: number;
@@ -35,7 +33,6 @@ const emptyLine = (): LineItem => ({ inventoryItemId: 0, quantity: 1, unitPrice:
 export default function CreatePurchaseOrderModal({
   open,
   onClose,
-  onSettled,
   addToast,
   itemId,
   quantity = 1,
@@ -138,7 +135,6 @@ export default function CreatePurchaseOrderModal({
       }
     } finally {
       if (formRef.current === thisForm) setSubmitting(false);
-      onSettled();
     }
   };
 

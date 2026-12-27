@@ -6,13 +6,16 @@ export async function getSuppliers() {
   return data;
 }
 
+/** The API takes an address or a number that is left out, but not an empty one. */
+const filled = <T extends object>(supplier: T) => Object.fromEntries(Object.entries(supplier).filter(([, value]) => value !== ''));
+
 export async function createSupplier(supplier: { name: string; contactEmail?: string; phone?: string; address?: string }) {
-  const { data } = await client.post<Supplier>('/api/supplier', supplier);
+  const { data } = await client.post<Supplier>('/api/supplier', filled(supplier));
   return data;
 }
 
 export async function updateSupplier(id: number, supplier: { name?: string; contactEmail?: string; phone?: string; address?: string }) {
-  const { data } = await client.put<Supplier>(`/api/supplier/${id}`, supplier);
+  const { data } = await client.put<Supplier>(`/api/supplier/${id}`, filled(supplier));
   return data;
 }
 

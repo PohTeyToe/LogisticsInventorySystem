@@ -19,6 +19,8 @@ import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
 import ListNotice from '../components/shared/ListNotice';
 import { useWarehousesList, useCreateWarehouse, useUpdateWarehouse, warehouseKeys } from '../hooks/queries/useWarehouseQueries';
+import { useAllInventoryItems } from '../hooks/queries/useInventoryQueries';
+import { fullness, unitsByWarehouse } from '../utils/fullness';
 import { deleteWarehouse } from '../api/warehouses';
 import { exportToCsv } from '../utils/exportCsv';
 import { wholeProblem } from '../utils/numbers';
@@ -76,6 +78,10 @@ export default function Warehouses() {
 
   const { sortedItems, sortState, setSort } = useTableSort<Warehouse, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
+
+  // The floor below reads the same stock.
+  const { data: stock } = useAllInventoryItems();
+  const held = useMemo(() => unitsByWarehouse(stock?.rows ?? []), [stock]);
 
   // Whose floor is open. A link here can name it.
   const [link] = useSearchParams();
@@ -183,7 +189,7 @@ export default function Warehouses() {
           <table className={bay.doors} role="table" aria-label="Warehouses">
             <tbody role="rowgroup">
               {paginatedItems.map((item) => {
-                const full = Math.round(item.utilizationPercentage);
+                const full = fullness(item, stock && (held.get(item.name) ?? 0));
                 return (
                   <tr key={item.id} role="row" data-bay={item.id} className={item.id === shown?.id ? bay.open : ''} onClick={() => setPicked(item.id)}>
                     <td role="cell" className={bay.sign} onClick={(e) => e.stopPropagation()}>
@@ -196,10 +202,10 @@ export default function Warehouses() {
                       <button type="button" className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={16} /></button>
                     </td>
                     <td role="cell" className={bay.gate}>
-                      <span className={bay.fill} style={{ width: `${Math.min(full, 100)}%` }} aria-hidden="true" />
-                      <b>{full}% full</b>
+                      <span aria-hidden="true"><i className={bay.fill} style={{ width: `${Math.min(full.percent, 100)}%` }} /></span>
+                      <b>{full.label}</b>
                     </td>
-                    <td role="cell" className={bay.note}>{item.itemCount ?? 0} {item.itemCount === 1 ? 'item' : 'items'}, room for {item.capacity.toLocaleString()} units. {item.isActive ? 'Active' : 'Inactive'}.</td>
+                    <td role="cell" className={bay.note}>{item.itemCount ?? 0} {item.itemCount === 1 ? 'item' : 'items'}{full.over ? `, ${full.numbers}` : `, room for ${item.capacity.toLocaleString()} units`}. {item.isActive ? 'Active' : 'Inactive'}.</td>
                     <td role="cell" className={bay.note}>{item.address || 'No address'}</td>
                   </tr>
                 );

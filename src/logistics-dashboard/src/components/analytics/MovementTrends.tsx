@@ -48,8 +48,8 @@ export default function MovementTrends({ data, scope, loading }: MovementTrendsP
                 name === 'inQty' ? 'Units in' : 'Units out',
               ]}
             />
-            <Bar dataKey="inQty" fill="var(--chart-in)" />
-            <Bar dataKey="outQty" fill="var(--chart-out)" />
+            <Bar isAnimationActive={false} dataKey="inQty" fill="var(--chart-in)" />
+            <Bar isAnimationActive={false} dataKey="outQty" fill="var(--chart-out)" />
           </BarChart>
         </ResponsiveContainer>
         <ChartLegend entries={[{ color: 'var(--chart-in)', label: 'Units in per day' }, { color: 'var(--chart-out)', label: 'Units out per day' }]} />

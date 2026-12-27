@@ -24,6 +24,7 @@ const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
   connecting: 'Connecting',
   reconnecting: 'Reconnecting',
   disconnected: 'Offline',
+  local: 'In this browser',
 };
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(
@@ -64,8 +65,8 @@ export default function Header({ title, subtitle, quiet = false }: HeaderProps) 
       </div>
       <div className={styles.right}>
         {connection && (
-          <div className={`${styles.connection} ${styles[connection]}`} title="Live updates">
-            <div className={styles.connectionDot} />
+          <div className={`${styles.connection} ${styles[connection]}`} title={connection === 'local' ? 'Saved sample data, without the live server' : 'Live updates'}>
+            {connection !== 'local' && <div className={styles.connectionDot} />}
             {CONNECTION_LABEL[connection]}
           </div>
         )}

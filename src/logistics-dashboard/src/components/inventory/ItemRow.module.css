@@ -42,8 +42,18 @@
 .actions button:hover { background: var(--accent-teal-dim); color: var(--text-primary); }
 .actions button:disabled { opacity: 0.35; cursor: default; }
 
+/* What it is, how much is left, its status and its buttons stay in sight. The rest is in the drawer. */
 @media (max-width: 1240px) {
-  .row > .status { display: none; }
+  .row > .place { display: none; }
+  .name i { display: inline; }
+}
+@media (max-width: 1100px) {
+  .row > .value { display: none; }
+  .row > td { padding-inline: 7px; }
+  .row > .name { min-width: 170px; }
+  .row > .quantity { width: 112px; }
+  .row.counting > .quantity { width: 146px; }
+  .actions { width: 116px; }
 }
 
 /* On a phone every product is a small sheet: what it is, its bar, and its count under the thumb. */

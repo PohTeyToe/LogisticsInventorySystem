@@ -6,6 +6,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { getRefreshInterval } from '../../hooks/useSettings';
 import type { InventoryItem, PurchaseOrder } from '../../types';
 import { useReportState } from '../../utils/reportState';
+import { fullness, unitsByWarehouse } from '../../utils/fullness';
 import ItemLabel from './ItemLabel';
 import RestList from './RestList';
 import Scene from './Scene';
@@ -95,10 +96,11 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
   }, [pulled, sorted, inYellow]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const places = useMemo(() => arrange(shown, arrangement, narrow), [members, arrangement, narrow, sorted]);
+  const held = useMemo(() => unitsByWarehouse(items ?? []), [items]);
   const groups = useMemo(() => places.map((group) => {
     const warehouse = arrangement === 'warehouse' ? warehouses?.find((w) => w.name === group.name) : undefined;
-    return { ...group, note: warehouse && `${Math.round(warehouse.utilizationPercentage || 0)}% full` };
-  }), [places, arrangement, warehouses]);
+    return { ...group, note: warehouse && fullness(warehouse, held.get(warehouse.name) ?? 0).line };
+  }), [places, arrangement, warehouses, held]);
 
   const chosen = items?.find((i) => i.id === chosenId);
   const low = all.filter(isLow);
@@ -133,7 +135,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
     return () => clearTimeout(timer);
   }, [arrived]);
   const inHand = pulled && items?.find((i) => i.id === pulled.id);
-  const held = inHand && { id: inHand.id, stock: inHand.quantity };
+  const inPull = inHand && { id: inHand.id, stock: inHand.quantity };
   const pick = (id: number) => { setPicked(id); setCounted(undefined); };
   const count = useCallback((id: number, quantity: number) => setCounted({ id, quantity }), []);
   const restCount = rest.length;
@@ -184,7 +186,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
       <div className={styles.scene}>
         <Scene
           items={shown} groups={groups} rest={block} narrow={narrow}
-          selectedId={chosen?.id} pulled={held} arrived={arrived}
+          selectedId={chosen?.id} pulled={inPull} arrived={arrived}
           onSelect={pick} onPull={(id, by) => setPulled({ id, by })} onRelease={release} onMiss={() => setMissed(true)} onCount={count}
           headroom={stacked ? 30 : 168} label={stacked ? undefined : LABEL} title={stacked ? undefined : crowded ? CROWDED_TITLE : TITLE}
         />

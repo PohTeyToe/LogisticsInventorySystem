@@ -35,6 +35,7 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
     <Card title="ABC Analysis (Pareto)" count={data.length > MAX_BARS ? `Top ${MAX_BARS} of ${data.length} items` : `${data.length} items`}>
       {data.length > 0 ? (
         <>
+          {/* Drawn at once. Growing in, the bars were missing on a slow machine and in every picture that changed the window. */}
           <ResponsiveContainer width="100%" height={330}>
             <ComposedChart data={data.slice(0, MAX_BARS)} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
               {/* Too many items for labels. The name is in the tooltip. */}
@@ -69,7 +70,7 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
                   return [fmtCurrency(Number(value)), 'Value'];
                 }}
               />
-              <Bar
+              <Bar isAnimationActive={false}
                 yAxisId="value"
                 dataKey="value"
                 fill="var(--chart-second)"
@@ -90,7 +91,7 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
                   );
                 }}
               />
-              <Line
+              <Line isAnimationActive={false}
                 yAxisId="pct"
                 dataKey="cumulativePct"
                 stroke="var(--text-primary)"

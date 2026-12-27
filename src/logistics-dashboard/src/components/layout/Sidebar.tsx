@@ -110,7 +110,7 @@ export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarP
       </NavLink>
     );
   };
-  const live = status === 'connected' ? 'Live updates on' : status === 'disconnected' ? 'Live updates off' : 'Connecting...';
+  const live = status === 'local' ? 'Saved in this browser' : status === 'connected' ? 'Live updates on' : status === 'disconnected' ? 'Live updates off' : 'Connecting...';
 
   const bar = (
     <aside className={styles.bar} aria-label="Main navigation">

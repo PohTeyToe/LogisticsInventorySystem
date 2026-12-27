@@ -48,7 +48,9 @@ const SLIP = 9;
 const CLEAR = 4;
 
 type Sizes = { names: number; caption: number; map: number; pad: number; tail: number; least: number };
-const WIDE: Sizes = { names: 118, caption: 26, map: 0, pad: 28, tail: 116, least: 25 };
+/** `least` is the width at which a count can still be read. A floor that is too small for it is moved sideways, with a map. */
+const WIDE: Sizes = { names: 118, caption: 26, map: 44, pad: 28, tail: 116, least: 31 };
+const MIDDLE: Sizes = { names: 124, caption: 28, map: 44, pad: 20, tail: 104, least: 42 };
 const NARROW: Sizes = { names: 46, caption: 24, map: 44, pad: 14, tail: 70, least: 58 };
 
 /** Pieces in the air. They live outside React: each is there for a moment and nothing depends on it. */
@@ -255,7 +257,7 @@ const Stack = memo(function Stack({
   const gripTop = Math.max(floor - drawn.height, 44);
   return (
     <div
-      className={`${styles.stack} ${selected ? styles.selected : ''} ${low ? styles.low : ''} ${narrow ? styles.upright : ''} ${width < 31 ? styles.tight : ''}`}
+      className={`${styles.stack} ${selected ? styles.selected : ''} ${low ? styles.low : ''} ${narrow ? styles.upright : ''}`}
       style={{ transform: `translateX(${x}px)`, width, zIndex: dragging ? 6 : selected ? 3 : undefined }}
       data-stack={item.id}
     >
@@ -359,14 +361,15 @@ export default function Scene({
     return () => observer.disconnect();
   }, []);
 
-  const { names, caption, map, pad, tail, least } = narrow ? NARROW : WIDE;
-  const floor = size.height - (COUNT + names + caption + map + 8);
-  const nameTop = floor + COUNT + (narrow ? 2 : caption + 4);
-  const captionTop = floor + COUNT + (narrow ? names + 2 : 2);
-
+  const middle = !narrow && size.width <= 1100;
+  const { names, caption, map: mapHeight, pad, tail, least } = narrow ? NARROW : middle ? MIDDLE : WIDE;
   const blocks = groups.length + (rest ? 1 : 0);
   const free = size.width - pad - tail - GAP * Math.max(blocks - 1, 0) - (rest ? REST : 0);
   const width = Math.min(66, Math.max(least, free / Math.max(items.length, 1)));
+  const map = narrow || free < items.length * least ? mapHeight : 0;
+  const floor = size.height - (COUNT + names + caption + map + 8);
+  const nameTop = floor + COUNT + (narrow ? 2 : caption + 4);
+  const captionTop = floor + COUNT + (narrow ? names + 2 : 2);
 
   const { places, spans, restAt, total } = useMemo(() => {
     const at = new Map<number, number>();
@@ -431,7 +434,7 @@ export default function Scene({
   }, [chosenAt, full, size.width, width]);
 
   return (
-    <div className={styles.frame}>
+    <div className={`${styles.frame} ${middle ? styles.middle : ''}`}>
       <div
         className={styles.scroller}
         ref={scroller}
@@ -480,7 +483,7 @@ export default function Scene({
           <div className={styles.air} ref={layer} aria-hidden="true" />
         </div>
       </div>
-      {wide && narrow && (
+      {wide && (
         <div className={styles.more}>
           <FloorMap items={items} places={places} full={full} view={{ left, width: size.width }} scroller={scroller} />
           <button type="button" aria-label={atEnd ? 'Back to the first stacks' : 'Show the next stacks'} onClick={() => scroller.current?.scrollTo({ left: atEnd ? 0 : left + size.width * 0.8, behavior: wantsStillness() ? 'instant' : 'smooth' })}>

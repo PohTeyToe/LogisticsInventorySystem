@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { PageNotLoaded } from '../../lib/pageNotLoaded';
 import EmptySpot from './EmptySpot';
+import NotLoaded from './NotLoaded';
 import styles from './ErrorBoundary.module.css';
 
 interface Props {
@@ -10,6 +12,8 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  /** The page never arrived, so there is nothing here to try again with. */
+  notLoaded?: boolean;
 }
 
 export default class ErrorBoundary extends Component<Props, State> {
@@ -18,8 +22,8 @@ export default class ErrorBoundary extends Component<Props, State> {
     this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): State {
+    return { hasError: true, notLoaded: error instanceof PageNotLoaded };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -36,6 +40,7 @@ export default class ErrorBoundary extends Component<Props, State> {
   };
 
   render() {
+    if (this.state.hasError && this.state.notLoaded) return <NotLoaded />;
     if (this.state.hasError) {
       return (
         <div className={styles.container}>
