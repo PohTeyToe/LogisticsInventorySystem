@@ -3,3 +3,5 @@
 .shelf svg { max-height: 38px; }
 .shelf b { padding-bottom: 6px; font-size: 14px; color: var(--text-primary); }
 .count { font-size: 21px !important; font-weight: 760; color: var(--text-primary) !important; }
+/* Every row of goods stands on a board of its own. */
+@media (max-width: 640px) { .shelf { gap: 8px 0; padding: 6px 0 0; border: 0; } .shelf svg { box-sizing: content-box; width: 38px; padding-inline: 5px; border-bottom: 4px solid var(--g-kraft-dark); } }

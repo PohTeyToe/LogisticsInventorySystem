@@ -1,5 +1,4 @@
-/* A paper roll, so it stays white with the lights off. */
-.roll { container-type: inline-size; padding: 0 14px 12px; background: var(--paper); color: var(--ink); }
+.roll { container-type: inline-size; padding: 0 14px 12px; background: var(--bg-card); color: var(--text-primary); }
 .roll ol { list-style: none; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .empty { padding: 40px 20px; text-align: center; font-size: 15px; background: var(--bg-card); color: var(--text-secondary); }
@@ -8,30 +7,33 @@
 .sides b:first-child { text-align: right; }
 .sides b:last-child { grid-column: 3; }
 
-.entry { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 118px minmax(0, 1fr); align-items: center; min-height: 62px; border-top: 1px dashed var(--paper-line); }
+.entry { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 118px minmax(0, 1fr); align-items: center; min-height: 62px; border-top: 1px dashed var(--border-muted); }
 /* The line down the middle that the times stand on. */
-.entry::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--ink); }
-.time { position: relative; grid-area: 1 / 2; justify-self: center; padding: 3px 5px; background: var(--paper); font-size: 13px; line-height: 1.2; font-weight: 600; text-align: center; }
-.time i { display: block; font-style: normal; font-weight: 450; color: var(--ink-soft); }
+.entry::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--text-primary); }
+.time { position: relative; grid-area: 1 / 2; justify-self: center; padding: 3px 5px; background: var(--bg-card); font-size: 13px; line-height: 1.2; font-weight: 600; text-align: center; }
+.short { white-space: nowrap; }
+.time i { display: block; font-style: normal; font-weight: 450; color: var(--text-secondary); }
 
 .what { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 0; }
 .what > svg { flex: none; max-height: 38px; }
 .what div { min-width: 0; font-size: 13px; line-height: 1.32; }
 .what b { font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
-.what span { margin-left: 7px; color: var(--ink-soft); }
-.what p { color: var(--ink-soft); overflow-wrap: anywhere; }
+.what span { margin-left: 7px; white-space: nowrap; color: var(--text-secondary); }
+.what p { color: var(--text-secondary); overflow-wrap: anywhere; }
 .what strong { flex: none; margin-left: auto; font-size: 20px; font-weight: 780; letter-spacing: -0.02em; white-space: nowrap; }
 
-.in .what { grid-area: 1 / 1; padding-right: 8px; }
+.in .what { grid-area: 1 / 1; justify-content: flex-end; padding-right: 8px; }
+.in .what strong { margin-left: 6px; }
 .out .what { grid-area: 1 / 3; padding-left: 8px; }
 .out .what strong { order: -1; margin: 0; min-width: 52px; }
 /* A count replaces what the books said, so it stands across both sides. */
-.count, .order { grid-template-columns: 118px minmax(0, 1fr); margin: 0 -14px; padding: 0 14px; background: var(--paper-shade); }
+.count, .order { grid-template-columns: 118px minmax(0, 1fr); margin: 0 -14px; padding: 0 14px; background: var(--bg-elevated); }
 .count::before, .order::before { display: none; }
 .count .time, .order .time { grid-area: 1 / 1; justify-self: start; padding-left: 0; background: none; text-align: left; }
 .count .what, .order .what { grid-area: 1 / 2; }
+.count .what strong { order: -1; min-width: 118px; margin: 0; }
 .order { min-height: 46px; }
-.order .what { display: block; font-size: 14px; color: var(--ink); }
+.order .what { display: block; font-size: 14px; color: var(--text-primary); }
 
 /* Narrow: like a conversation. In stands left and out stands right. */
 @container (max-width: 620px) {
@@ -41,7 +43,8 @@
   .time { display: block; padding: 0; background: none; text-align: left; }
   .time i { display: inline; margin-left: 7px; }
   .what { padding: 3px 0 0; }
-  .in .what { margin-right: 11%; }
+  .in .what { justify-content: flex-start; margin-right: 11%; }
+  .in .what strong, .count .what strong { order: 0; min-width: 0; margin-left: auto; }
   .out { text-align: right; }
   .out .time { text-align: right; }
   .out .what { flex-direction: row-reverse; margin-left: 11%; padding-left: 0; }

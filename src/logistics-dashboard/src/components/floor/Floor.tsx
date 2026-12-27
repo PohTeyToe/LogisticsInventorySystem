@@ -15,7 +15,7 @@ import { isLow, levels } from './stack';
 import { useFloorStock } from './useFloorStock';
 import styles from './Floor.module.css';
 
-const ARRANGEMENTS: [Arrangement, string][] = [['lowest', 'Lowest first'], ['warehouse', 'By warehouse'], ['category', 'By category']];
+const ARRANGEMENTS: [Arrangement, string][] = [['lowest', 'Lowest first'], ['warehouse', 'Warehouse'], ['category', 'Category']];
 const EVERYTHING = { search: '', warehouse: '', category: '' };
 /** What the label on the right takes at most, with an order printed under it. */
 const LABEL = { width: 372, height: 336 };

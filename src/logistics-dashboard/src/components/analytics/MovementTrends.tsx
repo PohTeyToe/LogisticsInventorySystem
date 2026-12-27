@@ -38,6 +38,7 @@ export default function MovementTrends({ data, scope, loading }: MovementTrendsP
               tick={TICK}
               axisLine={false}
               tickLine={false}
+              tickFormatter={(units: number) => units.toLocaleString()}
             />
             <Tooltip
               {...TOOLTIP}

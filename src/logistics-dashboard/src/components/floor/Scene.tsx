@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { ArrowUpDown, ChevronRight, Move } from 'lucide-react';
+import { ArrowUpDown, ChevronRight, ChevronsLeft, Move } from 'lucide-react';
 import { drawingOf } from './goods';
 import type { FloorGroup, SceneItem } from './plan';
 import RackBlock from './RackBlock';
@@ -37,7 +37,7 @@ const REST = 148;
 
 type Sizes = { names: number; caption: number; map: number; pad: number; tail: number; least: number };
 const WIDE: Sizes = { names: 118, caption: 26, map: 0, pad: 28, tail: 118, least: 26 };
-const NARROW: Sizes = { names: 46, caption: 24, map: 38, pad: 14, tail: 70, least: 58 };
+const NARROW: Sizes = { names: 46, caption: 24, map: 44, pad: 14, tail: 70, least: 58 };
 
 /** Pieces in the air. They live outside React: each is there for a moment and nothing depends on it. */
 function toss(layer: HTMLElement | null, piece: { sku: string; x: number; y: number; width: number; height: number; index: number }, falling: boolean) {
@@ -352,6 +352,7 @@ export default function Scene({
 
   const full = Math.max(total, size.width);
   const wide = full > size.width + 1;
+  const atEnd = left >= full - size.width - 8;
   const { ref: edge, strike } = useEdge(full);
 
   // Brings the chosen stack into view, unless it already is.
@@ -414,11 +415,9 @@ export default function Scene({
       {wide && narrow && (
         <div className={styles.more}>
           <FloorMap items={items} places={places} full={full} view={{ left, width: size.width }} scroller={scroller} />
-          {left < full - size.width - 8 && (
-            <button type="button" aria-label="Show the next stacks" onClick={() => scroller.current?.scrollBy({ left: size.width * 0.8, behavior: wantsStillness() ? 'instant' : 'smooth' })}>
-              <ChevronRight size={22} strokeWidth={2.6} />
-            </button>
-          )}
+          <button type="button" aria-label={atEnd ? 'Back to the first stacks' : 'Show the next stacks'} onClick={() => scroller.current?.scrollTo({ left: atEnd ? 0 : left + size.width * 0.8, behavior: wantsStillness() ? 'instant' : 'smooth' })}>
+            {atEnd ? <ChevronsLeft size={22} strokeWidth={2.4} /> : <ChevronRight size={24} strokeWidth={2.6} />}
+          </button>
         </div>
       )}
     </div>

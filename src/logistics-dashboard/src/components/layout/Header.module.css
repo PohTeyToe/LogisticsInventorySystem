@@ -144,7 +144,7 @@ button.searchWrap:hover {
 
 @media (max-width: 1024px) {
   .header { min-height: var(--header-height); padding: 0 10px 0 8px; gap: 8px; border-bottom: 2px solid var(--border-subtle); }
-  .title { font-size: 20px; letter-spacing: -0.025em; overflow: hidden; text-overflow: ellipsis; }
+  .title { font-size: 18.5px; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; }
   .btn, .searchWrap { width: 42px; height: 42px; }
   .searchIcon { left: 14px; }
   .right { gap: 0; }

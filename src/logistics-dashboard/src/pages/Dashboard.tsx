@@ -45,10 +45,10 @@ const DRAG_HANDLE_HEIGHT = 4; // As in Dashboard.module.css. Counted when locked
 const DEFAULT_LAYOUTS: GridLayouts = {
   lg: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 7, h: 18, minW: 3, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 7, h: 19, minW: 3, minH: 4 },
     { i: 'pipeline', x: 7, y: 3, w: 5, h: 7, minW: 3, minH: 5 },
-    { i: 'chart', x: 7, y: 10, w: 5, h: 11, minW: 3, minH: 5 },
-    { i: 'heatmap', x: 0, y: 21, w: 12, h: 16, minH: 4 },
+    { i: 'chart', x: 7, y: 10, w: 5, h: 12, minW: 3, minH: 5 },
+    { i: 'heatmap', x: 0, y: 22, w: 12, h: 14, minH: 4 },
   ],
   md: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },

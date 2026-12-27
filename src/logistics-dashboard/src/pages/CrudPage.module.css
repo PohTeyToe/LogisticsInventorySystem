@@ -65,7 +65,7 @@
   .toolbarEnd { flex: 1 1 100%; margin: 0; }
   .toolbarEnd > * { flex: 1; }
   .filterRow { flex: 1 1 100%; }
-  .filterBtn { flex: 1 0 auto; min-height: 43px; padding: 0 9px; }
+  .filterBtn { flex: 1 0 auto; min-height: 43px; padding: 0 5px; font-size: 13px; font-stretch: 92%; }
   .actionBtn { width: 42px; height: 42px; }
 }
 @media (max-width: 640px) {

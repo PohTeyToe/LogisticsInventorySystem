@@ -50,7 +50,8 @@
   .head { position: static; max-width: none; padding: 14px 18px 4px; }
   .head h2 { font-size: clamp(33px, 9.6vw, 52px); }
   .head p { margin-top: 8px; font-size: 15px; line-height: 1.35; }
-  .sort { margin-top: 4px; }
+  .sort { flex-wrap: nowrap; justify-content: space-between; gap: 8px; margin-top: 4px; white-space: nowrap; }
+  .sort button { min-height: 38px; }
   .scene { position: relative; inset: auto; height: clamp(330px, 43svh, 440px); }
   .search { flex: 1 1 100%; }
   .filters select { flex: 1; max-width: none; height: 42px; font-size: 16px; }

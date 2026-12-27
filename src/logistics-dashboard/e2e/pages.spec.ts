@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 const PAGES = ['/', '/inventory', '/stock-movements', '/purchase-orders', '/suppliers', '/warehouses', '/reports', '/analytics', '/categories', '/import', '/audit-log', '/settings', '/nowhere'];
+// In development, React starts every effect twice, so the first live connection is dropped at once.
+const TWICE = /connection was stopped during negotiation/;
 const VIEWS = [
   { name: 'desktop', width: 1440, height: 900, theme: 'light' },
   { name: 'phone', width: 390, height: 844, theme: 'light' },
@@ -13,7 +15,7 @@ for (const { name, width, height, theme } of VIEWS) {
     test.setTimeout(180_000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
-    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('console', (message) => { if (message.type() === 'error' && !TWICE.test(message.text())) errors.push(message.text()); });
     await page.addInitScript((value) => localStorage.setItem('logistics-theme', value), theme);
     await page.setViewportSize({ width, height });
 

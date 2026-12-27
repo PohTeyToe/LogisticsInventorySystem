@@ -91,7 +91,7 @@
 .piece svg { display: block; }
 
 /* On a phone: all stacks in small, with the part that is on the screen, and a button to the next ones. */
-.more { position: absolute; left: 14px; right: 14px; bottom: 5px; }
-.map { display: block; width: 100%; height: 30px; fill: var(--ink); touch-action: none; }
+.more { position: absolute; left: 14px; right: 14px; bottom: 6px; display: flex; align-items: center; gap: 10px; }
+.map { flex: 1; min-width: 0; height: 32px; fill: var(--ink); touch-action: none; }
 .view { fill: var(--paper); fill-opacity: 0.45; stroke: var(--ink); stroke-width: 2.5; }
-.more button { position: absolute; right: -14px; bottom: calc(100% + 150px); display: grid; place-items: center; width: 44px; height: 52px; border: 0; border-radius: 4px 0 0 4px; background: var(--ink); color: var(--paper); cursor: pointer; }
+.more button { display: grid; place-items: center; flex: none; width: 52px; height: 36px; border: 0; border-radius: 3px; background: var(--ink); color: var(--paper); cursor: pointer; }

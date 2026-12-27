@@ -37,7 +37,7 @@ export default function Roll({ movements, orders = [], most = Infinity, asGiven,
       <div className={styles.sides} aria-hidden="true"><b>In</b><b>Out</b></div>
       <ol>
         {entries.slice(0, most).map((entry) => {
-          const time = <time className={styles.time} dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>{exact ? new Date(entry.at).toLocaleString() : movementTime(entry.at)}<i>{timeAgo(entry.at)}</i></time>;
+          const time = <time className={`${styles.time} ${exact ? '' : styles.short}`} dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>{exact ? new Date(entry.at).toLocaleString() : movementTime(entry.at)}<i>{timeAgo(entry.at)}</i></time>;
           if ('order' in entry) {
             const { order } = entry;
             return (
