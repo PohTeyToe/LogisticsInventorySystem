@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useDashboardOrders, useDashboardWarehouses } from '../../hooks/queries/useDashboardQueries';
@@ -13,7 +13,7 @@ import Scene from './Scene';
 import UndoBar from './UndoBar';
 import { unitsOf, unitsOnOrder } from './orders';
 import { MOST_STACKS, arrange, standsOnFloor, toSceneItem, type Arrangement } from './plan';
-import { isLow, levels } from './stack';
+import { isLow, levels, wantsStillness } from './stack';
 import { useFloorStock } from './useFloorStock';
 import styles from './Floor.module.css';
 
@@ -44,6 +44,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
   const [pulled, setPulled] = useState<{ id: number; by: number }>();
   const [undo, setUndo] = useState<{ item: InventoryItem; by: number }>();
   const [missed, setMissed] = useState(false);
+  const scene = useRef<HTMLDivElement>(null);
   const [arrived, setArrived] = useState<{ id: number; units: number; order: PurchaseOrder }>();
   const [counted, setCounted] = useState<{ id: number; quantity: number }>();
   const [listOpen, setListOpen] = useState(false);
@@ -129,6 +130,8 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
   const receive = (order: PurchaseOrder, item: InventoryItem) => {
     setUndo(undefined);
     setArrived({ id: item.id, units: unitsOf(order, item.sku), order });
+    // Where the order is printed below the floor, the stack can be above the window while its pieces land.
+    if (stacked) scene.current?.scrollIntoView?.({ block: 'nearest', behavior: wantsStillness() ? 'instant' : 'smooth' });
   };
   useEffect(() => {
     if (!arrived) return;
@@ -184,7 +187,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
         )}
         {all.length > 0 && matching.length === 0 && <p>Nothing here has that name. <button type="button" className={styles.retry} onClick={() => setFilters(EVERYTHING)}>Show all products</button></p>}
       </div>
-      <div className={styles.scene}>
+      <div ref={scene} className={styles.scene}>
         <Scene
           items={shown} groups={groups} rest={block} narrow={narrow}
           selectedId={chosen?.id} pulled={inPull} arrived={arrived}
