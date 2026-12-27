@@ -1,0 +1,11 @@
+.tickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); list-style: none; }
+.tickets li { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 9px 12px; padding: 16px; border-right: 1px solid var(--border-subtle); }
+.tickets li:last-child { border-right: 0; }
+.piece { max-height: 58px; }
+.what b { display: block; font-size: 17px; line-height: 1.15; font-weight: 740; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.what span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; color: var(--text-secondary); }
+.tickets p { grid-column: 1 / -1; font-size: 14.5px; }
+.tickets strong { display: inline-block; min-width: 30px; margin-right: 4px; padding: 1px 7px; background: var(--reorder); color: var(--on-reorder); font-size: 19px; font-weight: 800; text-align: center; }
+.actions { grid-column: 1 / -1; display: flex; gap: 6px; }
+.actions button { min-height: 38px; }
+@media (max-width: 640px) { .tickets li { border-right: 0; border-bottom: 1px solid var(--border-subtle); } .tickets li:last-child { border-bottom: 0; } .actions button { flex: 1; min-height: 44px; } }

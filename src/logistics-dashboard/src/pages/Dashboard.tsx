@@ -1,6 +1,6 @@
 import { useCallback, useRef, useMemo, useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Package, DollarSign, AlertTriangle, ClipboardList, Eye, ShoppingCart, Lock, Unlock, RotateCcw } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Package, DollarSign, AlertTriangle, ClipboardList, Lock, Unlock, RotateCcw } from 'lucide-react';
 import {
   ResponsiveGridLayout, GRID_GAP, GRID_ROW_HEIGHT, growWidget, layoutsToSave, rowsForHeight, type GridLayouts, type GridLayoutItem,
 } from '../lib/gridLayout';
@@ -8,15 +8,17 @@ import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import Header from '../components/layout/Header';
 import Floor from '../components/floor/Floor';
+import LowTickets from '../components/dashboard/LowTickets';
+import OrderStops from '../components/dashboard/OrderStops';
+import Roll from '../components/dashboard/Roll';
+import StockPlan from '../components/dashboard/StockPlan';
+import ValueBars from '../components/dashboard/ValueBars';
 import KpiCard from '../components/shared/KpiCard';
 import Card from '../components/shared/Card';
-import StatusBadge from '../components/shared/StatusBadge';
 import Button from '../components/shared/Button';
 import ReportNotice from '../components/shared/ReportNotice';
 import SkeletonKpiRow from '../components/shared/SkeletonKpiRow';
 import SkeletonTable from '../components/shared/SkeletonTable';
-import ActivityFeed from '../components/shared/ActivityFeed';
-import InventoryHeatmap from '../components/shared/InventoryHeatmap';
 import { useAnimatedCounter } from '../hooks/useAnimatedCounter';
 import { useLiveRefresh } from '../hooks/useLiveRefresh';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -31,12 +33,8 @@ import {
   useDashboardInventory,
   useDashboardCategories,
 } from '../hooks/queries/useDashboardQueries';
-import { formatCurrency, formatCurrencyAxis, formatCurrencyCounter } from '../hooks/useSettings';
-import { movementQuantity, movementTime } from '../utils/movement';
-import { orderNumber } from '../utils/orderNumber';
+import { formatCurrency, formatCurrencyCounter } from '../hooks/useSettings';
 import { isAffected, reportFigure, reportTitle, useReportState } from '../utils/reportState';
-import type { PurchaseOrderStatus } from '../types';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer as RechartsContainer } from 'recharts';
 import styles from './Dashboard.module.css';
 
 const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout-v2'; // The first version saved heights that cut the cards off.
@@ -47,30 +45,24 @@ const DRAG_HANDLE_HEIGHT = 4; // As in Dashboard.module.css. Counted when locked
 const DEFAULT_LAYOUTS: GridLayouts = {
   lg: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 6, h: 9, minW: 3, minH: 4 },
-    { i: 'warehouses', x: 6, y: 3, w: 3, h: 9, minW: 2, minH: 4 },
-    { i: 'activity', x: 9, y: 3, w: 3, h: 9, minW: 2, minH: 4 },
-    { i: 'chart', x: 0, y: 12, w: 6, h: 8, minW: 3, minH: 5 },
-    { i: 'pipeline', x: 6, y: 12, w: 6, h: 8, minW: 3, minH: 5 },
-    { i: 'heatmap', x: 0, y: 20, w: 12, h: 11, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 7, h: 18, minW: 3, minH: 4 },
+    { i: 'pipeline', x: 7, y: 3, w: 5, h: 7, minW: 3, minH: 5 },
+    { i: 'chart', x: 7, y: 10, w: 5, h: 11, minW: 3, minH: 5 },
+    { i: 'heatmap', x: 0, y: 21, w: 12, h: 16, minH: 4 },
   ],
   md: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 12, h: 8, minH: 4 },
-    { i: 'warehouses', x: 0, y: 11, w: 6, h: 9, minW: 2, minH: 4 },
-    { i: 'activity', x: 6, y: 11, w: 6, h: 9, minW: 2, minH: 4 },
-    { i: 'chart', x: 0, y: 20, w: 6, h: 8, minW: 3, minH: 5 },
-    { i: 'pipeline', x: 6, y: 20, w: 6, h: 8, minW: 3, minH: 5 },
-    { i: 'heatmap', x: 0, y: 28, w: 12, h: 11, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 12, h: 16, minH: 4 },
+    { i: 'pipeline', x: 0, y: 19, w: 6, h: 11, minW: 3, minH: 5 },
+    { i: 'chart', x: 6, y: 19, w: 6, h: 11, minW: 3, minH: 5 },
+    { i: 'heatmap', x: 0, y: 30, w: 12, h: 16, minH: 4 },
   ],
   sm: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 5, minH: 3 },
-    { i: 'movements', x: 0, y: 5, w: 12, h: 8, minH: 4 },
-    { i: 'warehouses', x: 0, y: 13, w: 12, h: 9, minH: 4 },
-    { i: 'activity', x: 0, y: 22, w: 12, h: 9, minH: 4 },
-    { i: 'chart', x: 0, y: 31, w: 12, h: 8, minH: 5 },
-    { i: 'pipeline', x: 0, y: 39, w: 12, h: 8, minH: 5 },
-    { i: 'heatmap', x: 0, y: 47, w: 12, h: 11, minH: 4 },
+    { i: 'movements', x: 0, y: 5, w: 12, h: 16, minH: 4 },
+    { i: 'pipeline', x: 0, y: 21, w: 12, h: 7, minH: 5 },
+    { i: 'chart', x: 0, y: 28, w: 12, h: 11, minH: 5 },
+    { i: 'heatmap', x: 0, y: 39, w: 12, h: 18, minH: 4 },
   ],
 };
 
@@ -212,14 +204,10 @@ export default function Dashboard() {
     duration: 800,
   });
 
-  const pipelineCounts = orders.reduce<Record<string, number>>((acc, o) => {
-    acc[o.status] = (acc[o.status] || 0) + 1;
-    return acc;
-  }, {});
-
   const chartData = report?.categoryBreakdown?.map((c) => ({
     name: c.categoryName,
     value: c.totalValue,
+    items: c.itemCount,
   })) || [];
 
   const lastUpdatedStr = lastUpdated
@@ -241,117 +229,33 @@ export default function Dashboard() {
     },
     {
       key: 'movements',
-      content: loading ? (
-        <Card title="Recent Stock Movements" noPadding><SkeletonTable rows={5} cols={6} standalone /></Card>
-      ) : (
-        <Card title="Recent Stock Movements" noPadding>
-          <table className={styles.dataTable}>
-            <thead><tr><th className={styles.wideOnly}>Time</th><th>Item</th><th className={`${styles.wideOnly} ${styles.widestOnly}`}>SKU</th><th>Type</th><th>Qty</th><th className={styles.wideOnly}>Reason</th></tr></thead>
-            <tbody>
-              {movements.length === 0 && <tr><td colSpan={6} className={styles.empty}>{movementsGap ?? 'No recent movements'}</td></tr>}
-              {movements.map((m) => (
-                <tr key={m.id}>
-                  <td className={`${styles.mono} ${styles.wideOnly}`}>{movementTime(m.timestamp)}</td>
-                  <td className={`${styles.primaryText} ${styles.wrapMobile}`}>{m.itemName}</td>
-                  <td className={`${styles.mono} ${styles.wideOnly} ${styles.widestOnly}`}>{m.itemSku}</td>
-                  <td><StatusBadge variant={m.type === 'IN' ? 'in' : m.type === 'OUT' ? 'out' : 'adjustment'}>{m.type}</StatusBadge></td>
-                  <td className={styles.mono}>{movementQuantity(m)}</td>
-                  <td className={`${styles.wideOnly} ${styles.reason}`}>{m.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      ),
-    },
-    {
-      key: 'warehouses',
       content: (
-        <Card title="Warehouse Utilization" noPadding>
-          <div className={styles.warehouseList}>
-            {warehouses.map((w) => {
-              const pct = Math.round(w.utilizationPercentage || 0);
-              const level = pct > 85 ? 'high' : pct > 60 ? 'mid' : 'low';
-              return (
-                <div key={w.id} className={styles.warehouseItem} onClick={() => navigate('/warehouses')}>
-                  <div className={styles.warehouseHeader}>
-                    <span className={styles.warehouseName}>{w.name}</span>
-                    <span className={styles.mono}>{w.itemCount || 0} items</span>
-                  </div>
-                  <div className={styles.utilBar} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${w.name} utilization`}>
-                    <div className={`${styles.utilFill} ${styles[level]}`} style={{ width: `${pct}%` }} />
-                  </div>
-                  <div className={styles.warehouseMeta}>
-                    <span>{w.isActive ? 'Active' : 'Inactive'}</span>
-                    <span>{pct}% utilized</span>
-                  </div>
-                </div>
-              );
-            })}
-            {warehouses.length === 0 && <div className={styles.emptyState}>{warehousesGap ?? 'No warehouses configured'}</div>}
-          </div>
-        </Card>
-      ),
-    },
-    {
-      key: 'activity',
-      content: (
-        <Card title="Activity Feed" noPadding><ActivityFeed movements={movements} orders={orders} maxItems={5} emptyText={movementsGap ?? ordersGap} /></Card>
-      ),
-    },
-    {
-      key: 'chart',
-      content: (
-        <Card title={reportTitle('Inventory Value by Category', valuation)}>
-          {chartData.length > 0 ? (
-            <RechartsContainer width="100%" height={240}>
-              <BarChart data={chartData} layout="vertical">
-                <XAxis type="number" tick={{ fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'Archivo' }} axisLine={false} tickLine={false} tickFormatter={formatCurrencyAxis} />
-                <YAxis type="category" dataKey="name" width={85} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: 'var(--text-primary)' }} formatter={(value) => [fmtCurrency(Number(value)), 'Value']} />
-                <Bar dataKey="value" fill="var(--chart-color-1)" radius={[0, 3, 3, 0]} />
-              </BarChart>
-            </RechartsContainer>
-          ) : <div className={styles.emptyState}>{valuation.gap ?? 'No category data available'}</div>}
+        <Card title="Recent Stock Movements" actions={<Link to="/stock-movements">All movements</Link>} noPadding>
+          {loading ? <SkeletonTable rows={5} cols={3} standalone /> : <Roll movements={movements} orders={orders} most={11} empty={movementsGap ?? ordersGap ?? 'No recent activity'} />}
         </Card>
       ),
     },
     {
       key: 'pipeline',
       content: (
-        <Card title="Purchase Order Pipeline" noPadding>
-          <div className={styles.pipeline}>
-            {(['Pending', 'Approved', 'Shipped', 'Delivered'] as PurchaseOrderStatus[]).map((status) => (
-              <div key={status} className={`${styles.pipelineStage} ${styles[`stage${status}`]}`} onClick={() => navigate(`/purchase-orders?status=${status}`)}>
-                <div className={styles.pipelineCount}>{ordersGap ? '–' : pipelineCounts[status] || 0}</div>
-                <div className={styles.pipelineLabel}>{status}</div>
-              </div>
-            ))}
-          </div>
-          <table className={styles.dataTable}>
-            <thead><tr><th>PO Number</th><th>Supplier</th><th>Status</th><th>Total</th></tr></thead>
-            <tbody>
-              {orders.slice(0, 3).map((o) => (
-                <tr key={o.id}>
-                  <td className={`${styles.mono} ${styles.primaryText}`}>{orderNumber(o.id)}</td>
-                  <td className={styles.wrapMobile}>{o.supplierName}</td>
-                  <td><StatusBadge variant={o.status.toLowerCase() as 'pending' | 'approved' | 'shipped' | 'delivered'}>{o.status}</StatusBadge></td>
-                  <td className={styles.mono}>{fmtCurrency(o.totalAmount)}</td>
-                </tr>
-              ))}
-              {orders.length === 0 && <tr><td colSpan={4} className={styles.empty}>{ordersGap ?? 'No purchase orders'}</td></tr>}
-            </tbody>
-          </table>
+        <Card title="Purchase Order Pipeline" noPadding><OrderStops orders={orders} gap={ordersGap} /></Card>
+      ),
+    },
+    {
+      key: 'chart',
+      content: (
+        <Card title={reportTitle('Inventory Value by Category', valuation)}>
+          {chartData.length > 0 ? <ValueBars rows={chartData} /> : <div className={styles.emptyState}>{valuation.gap ?? 'No category data available'}</div>}
         </Card>
       ),
     },
     {
       key: 'heatmap',
       content: (
-        <Card title="Inventory Heatmap">
+        <Card title="What Is Where" noPadding>
           {inventoryItems.length > 0 && categories.length > 0 && warehouses.length > 0
-            ? <InventoryHeatmap items={inventoryItems} categories={categories} warehouses={warehouses} />
-            : <div className={styles.emptyState}>{inventoryGap ?? 'No items yet'}</div>}
+            ? <StockPlan items={inventoryItems} categories={categories} warehouses={warehouses} />
+            : <div className={styles.emptyState}>{warehouses.length === 0 ? warehousesGap ?? 'No warehouses configured' : inventoryGap ?? 'No items yet'}</div>}
         </Card>
       ),
     },
@@ -365,43 +269,7 @@ export default function Dashboard() {
         <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />
         {!loading && lowStock.length > 0 && (
           <Card title={reportTitle('Low Stock Actions', alerts)} count={lowStock.length} noPadding actions={<Button onClick={() => navigate('/reports')}>Review alerts</Button>}>
-            <table className={styles.dataTable}>
-              <thead>
-                <tr>
-                  <th className={styles.hideMobile}>SKU</th>
-                  <th>Item</th>
-                  <th className={styles.hideMobile}>Warehouse</th>
-                  <th>Current Qty</th>
-                  <th className={styles.hideMobile}>Reorder Level</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lowStock.slice(0, 5).map((item) => (
-                  <tr key={item.itemId}>
-                    <td className={`${styles.mono} ${styles.hideMobile}`}>{item.sku}</td>
-                    <td className={`${styles.primaryText} ${styles.wrapMobile}`}>{item.name}</td>
-                    <td className={styles.hideMobile}>{item.warehouseName}</td>
-                    <td className={styles.mono}>
-                      <StatusBadge variant="danger">{item.currentQuantity}</StatusBadge>
-                    </td>
-                    <td className={`${styles.mono} ${styles.hideMobile}`}>{item.reorderLevel}</td>
-                    <td>
-                      <div className={styles.alertActions}>
-                        <span className={styles.hideMobile}>
-                          <Button variant="ghost" size="sm" onClick={() => navigate(`/inventory?search=${encodeURIComponent(item.sku)}`)}>
-                            <Eye size={13} /> View
-                          </Button>
-                        </span>
-                        <Button variant="primary" size="sm" onClick={() => navigate(`/purchase-orders?item=${item.itemId}&quantity=${Math.max(1, item.reorderLevel - item.currentQuantity)}`)}>
-                          <ShoppingCart size={13} /> Create PO
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <LowTickets alerts={lowStock} />
           </Card>
         )}
 

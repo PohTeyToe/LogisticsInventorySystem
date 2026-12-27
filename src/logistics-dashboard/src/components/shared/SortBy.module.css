@@ -1,0 +1,2 @@
+.sort { height: 42px; max-width: 220px; padding: 0 8px; border: 1.5px solid var(--border-subtle); border-radius: 3px; background: var(--bg-input); color: var(--text-primary); font: 600 14px var(--font-ui); cursor: pointer; }
+@media (max-width: 860px) { .sort { flex: 1; max-width: none; height: 46px; font-size: 16px; } }
