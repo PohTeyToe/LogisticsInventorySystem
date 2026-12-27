@@ -52,6 +52,7 @@ export const stack = (name: string) => part(name).closest<HTMLElement>('[data-st
 export const onFloor = (name: string) => stack(name).querySelector('[class*="count"]')!.textContent
 
 beforeEach(() => {
+  HTMLElement.prototype.setPointerCapture ??= () => {} // Not in jsdom.
   localStorage.clear()
   forgetCopy()
   landed.clear()

@@ -210,7 +210,7 @@ const Stack = memo(function Stack({
     if (e.button !== 0) return;
     if (onLift) { onLift(item.id, e); return; }
     end(true); // What the keys had asked for until now.
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     pull.current = { by: 0, x: e.clientX, y: e.clientY, live: false };
     if (e.pointerType === 'touch') hold.current = window.setTimeout(() => setHeld(true), HOLD_MS);
     else setHeld(true);
