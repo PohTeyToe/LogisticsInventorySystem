@@ -32,8 +32,7 @@ test.describe('Category CRUD Flow', () => {
 
     // --- Edit ---
     const row = page.locator('tr', { hasText: uniqueName });
-    // Edit button is first button inside the actions div
-    await row.locator('button', { has: page.locator('svg') }).first().click();
+    await row.getByRole('button', { name: /^Edit/ }).click();
 
     // Wait for edit modal to appear
     await expect(dialog).toBeVisible();
@@ -46,14 +45,13 @@ test.describe('Category CRUD Flow', () => {
 
     // --- Delete ---
     const editedRow = page.locator('tr', { hasText: `${uniqueName}-edited` });
-    // Delete button is second button inside the actions div
-    await editedRow.locator('button', { has: page.locator('svg') }).nth(1).click();
+    await editedRow.getByRole('button', { name: /^Delete/ }).click();
 
     // Confirm deletion in the ConfirmDialog
     const confirmBtn = page.locator('button', { hasText: 'Delete' }).last();
     await confirmBtn.click();
 
     // Verify removed
-    await expect(page.getByText(`${uniqueName}-edited`)).not.toBeVisible({ timeout: 10_000 });
+    await expect(editedRow).toHaveCount(0, { timeout: 10_000 });
   });
 });

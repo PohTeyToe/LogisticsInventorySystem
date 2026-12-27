@@ -29,8 +29,10 @@ vi.mock('../../api/client', () => ({
         }
         case '/api/stockmovement':
           return { data: [...server.movements].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, config?.params?.limit ?? 50) }
-        default:
-          return { data: { totalItems: 1, totalValue: 400, categoryBreakdown: [{ categoryName: 'Parts', itemCount: 1, totalValue: 400 }], warehouseBreakdown: [] } }
+        default: {
+          const [totalItems, totalValue] = [server.items.length, server.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0)]
+          return { data: { totalItems, totalValue, categoryBreakdown: [{ categoryName: 'Parts', itemCount: totalItems, totalValue }], warehouseBreakdown: [] } }
+        }
       }
     },
   },
@@ -152,8 +154,8 @@ describe('Analytics says which movements its figures cover', () => {
     server.movements = makeMovements(51)
     renderPage()
 
-    const row = (await screen.findByText('MOVER')).parentElement!
-    expect([...row.children].map((cell) => cell.textContent)).toEqual(['MOVER', 'Mover', '+17', '-34', '-17', 'Net Out'])
+    const row = (await screen.findByText('Mover')).closest('tr')!
+    expect([...row.children].map((cell) => cell.textContent)).toEqual(['MoverMOVER', '+17', '-34', '-17', 'Net Out'])
   })
 
   it('follows the newest 50 through each refresh', async () => {
@@ -212,7 +214,7 @@ describe('Analytics when something fails', () => {
     server.down = []
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('50.2%')).toBeInTheDocument()
-    expect(screen.getByText('$400')).toBeInTheDocument()
+    expect(screen.getByText('$10,201')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

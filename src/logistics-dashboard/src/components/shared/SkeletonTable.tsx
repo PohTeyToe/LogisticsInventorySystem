@@ -1,3 +1,4 @@
+import crud from '../../pages/CrudPage.module.css';
 import Skeleton from './Skeleton';
 
 interface SkeletonTableProps {
@@ -6,36 +7,13 @@ interface SkeletonTableProps {
   standalone?: boolean;
 }
 
-const tableStyles: Record<string, React.CSSProperties> = {
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse' as const,
-    fontSize: '13px',
-  },
-  th: {
-    padding: '10px 16px',
-    textAlign: 'left' as const,
-    fontSize: '10px',
-    textTransform: 'uppercase' as const,
-    letterSpacing: '0.8px',
-    fontWeight: 600,
-    background: 'var(--bg-elevated)',
-    borderBottom: '1px solid var(--border-muted)',
-    whiteSpace: 'nowrap' as const,
-  },
-  td: {
-    padding: '10px 16px',
-    borderBottom: '1px solid var(--border-muted)',
-  },
-};
-
 export default function SkeletonTable({ rows = 5, cols = 5, standalone = false }: SkeletonTableProps) {
   const body = (
     <tbody>
       {Array.from({ length: rows }, (_, rowIdx) => (
         <tr key={rowIdx}>
           {Array.from({ length: cols }, (_, colIdx) => (
-            <td key={colIdx} style={tableStyles.td}>
+            <td key={colIdx}>
               <Skeleton
                 width={colIdx === 0 ? '70%' : `${40 + ((colIdx + rowIdx) % 4) * 15}%`}
                 height={14}
@@ -48,7 +26,7 @@ export default function SkeletonTable({ rows = 5, cols = 5, standalone = false }
   );
 
   if (standalone) {
-    return <table style={tableStyles.table}>{body}</table>;
+    return <table className={crud.table}>{body}</table>;
   }
 
   return body;

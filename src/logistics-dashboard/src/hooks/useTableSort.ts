@@ -10,6 +10,7 @@ export interface SortState<K extends string> {
 export interface UseTableSortReturn<T, K extends string> {
   sortedItems: T[];
   sortState: SortState<K>;
+  setSort: (state: SortState<K>) => void;
   toggleSort: (key: K) => void;
   getSortIndicator: (key: K) => string;
 }
@@ -48,5 +49,5 @@ export function useTableSort<T, K extends string>(
     return sortState.direction === 'asc' ? ' \u25B2' : ' \u25BC';
   };
 
-  return { sortedItems, sortState, toggleSort, getSortIndicator };
+  return { sortedItems, sortState, setSort: setSortState, toggleSort, getSortIndicator };
 }

@@ -1,49 +1,25 @@
-.header {
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-  height: var(--header-height);
-}
+/* On a wide screen the title stands on the page, and the controls stand in the bar above it. */
+.header { display: flex; align-items: center; justify-content: space-between; padding: 22px 28px 0; }
+.left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.titles { display: flex; align-items: center; gap: 14px; min-width: 0; white-space: nowrap; }
+.title { font-size: 34px; line-height: 1.05; font-weight: 800; font-stretch: 108%; letter-spacing: -0.04em; color: var(--text-primary); }
+.brand { display: none; }
 
-.left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+@media (min-width: 1025px) {
+  .right { position: absolute; z-index: 20; right: 28px; top: var(--strip-height); height: var(--header-height); }
+  .quiet { padding: 0; }
 }
-
-.title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.titles {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  white-space: nowrap;
-}
+.quiet .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .connection {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  font-family: var(--font-data);
+  font-size: 13px;
   color: var(--text-muted);
-  padding: 3px 10px;
-  border-radius: 20px;
-  border: 1px solid var(--border-subtle);
 }
 
-.connection.connected {
-  color: var(--status-success);
-  background: rgba(63, 185, 80, 0.1);
-  border-color: rgba(63, 185, 80, 0.2);
-}
+.connection.connected { color: var(--status-success); font-weight: 650; }
 
 .connection.connecting,
 .connection.reconnecting {
@@ -51,25 +27,22 @@
 }
 
 .connectionDot {
-  width: 5px;
-  height: 5px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: currentColor;
 }
 
-.connected .connectionDot { animation: pulse-dot 1.5s infinite; }
 
 .subtitle {
-  font-size: 11px;
+  font-size: 13px;
   font-family: var(--font-data);
   color: var(--text-muted);
 }
 
-.right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+.right { display: flex; align-items: center; gap: 6px; }
+.right .connection { margin-right: 10px; white-space: nowrap; }
+.right .subtitle { margin-right: 6px; white-space: nowrap; }
 
 /* .btn below also sets display, so these need the extra class to win. */
 .btn.menuBtn {
@@ -84,13 +57,14 @@
 
 .searchWrap {
   position: relative;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
+  background: none;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 6px 12px 6px 30px;
+  padding: 0;
   color: var(--text-primary);
   font-size: 13px;
-  width: 240px;
+  width: 34px;
+  height: 34px;
   font-family: var(--font-ui);
   transition: border-color 0.2s;
   cursor: pointer;
@@ -103,6 +77,9 @@ button.searchWrap:hover {
   border-color: var(--accent-teal);
 }
 
+/* The magnifier says it, and Ctrl+K opens it from anywhere. */
+.searchPlaceholder, .kbd { display: none; }
+
 .searchPlaceholder {
   color: var(--text-muted);
   pointer-events: none;
@@ -113,7 +90,7 @@ button.searchWrap:hover {
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .btn {
@@ -121,9 +98,9 @@ button.searchWrap:hover {
   height: 34px;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  color: var(--text-secondary);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -154,7 +131,7 @@ button.searchWrap:hover {
   top: 50%;
   transform: translateY(-50%);
   font-family: var(--font-data);
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--text-muted);
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
@@ -164,15 +141,24 @@ button.searchWrap:hover {
   pointer-events: none;
 }
 
-@media (max-width: 640px) {
-  .header { padding: 0 12px; gap: 8px; }
-  .left, .right { gap: 8px; }
-  .left { min-width: 0; }
 
-  /* The title takes the first line, and everything else shares the second. */
-  .titles { flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
-  .title { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .connection, .connection.connected { padding: 0; border: none; background: none; }
-  .searchWrap { width: 34px; height: 34px; flex-shrink: 0; padding: 0; }
-  .searchPlaceholder, .kbd { display: none; }
+@media (max-width: 1024px) {
+  .header { min-height: var(--header-height); padding: 0 10px 0 8px; gap: 8px; border-bottom: 2px solid var(--border-subtle); }
+  .title { font-size: 18.5px; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; }
+  .btn, .searchWrap { width: 42px; height: 42px; }
+  .searchIcon { left: 14px; }
+  .right { gap: 0; }
+  .brand { display: block; font-size: 19px; font-weight: 800; font-stretch: 108%; letter-spacing: -0.04em; }
+}
+@media (max-width: 640px) {
+  .subtitle, .local { display: none; } /* The strip above says it. */
+  .settingsBtn { display: none; } /* It is in the menu. */
+  /* Only the dot, and the word for a screen reader: these are longer than the room beside the name of the app. */
+  .connecting, .reconnecting { font-size: 0; }
+}
+@media (max-width: 374px) {
+  .connection { font-size: 0; }
+  .left { gap: 4px; }
+  .brand { font-size: 17.5px; }
+  .title { font-size: 17.5px; }
 }

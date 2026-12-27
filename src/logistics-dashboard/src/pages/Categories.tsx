@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { Plus, Trash2, Edit3, Download, Search } from 'lucide-react';
+import { Plus, Trash2, Edit3, Download } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import Button from '../components/shared/Button';
@@ -9,6 +9,9 @@ import Modal from '../components/shared/Modal';
 import FormField from '../components/shared/FormField';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ToastContainer from '../components/shared/ToastContainer';
+import Piece from '../components/floor/Piece';
+import SearchBox from '../components/shared/SearchBox';
+import SortHead from '../components/shared/SortHead';
 import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
@@ -22,8 +25,10 @@ import { useBulkSelect } from '../hooks/useBulkSelect';
 import { useBulkDelete } from '../hooks/useBulkDelete';
 import { useTableSort } from '../hooks/useTableSort';
 import { usePagination } from '../hooks/usePagination';
-import type { Category } from '../types';
+import { useAllInventoryItems } from '../hooks/queries/useInventoryQueries';
+import type { Category, InventoryItem } from '../types';
 import styles from './CrudPage.module.css';
+import shelf from './Categories.module.css';
 
 type SortKey = 'name' | 'itemCount';
 
@@ -36,6 +41,19 @@ const accessor = (item: Category, key: SortKey) => {
   }
 };
 
+const MOST_ON_SHELF = 9;
+
+/** One piece of every product in a category, side by side. */
+function Shelf({ products }: { products: InventoryItem[] }) {
+  if (products.length === 0) return null;
+  return (
+    <div className={shelf.shelf} title={products.map((p) => p.name).join(', ')}>
+      {products.slice(0, MOST_ON_SHELF).map((p) => <Piece key={p.id} sku={p.sku} width={46} />)}
+      {products.length > MOST_ON_SHELF && <b>+{products.length - MOST_ON_SHELF}</b>}
+    </div>
+  );
+}
+
 export default function Categories() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
@@ -46,6 +64,12 @@ export default function Categories() {
   const { toasts, addToast, dismiss } = useToast();
 
   const queryClient = useQueryClient();
+  const { data: stock } = useAllInventoryItems();
+  const products = useMemo(() => {
+    const byCategory = new Map<string, InventoryItem[]>();
+    for (const i of stock?.rows ?? []) byCategory.set(i.categoryName, [...(byCategory.get(i.categoryName) ?? []), i]);
+    return byCategory;
+  }, [stock]);
   const list = useCategoriesList();
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateCategory();
@@ -60,7 +84,7 @@ export default function Categories() {
     );
   }, [items, search]);
 
-  const { sortedItems, toggleSort, getSortIndicator } = useTableSort<Category, SortKey>(filtered, accessor);
+  const { sortedItems, sortState, toggleSort } = useTableSort<Category, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
 
   // Bulk select
@@ -122,20 +146,10 @@ export default function Categories() {
       <Header title="Categories" />
       <main className={styles.content}>
         <div className={styles.toolbar}>
-          <div className={styles.searchWrap}>
-            <Search size={14} className={styles.searchIcon} />
-            <input
-              className={styles.searchInput}
-              placeholder="Search categories..."
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            />
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="ghost" size="sm" onClick={handleExport}>
-              <Download size={14} /> Export
-            </Button>
-            <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={14} /> Add Category</Button>
+          <SearchBox placeholder="Search categories..." value={search} onChange={(value) => { setSearch(value); setPage(1); }} />
+          <div className={styles.toolbarEnd}>
+            <Button size="md" onClick={handleExport}><Download size={16} aria-hidden="true" /> Export</Button>
+            <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={16} aria-hidden="true" /> Add Category</Button>
           </div>
         </div>
 
@@ -164,9 +178,9 @@ export default function Categories() {
                     onChange={() => bulk.toggleSelectAll(paginatedItems.map((i) => i.id))}
                   />
                 </th>
-                <th className={styles.sortable} onClick={() => toggleSort('name')}>Name{getSortIndicator('name')}</th>
-                <th className={styles.hideMobile}>Description</th>
-                <th className={styles.sortable} onClick={() => toggleSort('itemCount')}>Items{getSortIndicator('itemCount')}</th>
+                <SortHead by="name" state={sortState} onToggle={toggleSort}>Name</SortHead>
+                <th className={styles.hideMobile}>On its shelf</th>
+                <SortHead by="itemCount" state={sortState} onToggle={toggleSort}>Items</SortHead>
                 <th></th>
               </tr>
             </thead>
@@ -175,7 +189,7 @@ export default function Categories() {
             ) : (
             <tbody>
               {paginatedItems.length === 0 && (
-                <tr><td colSpan={5} className={styles.empty}>No categories found</td></tr>
+                <tr><td colSpan={5} className={styles.empty}>{list.data ? 'No categories found' : 'Categories not loaded'}</td></tr>
               )}
               {paginatedItems.map((item) => (
                 <tr key={item.id} className={bulk.isSelected(item.id) ? styles.rowSelected : ''}>
@@ -183,17 +197,22 @@ export default function Categories() {
                     <input
                       type="checkbox"
                       className={styles.checkbox}
+                      aria-label={`Select ${item.name}`}
                       checked={bulk.isSelected(item.id)}
                       onChange={() => bulk.toggleSelect(item.id)}
                     />
                   </td>
-                  <td className={styles.primary}>{item.name}</td>
-                  <td className={styles.hideMobile}>{item.description || '-'}</td>
-                  <td className={styles.mono}>{item.itemCount ?? '-'}</td>
+                  <td>
+                    <span className={styles.primary}>{item.name}</span>
+                    <p>{item.description || 'No description'}</p>
+                    <div className={styles.onlyMobile}><Shelf products={products.get(item.name) ?? []} /></div>
+                  </td>
+                  <td className={`${shelf.cell} ${styles.hideMobile}`}><Shelf products={products.get(item.name) ?? []} /></td>
+                  <td className={shelf.count}>{item.itemCount ?? '-'}</td>
                   <td>
                     <div className={styles.actions}>
-                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
-                      <button className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
+                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={16} /></button>
+                      <button className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={16} /></button>
                     </div>
                   </td>
                 </tr>

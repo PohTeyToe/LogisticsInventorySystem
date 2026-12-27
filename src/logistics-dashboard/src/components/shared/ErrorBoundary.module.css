@@ -1,48 +1,6 @@
-.container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 50vh;
-  gap: 16px;
-  text-align: center;
-  padding: 24px;
-}
-
-.icon {
-  color: var(--status-danger);
-  opacity: 0.7;
-}
-
-.title {
-  font-family: var(--font-ui);
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.message {
-  font-family: var(--font-ui);
-  font-size: 13px;
-  color: var(--text-secondary);
-  max-width: 420px;
-}
-
-.retryButton {
-  margin-top: 8px;
-  padding: 8px 20px;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-primary);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.retryButton:hover {
-  background: var(--bg-input);
-  border-color: var(--text-muted);
-}
+.container { max-width: 560px; margin: 8vh auto; padding: 0 20px; }
+.icon { margin-bottom: 18px; }
+.icon svg { display: block; width: 150px; height: auto; }
+.title { font-size: 34px; line-height: 1.05; font-weight: 800; font-stretch: 108%; letter-spacing: -0.04em; }
+.message { margin: 12px 0 20px; font-size: 16px; line-height: 1.45; color: var(--text-secondary); }
+.retryButton { min-height: 44px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--text-primary); color: var(--bg-card); font: 700 15px var(--font-ui); cursor: pointer; }

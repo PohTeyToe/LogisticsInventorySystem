@@ -2,12 +2,15 @@ import { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
+import { NumberInput } from '../shared/NumberField';
 import { getSuppliers } from '../../api/suppliers';
 import { getInventory } from '../../api/inventory';
 import { fetchAllPages } from '../../api/fetchAllPages';
-import { createPurchaseOrder } from '../../api/purchaseOrders';
+import { useCreatePurchaseOrder } from '../../hooks/queries/usePurchaseOrderQueries';
+import { amountProblem, wholeProblem } from '../../utils/numbers';
 import { describeWriteError } from '../../utils/writeError';
 import type { Supplier, InventoryItem } from '../../types';
+import field from '../shared/FormField.module.css';
 import styles from './CreatePurchaseOrderModal.module.css';
 
 interface LineItem {
@@ -19,8 +22,6 @@ interface LineItem {
 interface CreatePurchaseOrderModalProps {
   open: boolean;
   onClose: () => void;
-  /** After every attempt: a failed one may still have created the order. */
-  onSettled: () => void;
   addToast: (message: string, variant: 'success' | 'danger') => void;
   /** What the first line starts with. */
   itemId?: number;
@@ -32,11 +33,11 @@ const emptyLine = (): LineItem => ({ inventoryItemId: 0, quantity: 1, unitPrice:
 export default function CreatePurchaseOrderModal({
   open,
   onClose,
-  onSettled,
   addToast,
   itemId,
   quantity = 1,
 }: CreatePurchaseOrderModalProps) {
+  const { mutateAsync: createPurchaseOrder } = useCreatePurchaseOrder();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [supplierId, setSupplierId] = useState(0);
@@ -90,7 +91,7 @@ export default function CreatePurchaseOrderModal({
     });
   };
 
-  const total = lineItems.reduce((sum, li) => sum + li.quantity * li.unitPrice, 0);
+  const total = lineItems.reduce((sum, li) => sum + (li.quantity * li.unitPrice || 0), 0);
 
   const handleSubmit = async () => {
     setError('');
@@ -104,8 +105,8 @@ export default function CreatePurchaseOrderModal({
       return;
     }
     for (const li of validLines) {
-      if (li.quantity <= 0 || li.unitPrice <= 0) {
-        setError('All line items must have quantity > 0 and unit price > 0.');
+      if (wholeProblem(li.quantity, 1) || amountProblem(li.unitPrice, 0.01)) {
+        setError('Every line needs a whole number of units and a price above zero.');
         return;
       }
     }
@@ -134,7 +135,6 @@ export default function CreatePurchaseOrderModal({
       }
     } finally {
       if (formRef.current === thisForm) setSubmitting(false);
-      onSettled();
     }
   };
 
@@ -156,10 +156,10 @@ export default function CreatePurchaseOrderModal({
       }
     >
       {/* Supplier */}
-      <div className={styles.selectField}>
-        <label className={styles.sectionLabel} htmlFor="order-supplier">Supplier</label>
+      <div className={field.field}>
+        <label className={field.label} htmlFor="order-supplier">Supplier</label>
         <select id="order-supplier"
-          className={styles.select}
+          className={field.select}
           value={supplierId}
           onChange={(e) => setSupplierId(Number(e.target.value))}
         >
@@ -174,7 +174,7 @@ export default function CreatePurchaseOrderModal({
 
       {/* Line Items */}
       <div className={styles.formSection}>
-        <span className={styles.sectionLabel}>Line Items</span>
+        <span className={field.label}>Line Items</span>
         <div className={styles.lineItems}>
           {/* Column headers for first row */}
           {lineItems.length > 0 && (
@@ -188,7 +188,7 @@ export default function CreatePurchaseOrderModal({
           {lineItems.map((li, idx) => (
             <div key={idx} className={styles.lineItemRow}>
               <select
-                className={styles.select}
+                className={field.select}
                 aria-label="Item"
                 value={li.inventoryItemId}
                 onChange={(e) => selectInventoryItem(idx, Number(e.target.value))}
@@ -200,30 +200,16 @@ export default function CreatePurchaseOrderModal({
                   </option>
                 ))}
               </select>
-              <input
-                type="number"
-                className={styles.lineInput}
-                min={1}
-                aria-label="Quantity"
-                value={li.quantity}
-                onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
-              />
-              <input
-                type="number"
-                className={styles.lineInput}
-                step="0.01"
-                min={0}
-                aria-label="Unit price"
-                value={li.unitPrice}
-                onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) })}
-              />
+              <div className={styles.number}><NumberInput label="Quantity" least={1} value={li.quantity} onChange={(quantity) => updateLine(idx, { quantity })} /></div>
+              <div className={styles.number}><NumberInput label="Unit price" money least={li.inventoryItemId ? 0.01 : 0} value={li.unitPrice} onChange={(unitPrice) => updateLine(idx, { unitPrice })} /></div>
               <button
                 className={styles.removeBtn}
                 onClick={() => removeLine(idx)}
                 title="Remove line"
+                type="button"
                 disabled={lineItems.length <= 1}
               >
-                <Trash2 size={14} />
+                <Trash2 size={17} />
               </button>
             </div>
           ))}
@@ -239,7 +225,7 @@ export default function CreatePurchaseOrderModal({
         </div>
       </div>
 
-      {error && <p className={styles.errorText}>{error}</p>}
+      {error && <p role="alert" className={field.errorText}>{error}</p>}
     </Modal>
   );
 }

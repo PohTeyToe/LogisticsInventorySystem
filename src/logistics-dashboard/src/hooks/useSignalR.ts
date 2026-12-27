@@ -5,8 +5,10 @@ import {
   HubConnectionState,
   LogLevel,
 } from '@microsoft/signalr';
+import { SAMPLE, SESSION } from '../lib/demo';
 
-export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+/** `local` is the browser copy: its tabs tell each other what changed, but there is no server. */
+export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'local';
 
 // In dev, use the Vite proxy (relative URL) to avoid CORS issues.
 // In production, use the full API URL.
@@ -29,7 +31,7 @@ type Handler = (...args: unknown[]) => void;
 
 export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
   const { autoConnect = true } = options;
-  const [status, setStatus] = useState<ConnectionStatus>(autoConnect ? 'connecting' : 'disconnected');
+  const [status, setStatus] = useState<ConnectionStatus>(!autoConnect ? 'disconnected' : SAMPLE ? 'local' : 'connecting');
   const connectionRef = useRef<HubConnection | null>(null);
   const mountedRef = useRef(true);
   // Kept outside the connection: pages subscribe before it exists, and it is rebuilt after sign-in.
@@ -38,10 +40,19 @@ export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
   useEffect(() => {
     mountedRef.current = true;
     if (!autoConnect) return;
+    if (SAMPLE) {
+      let stop: (() => void) | undefined;
+      let left = false;
+      void import('../sample/adapter').then(({ onSampleEvent }) => {
+        if (left) return;
+        stop = onSampleEvent((event) => subscriptionsRef.current.forEach((s) => { if (s.event === event) s.handler(); }));
+      });
+      return () => { left = true; mountedRef.current = false; stop?.(); };
+    }
 
     const conn = new HubConnectionBuilder()
       .withUrl(HUB_URL, {
-        accessTokenFactory: () => localStorage.getItem('auth_token') || '',
+        accessTokenFactory: () => localStorage.getItem(SESSION.token) || '',
       })
       .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
       .configureLogging(LogLevel.Warning)

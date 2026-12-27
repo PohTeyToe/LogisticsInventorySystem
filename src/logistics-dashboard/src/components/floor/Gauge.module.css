@@ -1,0 +1,5 @@
+.gauge { display: block; width: 100%; max-width: 330px; height: auto; }
+.zone { fill: var(--reorder); }
+.incoming { fill: none; stroke: var(--text-secondary); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.ground { stroke: var(--text-primary); stroke-width: 1.6; }
+.on { fill: none; stroke: var(--text-primary); stroke-width: 2; }

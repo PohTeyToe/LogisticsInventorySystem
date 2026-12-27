@@ -4,8 +4,9 @@ import react from '@vitejs/plugin-react'
 const API_TARGET = process.env.VITE_PROXY_TARGET || 'http://localhost:5081'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  base: mode === 'sample' ? './' : '/',
   build: {
     rollupOptions: {
       output: {
@@ -31,4 +32,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

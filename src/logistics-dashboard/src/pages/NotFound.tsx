@@ -1,17 +1,17 @@
 import { Link } from 'react-router-dom';
+import EmptySpot from '../components/shared/EmptySpot';
+import Header from '../components/layout/Header';
 import styles from './NotFound.module.css';
 
 export default function NotFound() {
   return (
-    <div className={styles.container}>
-      <div className={styles.code}>404</div>
-      <h1 className={styles.title}>Page not found</h1>
-      <p className={styles.message}>
-        The page you're looking for doesn't exist or has been moved.
-      </p>
-      <Link to="/" className={styles.link}>
-        Back to Dashboard
-      </Link>
-    </div>
+    <>
+      <Header title="Page not found" />
+      <main className={styles.content}>
+        <EmptySpot />
+        <p>Nothing is stored at this address. It may have been moved, or the link has a typing error.</p>
+        <Link to="/">Back to Dashboard</Link>
+      </main>
+    </>
   );
 }

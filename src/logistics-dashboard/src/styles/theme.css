@@ -1,86 +1,134 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+@font-face {
+  font-family: 'Archivo';
+  src: url('../assets/archivo.woff2') format('woff2');
+  font-weight: 400 850;
+  font-stretch: 75% 112%;
+  font-display: swap;
+}
 
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
-  --bg-deep: #0A0E14;
-  --bg-surface: #0D1117;
-  --bg-card: #161B22;
-  --bg-elevated: #1C2128;
-  --bg-input: #21262D;
+  color-scheme: light;
 
-  --border-subtle: #30363D;
-  --border-muted: #21262D;
+  /* The one signal colour. It means "at or below the reorder level", here and on every page, and nothing else. */
+  --reorder: #ffc60a;
+  --on-reorder: #17181a;
+  --concrete: #e4e7e4;
 
-  --text-primary: #E6EDF3;
-  --text-secondary: #8B949E;
-  --text-muted: #484F58;
+  /* Printed things: labels, slips and the roll. Paper stays white and ink stays black, also when the lights are off, except for the label on the floor. */
+  --ink: #17181a;
+  --ink-soft: #474b4c;
+  --ink-faint: #62676a;
+  --paper: #ffffff;
+  --paper-shade: #e9ece8;
+  --paper-line: #d6dad5;
+  --paper-alarm: #a52c19;
 
-  --accent-teal: #00D4AA;
-  --accent-teal-dim: rgba(0, 212, 170, 0.15);
-  --accent-teal-glow: rgba(0, 212, 170, 0.4);
+  /* The label of a product and what is printed from it. */
+  --label-paper: #ffffff;
+  --label-ink: #17181a;
+  --label-soft: #474b4c;
+  --label-faint: #62676a;
+  --label-line: #d6dad5;
+  --label-shade: #e9ece8;
+  --label-alarm: #a52c19;
+  /* The one button that fills a stack again, in the colours of the floor it is for. */
+  --press: #17181a;
+  --press-hover: #35383a;
+  --on-press: #ffc60a;
 
-  --status-success: #3FB950;
-  --status-warning: #D29922;
-  --status-danger: #F85149;
-  --status-info: #58A6FF;
+  --shade: rgba(23, 24, 26, 0.55);
+  --lift: 5px 5px 0 rgba(23, 24, 26, 0.18);
 
-  --amber: #F59E0B;
-  --amber-dim: rgba(245, 158, 11, 0.12);
+  /* The goods, in the colours that the catalogue gives them. */
+  --g-kraft: #cf9f66;
+  --g-kraft-dark: #a97a45;
+  --g-white: #fbfbf7;
+  --g-steel: #b9c1c4;
+  --g-steel-dark: #7d888d;
+  --g-black: #33353a;
+  --g-grey: #7b7f88;
+  --g-copper: #c96f3f;
+  --g-copper-dark: #7d3a1b;
+  --g-blue: #3a78bd;
+  --g-blue-dark: #1f4f86;
+  --g-sky: #9fc6d6;
+  --g-green: #2f7d57;
+  --g-red: #cf4630;
+  --g-orange: #e8762c;
+  --g-orange-dark: #9c4712;
+  --g-brass: #e3bf6b;
+  --g-pine: #dcb67f;
+  --g-tape: #e4cfa4;
+  --g-bubble: #dfeaec;
+  --g-cloth: #eef0e4;
+  --g-cloth-dark: #a9b09a;
+  --g-lamp: #fffdf0;
 
-  /* Chart palette — keep in sync with CHART_COLORS in Analytics.tsx / Reports.tsx */
-  --chart-color-1: #00D4AA;  /* teal   */
-  --chart-color-2: #58A6FF;  /* blue   */
-  --chart-color-3: #F59E0B;  /* amber  */
-  --chart-color-4: #3FB950;  /* green  */
-  --chart-color-5: #F85149;  /* red    */
-  --chart-color-6: #A371F7;  /* purple */
-  --chart-color-7: #D2A8FF;  /* lilac  */
-  --chart-color-8: #8B949E;  /* grey   */
+  --bg-deep: #eef0ed;
+  --bg-surface: #eef0ed;
+  --bg-card: #ffffff;
+  --bg-elevated: #f3f5f2;
+  --bg-input: #ffffff;
 
-  --font-data: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
-  --font-ui: 'DM Sans', -apple-system, sans-serif;
+  --border-subtle: #17181a;
+  --border-muted: #d6dad5;
 
-  --sidebar-width: 260px;
+  --text-primary: #17181a;
+  --text-secondary: #474b4c;
+  --text-muted: #62676a;
+
+  /* The name is from the first design. It is the colour of what can be pressed: ink. */
+  --accent-teal: #17181a;
+  --accent-teal-dim: rgba(23, 24, 26, 0.08);
+  --accent-teal-glow: transparent;
+
+  --status-success: #22694a;
+  --status-warning: #7a5a00;
+  --status-danger: #b3331f;
+  --status-info: #265e9c;
+
+  --amber: #7a5a00;
+  --amber-dim: rgba(255, 198, 10, 0.28);
+
+  /* Charts: cardboard from dark to light where classes have an order, ink for the line that is read. */
+  --chart-main: var(--g-kraft);
+  --chart-first: var(--g-kraft-dark);
+  --chart-second: var(--g-kraft);
+  --chart-third: #e2cdb0;
+  --chart-in: var(--g-green);
+  --chart-out: var(--g-copper);
+
+  --font-data: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+  --font-ui: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+
   --header-height: 56px;
+  --strip-height: 0px;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
 }
 
 html { font-size: 14px; }
 
 body {
   font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.05em;
   background: var(--bg-deep);
   color: var(--text-primary);
   min-height: 100vh;
   overflow-x: hidden;
 }
 
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(0, 212, 170, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 212, 170, 0.02) 1px, transparent 1px);
-  background-size: 40px 40px;
-  pointer-events: none;
-  z-index: 0;
-}
+:focus-visible { outline: 3px solid var(--status-info); outline-offset: 2px; }
 
-#root {
-  position: relative;
-  z-index: 1;
-}
+::selection { background: var(--reorder); color: var(--on-reorder); }
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: var(--bg-surface); }
-::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+* { scrollbar-color: var(--text-muted) transparent; scrollbar-width: thin; }
 
 /* Animations */
 @keyframes slideUp {
@@ -88,9 +136,8 @@ body::before {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
 .animate-slide-up { animation: slideUp 0.5s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

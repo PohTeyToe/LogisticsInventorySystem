@@ -9,6 +9,15 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
+![The dashboard: every product is a stack of the goods themselves, and the yellow reaches up to the reorder level](docs/images/dashboard.webp)
+
+Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering. Take a few units off, and the order to refill it prints out. Receive it, and the pieces land on the stack again.
+
+| | |
+|-|-|
+| ![Purchase orders hang on a rail from Pending to Delivered, each with the goods it brings](docs/images/purchase-orders.webp) | ![One warehouse at a time. A stack can be dragged to another building](docs/images/warehouses.webp) |
+| ![The stock movements as a roll: in on the left, out on the right](docs/images/stock-movements.webp) | ![The items, the scarcest first](docs/images/items.webp) |
+
 ### Live Demo
 
 | Service | URL |
@@ -17,9 +26,11 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 | API (Swagger) | [logistics-inventory-api.onrender.com/swagger](https://logistics-inventory-api.onrender.com/swagger) |
 | Health Check | [logistics-inventory-api.onrender.com/api/health](https://logistics-inventory-api.onrender.com/api/health) |
 
-The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard says so while it waits. All data and accounts reset on every restart. The API runs on Render from the [`Dockerfile`](Dockerfile) in this folder, with SQLite inside the container, and deploys on each push to `main`. The dashboard runs on Vercel.
+The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard fills its floor with the sample products while it waits, and after a few seconds offers to start in the browser instead. All data and accounts reset on every restart. The API runs on Render from the [`Dockerfile`](Dockerfile) in this folder, with SQLite inside the container, and deploys on each push to `main`. The dashboard runs on Vercel.
 
 A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. Their sign-in opens only the copy it was made for. Each new account also gets its own organisation with the sample data, so nobody who registers sees or changes the data of another. `Demo__GuestAccess=true` turns this on. It is off by default.
+
+**Without the server.** A visitor who does not want to wait can start with saved sample data that stays in their browser. It follows the same rules as the API (see [`src/sample/adapter.ts`](src/logistics-dashboard/src/sample/adapter.ts)) and lasts four hours, like a guest's copy on the server. Signing in and importing a CSV file need the live server, and the page says so. Once the server has woken up, a button leads there. `npx vite build --mode sample` makes a site that never needs a server.
 
 ## Architecture
 
@@ -65,7 +76,8 @@ graph TB
 - **Multi-tenant isolation** — all data scoped by tenant ID via EF Core global query filters
 - **Real-time inventory updates** — SignalR pushes stock changes to connected dashboard clients
 - **Purchase order pipeline** — full lifecycle workflow: Pending → Approved → Shipped → Delivered
-- **Warehouse management** — multiple warehouses with capacity tracking and utilization metrics
+- **One floor for the whole stock** — take units, order, approve, ship and receive on the first screen, with the mouse, a finger or the keyboard. With many products it shows the ones that matter and keeps the rest in one block
+- **Warehouse management** — multiple warehouses with capacity tracking and utilization metrics. Drag a stack to another building to transfer it
 - **Stock movements** — IN, OUT and ADJUSTMENT records. A delivered order, an edited quantity and a CSV import each add one
 - **CSV bulk import** — upload inventory data with row-level validation and error reporting
 - **Analytics dashboard** — ABC analysis, movement trends, top movers
@@ -82,7 +94,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
-| Testing | xUnit (271 cases), Vitest + RTL (436 tests), Playwright E2E |
+| Testing | xUnit (271 cases), Vitest + RTL (526 tests), Playwright E2E |
 | CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -129,6 +141,12 @@ The API starts on `http://localhost:5081` (SQLite, no database setup needed) and
 make test       # All tests (API + frontend)
 make build      # Production build
 make lint       # Lint frontend
+```
+
+The browser tests need the API on port 5081. They make a new account for each run:
+
+```bash
+cd src/logistics-dashboard && npm run test:e2e
 ```
 
 ## API Endpoints
@@ -184,7 +202,9 @@ LogisticsInventorySystem/
 │   │   └── Program.cs            # Entry point, DI, middleware pipeline
 │   ├── logistics-dashboard/       # React 19 + TypeScript frontend
 │   │   └── src/
-│   │       ├── components/        # Pages and shared UI components
+│   │       ├── components/        # Shared UI. `floor/` has the stacks and the drawings of the goods
+│   │       ├── pages/             # One file per route
+│   │       ├── sample/            # Answers without a server, from saved sample data
 │   │       ├── hooks/             # TanStack Query hooks, custom hooks
 │   │       ├── contexts/          # Auth + SignalR React contexts
 │   │       ├── api/               # Axios client with interceptors
@@ -217,6 +237,7 @@ LogisticsInventorySystem/
 ### Conventions
 
 - **CSS:** CSS variables from `theme.css` only — no hardcoded colors. All components use CSS Modules.
+- **Yellow:** `--reorder` means "at or below the reorder level" on every page, and nothing else.
 - **API changes:** New endpoints need a controller action, xUnit test, and a frontend TanStack Query hook.
 - **Branching:** Feature branches (`feat/`, `fix/`, `chore/`) with squash-merge PRs into main.
 - **PR titles:** [Conventional Commits](https://www.conventionalcommits.org/) — `feat:`, `fix:`, `chore:`, `refactor:`, etc.

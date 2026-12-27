@@ -18,9 +18,11 @@ Logistics inventory management platform with .NET Core API and React frontend.
 | `src/LogisticsAPI/Data/LogisticsDbContext.cs` | EF Core context, multi-tenant query filters, seed data |
 | `src/LogisticsAPI/Models/` | Entity models and DTOs |
 | `src/LogisticsAPI/Middleware/TenantMiddleware.cs` | Takes the tenant from the token. An `X-Tenant-Id` header must match it |
-| `src/logistics-dashboard/src/services/api.ts` | Axios client, interceptors (camelCase transform, auth token, tenant header) |
+| `src/logistics-dashboard/src/api/client.ts` | Axios client, interceptors (camelCase transform, auth token, tenant header) |
 | `src/logistics-dashboard/src/hooks/` | TanStack Query hooks for all API endpoints |
-| `src/logistics-dashboard/src/components/` | React components (pages, shared UI) |
+| `src/logistics-dashboard/src/pages/` | One file per route |
+| `src/logistics-dashboard/src/components/` | Shared UI. `floor/` has the stacks and the drawings of the goods |
+| `src/logistics-dashboard/src/sample/` | Answers without a server, from saved sample data. Keep its rules the same as the API |
 | `src/logistics-dashboard/src/styles/theme.css` | CSS variables (all colors, spacing, typography) |
 | `src/logistics-dashboard/src/contexts/AuthContext.tsx` | JWT auth context + login/logout |
 | `docker-compose.yml` | Local dev stack: SQL Server 2022 + API + React/nginx |
@@ -39,7 +41,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 
 ## Testing
 - **API:** `dotnet test` — 271 xUnit cases
-- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (436 tests)
+- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (465 tests)
 - Tests must pass before committing
 
 ## Docker
@@ -62,6 +64,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 
 ## Frontend constraints
 - CSS variables only (no hardcoded hex) — `src/logistics-dashboard/src/styles/theme.css`
+- `--reorder` (yellow) means "at or below the reorder level" and nothing else
 - CSS Modules for all component styling
 - Run `npm run build` in `src/logistics-dashboard/` after changes to verify clean build
 - Live on Vercel at https://logistics-dashboard-pi.vercel.app, deployed by hand with `vercel deploy --prod` from `src/logistics-dashboard`. `VITE_DEMO` in `vercel.json` turns on guest access and the waking-up page.

@@ -1,165 +1,18 @@
-.formSection {
-  margin-bottom: 16px;
-}
-
-.sectionLabel {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-secondary);
-  margin-bottom: 8px;
-  display: block;
-}
-
-.selectField {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-
-.select {
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-  color: var(--text-primary);
-  font-size: 13px;
-  font-family: var(--font-ui);
-  outline: none;
-  width: 100%;
-}
-
-.select:focus {
-  border-color: var(--accent-teal);
-}
-
-.lineItems {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lineItemRow {
-  display: grid;
-  grid-template-columns: 1fr 80px 100px 32px;
-  gap: 8px;
-  align-items: end;
-}
-
-.lineInput {
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-  color: var(--text-primary);
-  font-size: 13px;
-  font-family: var(--font-ui);
-  outline: none;
-  width: 100%;
-}
-
-.lineInput:focus {
-  border-color: var(--accent-teal);
-}
-
-.lineInput::placeholder {
-  color: var(--text-muted);
-}
-
-.lineFieldLabel {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-
-.lineFieldGroup {
-  display: flex;
-  flex-direction: column;
-}
-
-.removeBtn {
-  width: 32px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: transparent;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s;
-  flex-shrink: 0;
-}
-
-.removeBtn:hover {
-  border-color: var(--status-danger);
-  color: var(--status-danger);
-}
-
-.addLineBtn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border: 1px dashed var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-family: var(--font-ui);
-  cursor: pointer;
-  transition: all 0.15s;
-  width: 100%;
-  justify-content: center;
-  margin-top: 4px;
-}
-
-.addLineBtn:hover {
-  border-color: var(--accent-teal);
-  color: var(--accent-teal);
-  background: var(--accent-teal-dim);
-}
-
-.totalRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 0 0;
-  margin-top: 8px;
-  border-top: 1px solid var(--border-muted);
-}
-
-.totalLabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.totalValue {
-  font-family: var(--font-data);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--accent-teal);
-}
-
-.errorText {
-  font-size: 11px;
-  color: var(--status-danger);
-  margin-top: 4px;
-}
-
-/* On a phone the item gets its own line. Next to the numbers only its first word fits, and names can repeat. */
-@media (max-width: 640px) {
-  .lineItemRow { grid-template-columns: 1fr 1fr 32px; }
-  .lineItemRow > :first-child { grid-column: 1 / -1; }
-  /* The item list says what it is. Its heading would stand between the section's title and the other headings. */
-  .lineItemRow > .lineFieldLabel:first-child { display: none; }
-}
+.formSection { margin-bottom: 14px; }
+.lineItems { margin-top: 6px; border-top: 1px solid var(--border-subtle); }
+.lineItemRow { display: grid; grid-template-columns: minmax(0, 1fr) 76px 92px 40px; align-items: center; gap: 6px; padding: 6px 0; }
+/* What is wrong with a number goes under the whole line. */
+.number { display: contents; }
+.number > span { order: 1; grid-column: 1 / -1; }
+.lineFieldLabel { font-size: 13.5px; color: var(--text-secondary); }
+.removeBtn { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 3px; background: none; color: var(--text-primary); cursor: pointer; }
+.removeBtn:hover { background: var(--accent-teal-dim); }
+.removeBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+.addLineBtn { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--text-primary); font: 680 14.5px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.totalRow { display: flex; align-items: baseline; justify-content: space-between; padding-top: 10px; border-top: 2px solid var(--border-subtle); }
+.totalLabel { font-size: 15px; font-weight: 620; }
+.totalValue { font-size: 25px; font-weight: 790; letter-spacing: -0.035em; }
+@media (max-width: 480px) { .lineItemRow { grid-template-columns: 1fr 1fr 44px; } .lineItemRow > :first-child { grid-column: 1 / -1; } /* What is wrong with a number goes under the whole line. */
+.number { display: contents; }
+.number > span { order: 1; grid-column: 1 / -1; }
+.lineFieldLabel { display: none; } }

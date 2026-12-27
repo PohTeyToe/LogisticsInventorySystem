@@ -1,21 +1,4 @@
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 16px;
-  margin: 0;
-  padding: 12px 0 0;
-  list-style: none;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.swatch, .line { flex-shrink: 0; }
-.swatch { width: 8px; height: 8px; border-radius: 2px; }
-.line { width: 14px; height: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-top: 12px; list-style: none; font-size: 14px; color: var(--text-secondary); }
+.legend li { display: inline-flex; align-items: center; gap: 8px; }
+.swatch { width: 15px; height: 15px; border: 1.2px solid var(--ink); }
+.line { width: 22px; height: 3px; }

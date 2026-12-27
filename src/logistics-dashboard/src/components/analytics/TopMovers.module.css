@@ -1,46 +1,16 @@
-.dataTable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.dataTable thead th {
-  padding: 10px 16px;
-  text-align: left;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--text-muted);
-  font-weight: 600;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border-muted);
-  white-space: nowrap;
-}
-
-.dataTable tbody tr {
-  border-bottom: 1px solid var(--border-muted);
-  transition: background 0.1s;
-}
-
-.dataTable tbody tr:last-child { border-bottom: none; }
-.dataTable tbody tr:hover { background: var(--bg-elevated); }
-
-.dataTable td {
-  padding: 10px 16px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.mono { font-family: var(--font-data); font-size: 12px; }
-.primaryText { color: var(--text-primary) !important; font-weight: 500; }
-.empty { text-align: center; padding: 40px 20px !important; color: var(--text-muted); }
-
-.positive { color: var(--status-success) !important; }
-.negative { color: var(--status-danger) !important; }
-.neutral { color: var(--text-muted) !important; }
-
-@media (max-width: 640px) {
-  .hideMobile { display: none; }
-  .dataTable td, .dataTable thead th { padding-left: 10px; padding-right: 10px; }
-  .dataTable td.name { white-space: normal; }
-}
+.dataTable { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.dataTable th { height: 40px; padding: 0 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 13.5px; font-weight: 580; text-align: left; white-space: nowrap; }
+.dataTable td { height: 58px; padding: 6px 12px; border-bottom: 1px solid var(--border-muted); }
+.named { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-secondary); }
+.named svg { flex: none; }
+.named b { display: block; font-size: 15.5px; font-weight: 680; color: var(--text-primary); overflow-wrap: anywhere; }
+.units { width: 24%; }
+.units i { display: block; height: 11px; border: 1.2px solid var(--ink); }
+.units i[style='width: 0%;'] { border: 0; }
+.units b { font-size: 15px; font-weight: 680; }
+.in { background: var(--chart-in); }
+.out { background: var(--chart-out); }
+.dataTable .net { font-size: 17px; font-weight: 740; text-align: right; white-space: nowrap; }
+.dataTable th.net { font-size: 13.5px; font-weight: 580; }
+.empty { text-align: center; color: var(--text-secondary); }
+@media (max-width: 640px) { .hideMobile { display: none; } .dataTable th, .dataTable td { padding-inline: 7px; } .named svg { display: none; } .units { width: 21%; } }

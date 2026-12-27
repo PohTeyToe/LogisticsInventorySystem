@@ -2,7 +2,7 @@ import Card from '../shared/Card';
 import {
   ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { getVar, fmtCurrency, CHART_COLORS, ABC_COLORS } from './chartUtils';
+import { fmtCurrency, ABC_COLORS, TICK, TOOLTIP } from './chartUtils';
 import { formatCurrencyAxis } from '../../hooks/useSettings';
 import ChartLegend from './ChartLegend';
 import type { AbcItem } from './analyticsHelpers';
@@ -35,7 +35,8 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
     <Card title="ABC Analysis (Pareto)" count={data.length > MAX_BARS ? `Top ${MAX_BARS} of ${data.length} items` : `${data.length} items`}>
       {data.length > 0 ? (
         <>
-          <ResponsiveContainer width="100%" height={300}>
+          {/* Drawn at once. Growing in, the bars were missing on a slow machine and in every picture that changed the window. */}
+          <ResponsiveContainer width="100%" height={330}>
             <ComposedChart data={data.slice(0, MAX_BARS)} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
               {/* Too many items for labels. The name is in the tooltip. */}
               <XAxis
@@ -43,11 +44,11 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
                 tick={false}
                 axisLine={false}
                 height={24}
-                label={{ value: 'Items, highest value first', fill: getVar('--text-muted'), fontSize: 11 }}
+                label={{ value: 'Items, highest value first', ...TICK }}
               />
               <YAxis
                 yAxisId="value"
-                tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                tick={TICK}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={formatCurrencyAxis}
@@ -56,25 +57,23 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
                 yAxisId="pct"
                 orientation="right"
                 domain={[0, 100]}
-                tick={{ fill: getVar('--text-muted'), fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                tick={TICK}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}
               />
               <Tooltip
-                contentStyle={{ background: getVar('--bg-surface'), border: `1px solid ${getVar('--border-muted')}`, borderRadius: 8, fontSize: 12 }}
-                labelStyle={{ color: getVar('--text-primary') }}
+                {...TOOLTIP}
                 labelFormatter={(sku, rows) => `${rows?.[0]?.payload?.name ?? ''} (${sku})`}
                 formatter={(value, name) => {
                   if (name === 'cumulativePct') return [`${Number(value).toFixed(1)}%`, 'Cumulative'];
                   return [fmtCurrency(Number(value)), 'Value'];
                 }}
               />
-              <Bar
+              <Bar isAnimationActive={false}
                 yAxisId="value"
                 dataKey="value"
-                radius={[3, 3, 0, 0]}
-                fill={CHART_COLORS[0]}
+                fill="var(--chart-second)"
                 shape={(props) => {
                   const p = props as { x: number; y: number; width: number; height: number; index: number };
                   const item = data[p.index];
@@ -86,23 +85,23 @@ export default function AbcAnalysis({ data, loading }: AbcAnalysisProps) {
                       width={p.width}
                       height={p.height}
                       fill={color}
-                      rx={3}
-                      ry={3}
+                      stroke="var(--ink)"
+                      strokeWidth={p.width > 5 ? 1 : 0}
                     />
                   );
                 }}
               />
-              <Line
+              <Line isAnimationActive={false}
                 yAxisId="pct"
                 dataKey="cumulativePct"
-                stroke={CHART_COLORS[2]}
-                strokeWidth={2}
+                stroke="var(--text-primary)"
+                strokeWidth={2.5}
                 dot={false}
                 type="monotone"
               />
             </ComposedChart>
           </ResponsiveContainer>
-          <ChartLegend entries={[...classes, { color: CHART_COLORS[2], label: 'Running share of value', line: true }]} />
+          <ChartLegend entries={[...classes, { color: 'var(--text-primary)', label: 'Running share of value', line: true }]} />
         </>
       ) : (
         <div className={styles.emptyState}>No inventory data for ABC analysis</div>

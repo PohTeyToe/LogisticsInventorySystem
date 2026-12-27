@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { useAnimatedCounter } from '../useAnimatedCounter'
 
 describe('useAnimatedCounter', () => {
@@ -87,5 +87,23 @@ describe('useAnimatedCounter', () => {
 
     rerender({ target: 20 })
     expect(result.current.value).toBe('20')
+  })
+
+  it('never goes below zero, and goes on from the number it shows', () => {
+    let frame: FrameRequestCallback = () => {}
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frame = cb; return 1 })
+    const card = document.createElement('div')
+    const { result, rerender } = renderHook(({ target }) => useAnimatedCounter({ target, duration: 800 }), { initialProps: { target: 30_000 } })
+    result.current.ref(card)
+
+    const at = (ms: number) => { act(() => frame(performance.now() + ms)); return Number(card.textContent) }
+    expect(at(-16)).toBe(0) // The time of the first frame can be a little before the start.
+    expect(at(900)).toBe(30_000)
+
+    rerender({ target: 29_000 })
+    expect(at(-16)).toBe(30_000)
+    expect(at(100)).toBeGreaterThan(29_000)
+    expect(at(900)).toBe(29_000)
+    expect(result.current.value).toBe('29000')
   })
 })

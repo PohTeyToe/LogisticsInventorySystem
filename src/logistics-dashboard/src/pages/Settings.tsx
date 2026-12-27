@@ -1,13 +1,31 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Sun, Moon, Monitor, RefreshCw, Wifi, WifiOff, Info } from 'lucide-react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { Sun, Moon, Monitor, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
-import StatusBadge from '../components/shared/StatusBadge';
+import Piece from '../components/floor/Piece';
 import { useAuth } from '../hooks/useAuth';
 import { getPageSize, getRefreshInterval } from '../hooks/useSettings';
 import useTheme from '../hooks/useTheme';
-import { workspaceName } from '../lib/demo';
+import { SAMPLE, workspaceName } from '../lib/demo';
 import styles from './Settings.module.css';
+
+/** Which product and how many of it. */
+const PREVIEW: [sku: string, pieces: number][] = [['PPE-HLM-040', 4], ['STL-NUT-011', 5], ['CBL-ETH-003', 6], ['LBL-SHP-024', 3], ['CPR-WRE-002', 1]];
+
+function Choice<T extends string | number>({ legend, value, options, onChange }: {
+  legend: string; value: T; options: { value: T; label: string; icon?: ReactNode }[]; onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset className={styles.choice}>
+      <legend>{legend}</legend>
+      <div>
+        {options.map((option) => (
+          <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.icon}{option.label}</button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export default function Settings() {
   const { user } = useAuth();
@@ -15,12 +33,13 @@ export default function Settings() {
 
   const [refreshInterval, setRefreshInterval] = useState(getRefreshInterval);
   const [pageSize, setPageSize] = useState(() => getPageSize());
-  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>(SAMPLE ? 'offline' : 'checking');
 
-  const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '(dev proxy)' : 'http://localhost:7001');
+  const apiUrl = SAMPLE ? 'None. The data is in this browser.' : import.meta.env.DEV ? window.location.origin : import.meta.env.VITE_API_URL || 'http://localhost:7001';
 
   // Check API connectivity
   const checkApi = useCallback(async () => {
+    if (SAMPLE) { setApiStatus('offline'); return; }
     setApiStatus('checking');
     try {
       const baseUrl = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:7001');
@@ -32,6 +51,7 @@ export default function Settings() {
   }, []);
 
   useEffect(() => {
+    if (SAMPLE) return;
     let cancelled = false;
     const baseUrl = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:7001');
     fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(5000) })
@@ -43,165 +63,64 @@ export default function Settings() {
   return (
     <>
       <Header title="Settings" subtitle="Preferences & configuration" />
-      <div className={styles.content}>
-        <div className={styles.grid}>
+      <main className={styles.content}>
+        <Card title="Appearance">
+          <Choice legend="Theme" value={preference} onChange={setTheme} options={[
+            { value: 'light', label: 'Light', icon: <Sun size={17} aria-hidden="true" /> },
+            { value: 'dark', label: 'Dark', icon: <Moon size={17} aria-hidden="true" /> },
+            { value: 'system', label: 'System', icon: <Monitor size={17} aria-hidden="true" /> },
+          ]} />
+          <div className={styles.preview} aria-hidden="true">
+            {PREVIEW.map(([sku, pieces]) => <div key={sku}>{Array.from({ length: pieces }, (_, i) => <Piece key={i} sku={sku} width={52} />)}</div>)}
+          </div>
+          <p className={styles.note}>Current: {theme.charAt(0).toUpperCase() + theme.slice(1)}</p>
+        </Card>
 
-          {/* Appearance */}
-          <Card title="Appearance">
-            <div className={styles.section}>
-              <label className={styles.label}>Theme</label>
-              <div className={styles.segmented}>
-                {([
-                  { value: 'dark', icon: <Moon size={14} />, label: 'Dark' },
-                  { value: 'light', icon: <Sun size={14} />, label: 'Light' },
-                  { value: 'system', icon: <Monitor size={14} />, label: 'System' },
-                ] as const).map((opt) => (
-                  <button
-                    key={opt.value}
-                    className={`${styles.segBtn} ${preference === opt.value ? styles.segActive : ''}`}
-                    onClick={() => setTheme(opt.value)}
-                  >
-                    {opt.icon}
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+        <Card title="Data & Display">
+          <Choice
+            legend="Dashboard refresh" value={refreshInterval}
+            options={[15, 30, 60, 0].map((seconds) => ({ value: seconds, label: seconds ? `${seconds}s` : 'Off' }))}
+            onChange={(seconds) => {
+              setRefreshInterval(seconds);
+              localStorage.setItem('logistics-refresh-interval', seconds ? String(seconds) : 'off');
+            }}
+          />
+          <Choice
+            legend="Items per page" value={pageSize}
+            options={[10, 20, 50, 100].map((rows) => ({ value: rows, label: String(rows) }))}
+            onChange={(rows) => {
+              setPageSize(rows);
+              localStorage.setItem('logistics-page-size', String(rows));
+            }}
+          />
+        </Card>
 
-              <div className={styles.preview}>
-                <div className={styles.previewCard} data-preview={theme}>
-                  <div className={styles.previewHeader}>
-                    <div className={styles.previewDot} style={{ background: 'var(--status-danger)' }} />
-                    <div className={styles.previewDot} style={{ background: 'var(--amber)' }} />
-                    <div className={styles.previewDot} style={{ background: 'var(--status-success)' }} />
-                  </div>
-                  <div className={styles.previewBody}>
-                    <div className={styles.previewSidebar}>
-                      <div className={styles.previewLine} style={{ width: '80%' }} />
-                      <div className={styles.previewLine} style={{ width: '60%', opacity: 0.5 }} />
-                      <div className={styles.previewLine} style={{ width: '70%', opacity: 0.5 }} />
-                    </div>
-                    <div className={styles.previewMain}>
-                      <div className={styles.previewLine} style={{ width: '40%', height: 6 }} />
-                      <div className={styles.previewKpis}>
-                        <div className={styles.previewKpi} />
-                        <div className={styles.previewKpi} />
-                        <div className={styles.previewKpi} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <span className={styles.previewLabel}>
-                  Current: {theme.charAt(0).toUpperCase() + theme.slice(1)}
-                </span>
-              </div>
+        <Card title="API Configuration">
+          <dl className={styles.facts}>
+            <div><dt>API URL</dt><dd>{apiUrl}</dd></div>
+            <div><dt>Workspace</dt><dd>{workspaceName(user)}</dd></div>
+            <div>
+              <dt>Connectivity</dt>
+              <dd className={styles.status} role="status">
+                {SAMPLE ? 'Not in use. This page answers from saved sample data.'
+                  : apiStatus === 'checking' ? 'Checking...'
+                    : apiStatus === 'online' ? <><Wifi size={17} aria-hidden="true" /> Connected</>
+                      : <><WifiOff size={17} aria-hidden="true" /> Unreachable</>}
+                {!SAMPLE && <button type="button" onClick={checkApi} title="Retry" aria-label="Check the connection again"><RefreshCw size={16} aria-hidden="true" /></button>}
+              </dd>
             </div>
-          </Card>
+          </dl>
+        </Card>
 
-          {/* Data & Display */}
-          <Card title="Data & Display">
-            <div className={styles.section}>
-              <label className={styles.label}>Dashboard refresh</label>
-              <div className={styles.segmented}>
-                {[15, 30, 60, 0].map((seconds) => (
-                  <button
-                    key={seconds}
-                    className={`${styles.segBtn} ${refreshInterval === seconds ? styles.segActive : ''}`}
-                    onClick={() => {
-                      setRefreshInterval(seconds);
-                      localStorage.setItem('logistics-refresh-interval', seconds ? String(seconds) : 'off');
-                    }}
-                  >
-                    {seconds ? `${seconds}s` : 'Off'}
-                  </button>
-                ))}
-              </div>
-
-              <label className={styles.label}>Items per page</label>
-              <div className={styles.segmented}>
-                {[10, 20, 50, 100].map((rows) => (
-                  <button
-                    key={rows}
-                    className={`${styles.segBtn} ${pageSize === rows ? styles.segActive : ''}`}
-                    onClick={() => {
-                      setPageSize(rows);
-                      localStorage.setItem('logistics-page-size', String(rows));
-                    }}
-                  >
-                    {rows}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          {/* API Configuration */}
-          <Card title="API Configuration">
-            <div className={styles.section}>
-              <div className={styles.configRow}>
-                <span className={styles.configLabel}>API URL</span>
-                <code className={styles.configValue}>{apiUrl}</code>
-              </div>
-              <div className={styles.configRow}>
-                <span className={styles.configLabel}>Workspace</span>
-                <span className={styles.configValue}>{workspaceName(user)}</span>
-              </div>
-              <div className={styles.configRow}>
-                <span className={styles.configLabel}>Connectivity</span>
-                <div className={styles.statusWrap}>
-                  {apiStatus === 'checking' && (
-                    <span className={styles.statusChecking}>
-                      <RefreshCw size={12} className={styles.spin} />
-                      Checking...
-                    </span>
-                  )}
-                  {apiStatus === 'online' && (
-                    <StatusBadge variant="success">
-                      <Wifi size={11} style={{ marginRight: 4, verticalAlign: -1 }} />
-                      Connected
-                    </StatusBadge>
-                  )}
-                  {apiStatus === 'offline' && (
-                    <StatusBadge variant="danger">
-                      <WifiOff size={11} style={{ marginRight: 4, verticalAlign: -1 }} />
-                      Unreachable
-                    </StatusBadge>
-                  )}
-                  <button className={styles.retryBtn} onClick={checkApi} title="Retry">
-                    <RefreshCw size={12} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          {/* About */}
-          <Card title="About">
-            <div className={styles.section}>
-              <div className={styles.aboutGrid}>
-                <Info size={32} className={styles.aboutIcon} />
-                <div>
-                  <h3 className={styles.aboutTitle}>Logistics Inventory System</h3>
-                  <div className={styles.aboutMeta}>
-                    <div className={styles.configRow}>
-                      <span className={styles.configLabel}>Version</span>
-                      <code className={styles.configValue}>1.0.0</code>
-                    </div>
-                    <div className={styles.configRow}>
-                      <span className={styles.configLabel}>Frontend</span>
-                      <span className={styles.configValue}>React 19 + TypeScript + Vite</span>
-                    </div>
-                    <div className={styles.configRow}>
-                      <span className={styles.configLabel}>Backend</span>
-                      <span className={styles.configValue}>ASP.NET Core 8 + Entity Framework</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Card>
-
-        </div>
-      </div>
+        <Card title="About">
+          <p className={styles.about}>LogisticsPulse</p>
+          <dl className={styles.facts}>
+            <div><dt>Version</dt><dd>1.0.0</dd></div>
+            <div><dt>Frontend</dt><dd>React 19 + TypeScript + Vite</dd></div>
+            <div><dt>Backend</dt><dd>ASP.NET Core 8 + Entity Framework</dd></div>
+          </dl>
+        </Card>
+      </main>
     </>
   );
 }

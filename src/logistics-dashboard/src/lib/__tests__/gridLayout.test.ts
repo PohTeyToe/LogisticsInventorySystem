@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { growWidget, layoutsToSave, rowsForHeight, type GridLayouts } from '../gridLayout'
+import { fromFirstDashboard, growWidget, layoutsToSave, rowsForHeight, type GridLayouts } from '../gridLayout'
 
 const saved: GridLayouts = {
   lg: [
@@ -65,5 +65,30 @@ describe('gridLayout', () => {
       layoutsToSave({ ...shown, lg: [{ ...saved.lg[0], h, minH }] }, shown, saved, 'kpi').lg[0].h
     expect(save(5, 5)).toBe(3)
     expect(save(7, 5)).toBe(7)
+  })
+
+  describe('an arrangement from the first dashboard', () => {
+    const at = (i: string, x: number, y: number, w: number, h: number) => ({ i, x, y, w, h, moved: false, static: false })
+    // As the first dashboard saved it on every visit, with the summary cards two rows higher on that window.
+    const looked: GridLayouts = {
+      lg: [at('kpi', 0, 0, 12, 3), at('movements', 0, 5, 6, 9), at('warehouses', 6, 5, 3, 9), at('activity', 9, 5, 3, 9), at('chart', 0, 14, 6, 8), at('pipeline', 6, 14, 6, 8), at('heatmap', 0, 22, 12, 11)],
+      md: [at('kpi', 0, 0, 12, 3), at('movements', 0, 3, 12, 8), at('warehouses', 0, 11, 6, 9), at('activity', 6, 11, 6, 9), at('chart', 0, 20, 6, 8), at('pipeline', 6, 20, 6, 8), at('heatmap', 0, 28, 12, 11)],
+      sm: [at('kpi', 0, 0, 12, 5), at('movements', 0, 5, 12, 8), at('warehouses', 0, 13, 12, 9), at('activity', 0, 22, 12, 9), at('chart', 0, 31, 12, 8), at('pipeline', 0, 39, 12, 8), at('heatmap', 0, 47, 12, 11)],
+    }
+    const defaults: GridLayouts = { lg: [{ i: 'kpi', x: 0, y: 0, w: 12, h: 3 }, { i: 'movements', x: 0, y: 3, w: 7, h: 19 }, { i: 'chart', x: 7, y: 3, w: 5, h: 12 }], md: [], sm: [] }
+
+    it('gives way to the new default when nobody made it', () => {
+      expect(fromFirstDashboard(looked, defaults)).toBe(defaults)
+    })
+
+    it('keeps the places that somebody chose, high enough for what the widgets show now', () => {
+      const mine = { ...looked, lg: looked.lg.map((item) => (item.i === 'movements' ? { ...item, x: 6 } : item.i === 'warehouses' ? { ...item, x: 0 } : item.i === 'chart' ? { ...item, h: 15 } : item)) }
+      expect(fromFirstDashboard(mine, defaults).lg).toMatchObject([{ i: 'kpi', y: 0 }, { i: 'movements', x: 6, y: 3, w: 6, h: 19 }, { i: 'chart', x: 0, y: 3, w: 6, h: 15 }])
+    })
+
+    it('fills the hole that a widget has left', () => {
+      const mine = { lg: [at('kpi', 0, 0, 12, 3), at('warehouses', 0, 3, 6, 9), at('movements', 6, 3, 6, 9), at('chart', 6, 12, 6, 8)] }
+      expect(fromFirstDashboard(mine, defaults).lg).toMatchObject([{ i: 'kpi' }, { i: 'movements', x: 6, y: 3, h: 19 }, { i: 'chart', x: 0, y: 3 }])
+    })
   })
 })

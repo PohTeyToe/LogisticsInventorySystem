@@ -1,0 +1,6 @@
+.truck { display: block; width: 172px; max-width: 100%; height: auto; }
+.bed { fill: var(--g-steel); stroke: var(--text-primary); stroke-width: 1.6; }
+.cab { fill: var(--g-orange); stroke: var(--text-primary); stroke-width: 1.8; stroke-linejoin: round; }
+.glass { fill: var(--g-sky); stroke: var(--text-primary); stroke-width: 1.4; }
+.wheel { fill: var(--g-black); stroke: var(--text-primary); stroke-width: 2; }
+.road { stroke: var(--text-primary); stroke-width: 1.4; }

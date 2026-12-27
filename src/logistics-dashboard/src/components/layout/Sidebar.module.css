@@ -1,11 +1,10 @@
 .sidebar {
-  grid-row: 1 / -1;
   background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  width: var(--sidebar-width);
+  width: 290px;
 }
 
 .brand {
@@ -17,30 +16,8 @@
   height: var(--header-height);
 }
 
-.brandIcon {
-  width: 32px;
-  height: 32px;
-  background: linear-gradient(135deg, var(--accent-teal), #00A67E);
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--bg-deep);
-  box-shadow: 0 0 12px var(--accent-teal-glow);
-}
 
-.brandText {
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: -0.3px;
-  color: var(--text-primary);
-}
-
-.brandText span {
-  color: var(--accent-teal);
-}
+.brandText { font-weight: 800; font-size: 21px; font-stretch: 108%; letter-spacing: -0.045em; color: var(--text-primary); text-decoration: none; }
 
 .workspace {
   margin: 12px 12px 0;
@@ -51,9 +28,7 @@
 }
 
 .workspaceLabel {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  font-size: 13px;
   color: var(--text-muted);
   font-weight: 600;
   margin-bottom: 4px;
@@ -78,9 +53,7 @@
 }
 
 .navGroupTitle {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
+  font-size: 13px;
   color: var(--text-muted);
   font-weight: 600;
   padding: 0 20px;
@@ -94,8 +67,8 @@
   padding: 8px 20px;
   color: var(--text-secondary);
   text-decoration: none;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 550;
   transition: all 0.15s;
   position: relative;
 }
@@ -132,12 +105,12 @@
 
 .navBadge {
   margin-left: auto;
-  background: var(--status-danger);
-  color: white;
-  font-size: 10px;
+  background: var(--reorder);
+  color: var(--on-reorder);
+  font-size: 13px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 10px;
+  border-radius: 2px;
   font-family: var(--font-data);
 }
 
@@ -164,7 +137,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--accent-teal);
   flex-shrink: 0;
@@ -176,7 +149,7 @@
 }
 
 .userName {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -185,7 +158,7 @@
 }
 
 .userEmail {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -217,7 +190,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -229,20 +202,12 @@
 
 .connected {
   background: var(--status-success);
-  box-shadow: 0 0 6px var(--status-success);
-  animation: pulse-dot 2s infinite;
 }
 
 .disconnected {
   background: var(--status-danger);
-  box-shadow: 0 0 6px var(--status-danger);
 }
 
-@media (max-width: 1024px) {
-  .sidebar {
-    display: none;
-  }
-}
 
 /* A modal dialog, so the browser supplies the backdrop, Escape and focus trapping. */
 .drawer {
@@ -251,12 +216,10 @@
   max-height: none;
   border: none;
   background: none;
-  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.4);
+  
 }
 
-.drawer::backdrop {
-  background: rgba(0, 0, 0, 0.5);
-}
+.drawer::backdrop { background: var(--shade); }
 
 .drawer .sidebar {
   display: flex;
@@ -281,3 +244,34 @@
   border-color: var(--accent-teal);
   color: var(--accent-teal);
 }
+
+/* The bar on a wide screen. The controls on its right come from Header. */
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  height: var(--header-height);
+  padding: 0 28px;
+  background: var(--bg-surface);
+  border-bottom: 2px solid var(--border-subtle);
+}
+.barNav { display: flex; align-self: stretch; gap: 20px; }
+.barNav .navItem, .more summary { display: flex; align-items: center; gap: 7px; padding: 0; background: none; font-size: 14px; font-weight: 550; color: var(--text-secondary); white-space: nowrap; }
+.barNav .navItem:hover, .more summary:hover { background: none; color: var(--text-primary); }
+.barNav > .navItem .navIcon { display: none; }
+.barNav .active { font-weight: 720; }
+.barNav > .active::before { left: 0; right: 0; top: auto; bottom: -2px; width: auto; height: 6px; background: var(--text-primary); border-radius: 0; }
+.barNav .navBadge { margin: 0; }
+.more { position: relative; display: flex; }
+.more summary { height: 100%; cursor: pointer; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: ''; width: 6px; height: 6px; margin: -3px 2px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.moreList { position: absolute; z-index: 40; left: -14px; top: calc(100% + 1px); min-width: 224px; padding: 8px 0 0; background: var(--bg-card); border: 2px solid var(--border-subtle); }
+.moreList .navItem { height: 38px; padding: 0 14px; gap: 10px; }
+.moreList .navItem:hover { background: var(--bg-elevated); }
+.moreFoot { margin-top: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--border-muted); font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.moreFoot button { margin-top: 6px; border: 0; background: none; color: var(--text-primary); font: 650 13px var(--font-ui); text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 1024px) { .bar { display: none; } }
+@media (max-width: 1240px) { .bar { gap: 20px; } .barNav { gap: 14px; } }

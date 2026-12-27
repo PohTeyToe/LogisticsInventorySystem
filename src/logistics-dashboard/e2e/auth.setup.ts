@@ -1,6 +1,7 @@
 import { test as setup } from '@playwright/test';
 
-const TEST_USER = { email: 'e2e@test.com', password: 'E2eTestPass123' };
+// A new account for every run, because each gets its own sample data and the tests change it.
+const TEST_USER = { email: `e2e-${Date.now()}@test.com`, password: 'E2eTestPass123' };
 const API_URL = 'http://localhost:5081';
 
 setup('authenticate', async ({ page }) => {
@@ -21,10 +22,11 @@ setup('authenticate', async ({ page }) => {
   }
 
   // Store auth in localStorage so the app picks it up
-  await page.goto('http://localhost:5173/login');
+  await page.goto('/login');
   await page.evaluate((token) => {
     localStorage.setItem('auth_token', token.token);
     localStorage.setItem('auth_refresh_token', token.refreshToken);
+    localStorage.setItem('tenantId', String(token.tenantId)); // The API refuses requests that name another tenant.
     localStorage.setItem('auth_user', JSON.stringify({
       email: token.email,
       fullName: token.fullName,

@@ -9,15 +9,12 @@ import { getAuditLogs } from '../api/auditLog';
 import { useToast } from '../hooks/useToastSimple';
 import { isMoment, markUtc } from '../utils/caseConverter';
 import type { AuditLogEntry, AuditAction } from '../types';
+import crud from './CrudPage.module.css';
 import styles from './AuditLog.module.css';
 
 const ENTITY_TYPES = ['All', 'InventoryItem', 'Category', 'Warehouse', 'Supplier', 'PurchaseOrder', 'StockMovement'];
 
-const ACTION_BADGE: Record<AuditAction, string> = {
-  Create: styles.badgeCreate,
-  Update: styles.badgeUpdate,
-  Delete: styles.badgeDelete,
-};
+const STAMP: Record<AuditAction, string> = { Create: styles.create, Update: styles.update, Delete: styles.delete };
 
 interface ChangeDiff {
   Old: unknown;
@@ -39,6 +36,9 @@ function formatValue(field: string, val: unknown): string {
   if (typeof val === 'object') return JSON.stringify(val);
   return String(val);
 }
+
+/** InventoryItem as Inventory item. */
+const spaced = (type: string) => type.replace(/(?!^)([A-Z])/g, (letter) => ` ${letter.toLowerCase()}`);
 
 export default function AuditLog() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
@@ -98,53 +98,35 @@ export default function AuditLog() {
   return (
     <>
       <Header title="Audit Log" />
-      <main className={styles.content}>
-        <div className={styles.toolbar}>
-          <div className={styles.filters}>
-            <div className={styles.filterGroup}>
-              <label className={styles.filterLabel}>Entity Type</label>
-              <select
-                className={styles.filterSelect}
-                value={entityType}
-                onChange={(e) => handleEntityTypeChange(e.target.value)}
-              >
-                {ENTITY_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.filterGroup}>
-              <label className={styles.filterLabel}>From</label>
-              <input
-                type="date"
-                className={styles.filterInput}
-                value={dateFrom}
-                onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
-              />
-            </div>
-            <div className={styles.filterGroup}>
-              <label className={styles.filterLabel}>To</label>
-              <input
-                type="date"
-                className={styles.filterInput}
-                value={dateTo}
-                onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
-              />
-            </div>
+      <main className={crud.content}>
+        <div className={crud.toolbar}>
+          <div className={styles.filter}>
+            <label htmlFor="audit-entity">Entity Type</label>
+            <select id="audit-entity" value={entityType} onChange={(e) => handleEntityTypeChange(e.target.value)}>
+              {ENTITY_TYPES.map((t) => <option key={t} value={t}>{t === 'All' ? 'All' : spaced(t)}</option>)}
+            </select>
+          </div>
+          <div className={styles.filter}>
+            <label htmlFor="audit-from">From</label>
+            <input id="audit-from" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} />
+          </div>
+          <div className={styles.filter}>
+            <label htmlFor="audit-to">To</label>
+            <input id="audit-to" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} />
           </div>
         </div>
 
         <Card title="Activity History" count={totalCount} noPadding>
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+          <div className={crud.tableWrap}>
+            <table className={crud.table}>
               <thead>
                 <tr>
-                  <th style={{ width: 40 }}></th>
+                  <th className={styles.opener}></th>
                   <th>Timestamp</th>
                   <th>Entity Type</th>
-                  <th className={styles.hideMobile}>Entity ID</th>
+                  <th className={crud.hideMobile}>Entity ID</th>
                   <th>Action</th>
-                  <th className={styles.hideMobile}>User</th>
+                  <th className={crud.hideMobile}>User</th>
                 </tr>
               </thead>
               {loading ? (
@@ -152,7 +134,7 @@ export default function AuditLog() {
               ) : (
                 <tbody>
                   {logs.length === 0 && (
-                    <tr><td colSpan={6} className={styles.empty}>No audit logs found</td></tr>
+                    <tr><td colSpan={6} className={crud.empty}>No audit logs found</td></tr>
                   )}
                   {logs.map((log) => {
                     const expanded = expandedRows.has(log.id);
@@ -167,23 +149,24 @@ export default function AuditLog() {
                                 className={styles.expandBtn}
                                 onClick={() => toggleRow(log.id)}
                                 aria-label={expanded ? 'Collapse changes' : 'Expand changes'}
+                                aria-expanded={expanded}
                               >
-                                {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                               </button>
                             )}
                           </td>
-                          <td className={styles.mono}>
+                          <td className={styles.when}>
                             {new Date(log.timestamp).toLocaleString()}
-                            <div className={styles.onlyMobile}>{log.userId || '-'}</div>
+                            <div className={crud.onlyMobile}>{log.userId || '-'}</div>
                           </td>
-                          <td className={styles.primary}>{log.entityType}</td>
-                          <td className={`${styles.mono} ${styles.hideMobile}`}>{log.entityId}</td>
+                          <td className={crud.primary}>{spaced(log.entityType)}</td>
+                          <td className={`${crud.mono} ${crud.hideMobile}`}>{log.entityId}</td>
                           <td>
-                            <span className={`${styles.badge} ${ACTION_BADGE[log.action] || ''}`}>
+                            <span className={`${styles.stamp} ${STAMP[log.action] || ''}`}>
                               {log.action}
                             </span>
                           </td>
-                          <td className={styles.hideMobile}>{log.userId || '-'}</td>
+                          <td className={crud.hideMobile}>{log.userId || '-'}</td>
                         </tr>
                         {expanded && hasChanges && (
                           <tr className={styles.changesRow}>

@@ -17,7 +17,7 @@ vi.mock('../../api/client', () => ({
 
 import Dashboard from '../Dashboard'
 
-const LAYOUT = 'logistics-dashboard-layout-v2'
+const LAYOUT = 'logistics-dashboard-layout-v3'
 const FOUR_ROWS = 161 // Height of the cards in pixels, without the drag handle.
 const FIVE_ROWS = 200
 const SIX_COLUMNS = 632 // The grid is 1280 px wide here, because jsdom has no layout.

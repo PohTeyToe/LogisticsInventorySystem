@@ -109,7 +109,8 @@ describe('In Toronto', () => {
 
   it('the Dashboard shows the local time of a movement', async () => {
     renderPage(<Dashboard />)
-    expect(await screen.findByText(/, 09:30\sPM$/)).toBeInTheDocument()
+    // The movement and the order of that evening, on one roll.
+    expect(await screen.findAllByText(/, 09:30\sPM$/)).toHaveLength(2)
   })
 
   it('the item shows the local day of its moments, and an expiry date as it was entered', async () => {

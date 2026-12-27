@@ -1,0 +1,8 @@
+.bars { list-style: none; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 9px 0 10px; border-bottom: 1px solid var(--border-muted); }
+.bars li:last-child { border-bottom: 0; }
+.name { font-size: 15.5px; font-weight: 680; }
+.value { font-size: 17px; font-weight: 760; text-align: right; }
+.note { grid-column: 1 / -1; font-size: 13px; color: var(--text-secondary); }
+.track { grid-column: 1 / -1; height: 17px; margin-top: 5px; border-bottom: 1.5px solid var(--text-primary); }
+.track i { display: block; height: 100%; min-width: 2px; border: 1.5px solid var(--ink); border-left: 0; border-bottom: 0; background: var(--g-kraft) repeating-linear-gradient(90deg, transparent 0 21px, var(--ink) 21px 22.5px); }

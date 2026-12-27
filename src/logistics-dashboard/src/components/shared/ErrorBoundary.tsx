@@ -1,4 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { PageNotLoaded } from '../../lib/pageNotLoaded';
+import EmptySpot from './EmptySpot';
+import NotLoaded from './NotLoaded';
 import styles from './ErrorBoundary.module.css';
 
 interface Props {
@@ -9,6 +12,8 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  /** The page never arrived, so there is nothing here to try again with. */
+  notLoaded?: boolean;
 }
 
 export default class ErrorBoundary extends Component<Props, State> {
@@ -17,8 +22,8 @@ export default class ErrorBoundary extends Component<Props, State> {
     this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): State {
+    return { hasError: true, notLoaded: error instanceof PageNotLoaded };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -35,19 +40,14 @@ export default class ErrorBoundary extends Component<Props, State> {
   };
 
   render() {
+    if (this.state.hasError && this.state.notLoaded) return <NotLoaded />;
     if (this.state.hasError) {
       return (
         <div className={styles.container}>
-          <div className={styles.icon}>
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-          </div>
+          <div className={styles.icon}><EmptySpot /></div>
           <h2 className={styles.title}>Something went wrong</h2>
           <p className={styles.message}>
-            An unexpected error occurred while rendering this page. Try again, or navigate to a different page.
+            An unexpected error occurred on this page. Try again, or go to another page.
           </p>
           <button className={styles.retryButton} onClick={this.handleRetry}>
             Try again

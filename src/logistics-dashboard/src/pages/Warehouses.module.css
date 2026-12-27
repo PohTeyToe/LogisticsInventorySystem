@@ -1,0 +1,23 @@
+/* Loading bays side by side. The table is laid out as doors, so its roles are written out in the markup. */
+.doors, .doors tbody tr, .doors td { display: block; }
+.doors tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.all { display: inline-flex; align-items: center; gap: 9px; margin-left: 6px; font-size: 14.5px; cursor: pointer; }
+
+.doors tbody tr { padding-bottom: 9px; border: 2px solid var(--border-subtle); background: var(--bg-card); cursor: pointer; }
+.doors tbody tr:hover { background: var(--bg-elevated); }
+.doors .sign { display: flex; align-items: center; min-height: 48px; padding: 4px 4px 4px 12px; }
+.open .sign { background: var(--text-primary); color: var(--bg-card); }
+.open .sign button { color: inherit; }
+.open .sign button:hover { background: var(--bg-card); color: var(--text-primary); }
+.sign label { flex: 1; min-width: 0; margin: 0 6px 0 11px; cursor: pointer; }
+.sign label input { position: absolute; opacity: 0; }
+.sign span { font-size: 17.5px; line-height: 1.1; font-weight: 750; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.sign label:has(input:focus-visible) { outline: 3px solid var(--status-info); outline-offset: 3px; }
+
+/* The door, and behind it how far the building is filled. */
+.doors .gate { display: flex; height: 40px; margin: 5px 12px 7px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); }
+.gate > span { flex: 1; min-width: 0; background: repeating-linear-gradient(var(--g-steel) 0 8px, var(--g-steel-dark) 8px 9.5px); }
+.fill { display: block; height: 100%; border-right: 2px solid var(--ink); background-color: var(--g-kraft); background-image: repeating-linear-gradient(90deg, transparent 0 27px, var(--ink) 27px 28.5px), linear-gradient(transparent 17px, var(--ink) 17px 18.5px, transparent 0); }
+.gate b { display: grid; align-items: center; flex: none; padding: 0 10px; border-left: 2px solid var(--ink); font-size: 16px; font-weight: 760; }
+.note { padding: 0 12px; font-size: 13.5px; line-height: 1.4; color: var(--text-secondary); }
+@media (max-width: 719px) { .doors tbody { grid-template-columns: minmax(0, 1fr); gap: 8px; } .doors tr:not(.open) .note { display: none; } .doors .gate { height: 34px; } }
