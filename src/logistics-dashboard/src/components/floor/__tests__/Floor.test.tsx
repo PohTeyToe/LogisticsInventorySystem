@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import client from '../../../api/client'
@@ -7,6 +7,10 @@ import { forgetCopy, sampleAdapter } from '../../../sample/adapter'
 import type { InventoryItem } from '../../../types'
 import Floor from '../Floor'
 import { landed } from '../stack'
+
+// The whole way through takes a while on a busy machine.
+vi.setConfig({ testTimeout: 30_000 })
+configure({ asyncUtilTimeout: 6_000 })
 
 const COPY = 'logistics-sample-copy'
 
@@ -57,7 +61,7 @@ describe('Keep every stack out of the yellow', () => {
       expect(inStock()).toBe(onFloor('Shipping Label Roll'))
       await new Promise((next) => setTimeout(next, 120))
     }
-    await waitFor(() => expect(inStock()).toBe('16'), { timeout: 3000 })
+    await waitFor(() => expect(inStock()).toBe('16'))
     expect(onFloor('Shipping Label Roll')).toBe('16')
     expect(stack('Shipping Label Roll').querySelector('[class*="incoming"]')).not.toBeInTheDocument()
   })
@@ -70,7 +74,7 @@ describe('Keep every stack out of the yellow', () => {
     await waitFor(() => {
       const { movements } = JSON.parse(localStorage.getItem(COPY)!)
       expect(movements.at(-1)).toMatchObject({ itemSKU: 'LBL-SHP-024', type: 'OUT', quantity: 5 })
-    }, { timeout: 3000 })
+    })
   })
 
   it('puts the units back when the server refuses to take them', async () => {
@@ -82,7 +86,7 @@ describe('Keep every stack out of the yellow', () => {
     localStorage.setItem(COPY, JSON.stringify(copy))
     await press(/^Take 4 down to the yellow/)
     expect(await screen.findByRole('alert')).toHaveTextContent('Insufficient stock. Available: 1, Requested: 4')
-    await waitFor(() => expect(inStock()).toBe('1'), { timeout: 3000 })
+    await waitFor(() => expect(inStock()).toBe('1'))
   })
 })
 

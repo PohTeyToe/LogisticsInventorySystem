@@ -3,7 +3,7 @@ import autoTable from 'jspdf-autotable';
 
 /**
  * Exports tabular data as a downloadable PDF file with a title, timestamp, and styled table.
- * Uses the app's dark theme color scheme.
+ * It is always light, whatever theme the app has.
  */
 export function exportTableToPdf(
   title: string,
@@ -13,27 +13,26 @@ export function exportTableToPdf(
 ): void {
   const doc = new jsPDF();
 
-  // Colors matching theme.css
-  const bgDeep = '#0A0E14';
-  const bgCard = '#161B22';
-  const bgElevated = '#1C2128';
-  const accentTeal = '#00D4AA';
-  const textPrimary = '#E6EDF3';
-  const textSecondary = '#8B949E';
-  const borderMuted = '#21262D';
+  // Ink on white, so that it prints well. The heading has the yellow of the app.
+  const paper = '#FFFFFF';
+  const shade = '#F3F5F2';
+  const yellow = '#FFC60A';
+  const ink = '#17181A';
+  const soft = '#474B4C';
+  const rule = '#D6DAD5';
 
   // Background
-  doc.setFillColor(bgDeep);
+  doc.setFillColor(paper);
   doc.rect(0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), 'F');
 
   // Title
-  doc.setTextColor(accentTeal);
+  doc.setTextColor(ink);
   doc.setFontSize(18);
   doc.setFont('helvetica', 'bold');
   doc.text(title, 14, 20);
 
   // Timestamp
-  doc.setTextColor(textSecondary);
+  doc.setTextColor(soft);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 28);
@@ -45,35 +44,35 @@ export function exportTableToPdf(
     body: rows,
     theme: 'grid',
     styles: {
-      fillColor: bgCard,
-      textColor: textPrimary,
-      lineColor: borderMuted,
+      fillColor: paper,
+      textColor: ink,
+      lineColor: rule,
       lineWidth: 0.25,
       fontSize: 9,
       cellPadding: 4,
       font: 'helvetica',
     },
     headStyles: {
-      fillColor: bgElevated,
-      textColor: accentTeal,
+      fillColor: yellow,
+      textColor: ink,
       fontStyle: 'bold',
       fontSize: 8,
       halign: 'left',
     },
     alternateRowStyles: {
-      fillColor: bgDeep,
+      fillColor: shade,
     },
     willDrawPage: (data) => {
       // Fill new pages before their rows are drawn, or the fill would cover them.
       if (data.pageNumber > 1) {
-        doc.setFillColor(bgDeep);
+        doc.setFillColor(paper);
         doc.rect(0, 0, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight(), 'F');
       }
     },
     didDrawPage: (data) => {
       // Footer
       const pageHeight = doc.internal.pageSize.getHeight();
-      doc.setTextColor(textSecondary);
+      doc.setTextColor(soft);
       doc.setFontSize(8);
       doc.text(
         `Page ${data.pageNumber}`,

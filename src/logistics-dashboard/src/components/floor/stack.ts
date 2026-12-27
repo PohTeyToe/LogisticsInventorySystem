@@ -38,7 +38,7 @@ export function drawStack(sku: string, quantity: number, reorderLevel: number, w
   const perUnit = reorderLevel > 0 ? line / reorderLevel : (line * 2) / Math.max(quantity, 1);
   const pieceHeight = reorderLevel > 0 ? units * perUnit : line / 3;
   const height = Math.min(reorderLevel > 0 ? quantity * perUnit : quantity > 0 ? line * 2 : 0, limit);
-  const pieces = Math.ceil(height / pieceHeight - 0.001);
+  const pieces = height > 0 ? Math.ceil(height / pieceHeight - 0.001) : 0;
   const draw = drawingOf(sku);
   let svg = '';
   for (let i = 0; i < pieces; i++) {

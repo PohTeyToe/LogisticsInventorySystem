@@ -21,7 +21,10 @@ vi.mock('../../api/client', () => {
     if (server.writeError) throw server.writeError
     return { data: {} }
   }
-  const get = async () => {
+  const get = async (url: string) => {
+    // The goods that the page shows with its list. Only reads of the list matter here.
+    if (url === '/api/inventory') return { data: { items: [], totalCount: 0, page: 1, pageSize: 100, totalPages: 0 } }
+    if (url === '/api/purchaseorder') return { data: [] }
     server.reads++
     return { data: server.rows }
   }
