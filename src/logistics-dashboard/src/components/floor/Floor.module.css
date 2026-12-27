@@ -50,7 +50,7 @@
   .head { position: static; max-width: none; padding: 14px 18px 4px; }
   .head h2 { font-size: clamp(33px, 9.6vw, 52px); }
   .head p { margin-top: 8px; font-size: 15px; line-height: 1.35; }
-  .sort { flex-wrap: nowrap; justify-content: space-between; gap: 8px; margin-top: 4px; white-space: nowrap; }
+  .sort { margin-top: 4px; }
   .sort button { min-height: 38px; }
   .scene { position: relative; inset: auto; height: clamp(330px, 43svh, 440px); }
   .search { flex: 1 1 100%; }
@@ -58,3 +58,4 @@
   .label { position: relative; right: auto; top: auto; padding-bottom: 24px; background: var(--reorder); }
 }
 @media (min-width: 720px) and (max-width: 1100px) { .scene { height: 560px; } .head h2 { max-width: none; } }
+@media (max-width: 719px) { .sort { flex-wrap: nowrap; justify-content: space-between; gap: 8px; white-space: nowrap; } }

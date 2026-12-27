@@ -17,15 +17,17 @@ interface SceneProps {
   onSelect?: (id: number) => void;
   /** The stack is being pulled to this many units. */
   onPull?: (id: number, quantity: number) => void;
-  onRelease?: (id: number) => void;
+  /** Let go at this many units. */
+  onRelease?: (id: number, quantity: number) => void;
   /** Tells how many units a stack shows while its pieces come and go one by one. */
   onCount?: (id: number, quantity: number) => void;
   /** The whole stack is picked up to be carried away, instead of pulled up and down. */
   onLift?: (id: number, e: PointerEvent) => void;
   /** Products that are not drawn, because they are far from the yellow. */
   rest?: { count: number; onOpen: () => void };
-  /** Room to leave above the tallest stack, and under the label on the right. */
+  /** Room to leave above the tallest stack, under the heading on the left and under the label on the right. */
   headroom?: number;
+  title?: { share: number; height: number };
   label?: { width: number; height: number };
   /** A phone: wide stacks with upright names, in a row that is swiped. */
   narrow?: boolean;
@@ -36,7 +38,7 @@ const COUNT = 26;
 const REST = 148;
 
 type Sizes = { names: number; caption: number; map: number; pad: number; tail: number; least: number };
-const WIDE: Sizes = { names: 118, caption: 26, map: 0, pad: 28, tail: 118, least: 26 };
+const WIDE: Sizes = { names: 118, caption: 26, map: 0, pad: 28, tail: 116, least: 25 };
 const NARROW: Sizes = { names: 46, caption: 24, map: 44, pad: 14, tail: 70, least: 58 };
 
 /** Pieces in the air. They live outside React: each is there for a moment and nothing depends on it. */
@@ -167,7 +169,14 @@ const Stack = memo(function Stack({
   const low = isLow({ quantity: shown, reorderLevel: item.reorderLevel });
   const incoming = levels(item.incoming, item.reorderLevel) * line;
 
+  // What was asked for last. Keys can repeat faster than the page is drawn, and the pause after them ends later than it.
+  const latest = useRef(item.quantity);
+  const release = useRef(onRelease);
+  useLayoutEffect(() => { latest.current = item.quantity; }, [item.quantity]);
+  useLayoutEffect(() => { release.current = onRelease; });
+  const typed = useRef(0);
   const pull = useRef<{ y: number; quantity: number } | null>(null);
+  const letGo = () => { if (pull.current) { pull.current = null; release.current?.(item.id, latest.current); } };
   const grab = (e: PointerEvent) => {
     if (e.button !== 0) return;
     if (onLift) { onLift(item.id, e); return; }
@@ -177,12 +186,9 @@ const Stack = memo(function Stack({
   const drag = (e: PointerEvent) => {
     if (!pull.current) return;
     const perPixel = Math.max(item.reorderLevel, 1) / line;
-    onPull?.(item.id, Math.max(0, Math.round(pull.current.quantity - (e.clientY - pull.current.y) * perPixel)));
+    latest.current = Math.max(0, Math.round(pull.current.quantity - (e.clientY - pull.current.y) * perPixel));
+    onPull?.(item.id, latest.current);
   };
-  const letGo = () => { if (pull.current) { pull.current = null; onRelease?.(item.id); } };
-  const typed = useRef(0);
-  const latest = useRef(item.quantity); // Keys can repeat faster than the page is drawn.
-  useLayoutEffect(() => { latest.current = item.quantity; }, [item.quantity]);
   const press = (e: KeyboardEvent) => {
     const step = unitsPerPiece(item.sku, item.reorderLevel, width, line);
     const by = { ArrowDown: -1, ArrowLeft: -1, ArrowUp: 1, ArrowRight: 1, PageDown: -step * 3, PageUp: step * 3, Home: -item.quantity }[e.key];
@@ -191,13 +197,13 @@ const Stack = memo(function Stack({
     latest.current = Math.max(0, latest.current + by);
     onPull?.(item.id, latest.current);
     clearTimeout(typed.current);
-    typed.current = window.setTimeout(() => onRelease?.(item.id), 700);
+    typed.current = window.setTimeout(() => release.current?.(item.id, latest.current), 700);
   };
 
   const gripTop = Math.max(floor - drawn.height, 44);
   return (
     <div
-      className={`${styles.stack} ${selected ? styles.selected : ''} ${low ? styles.low : ''} ${narrow ? styles.upright : ''}`}
+      className={`${styles.stack} ${selected ? styles.selected : ''} ${low ? styles.low : ''} ${narrow ? styles.upright : ''} ${width < 31 ? styles.tight : ''}`}
       style={{ transform: `translateX(${x}px)`, width, zIndex: dragging ? 6 : selected ? 3 : undefined }}
       data-stack={item.id}
     >
@@ -282,7 +288,7 @@ function FloorMap({ items, places, full, view, scroller }: {
 
 /** Products as stacks on one floor. All stacks share one scale: how often the stock covers the reorder level. */
 export default function Scene({
-  items, groups, present, selectedId, draggingId, onSelect, onPull, onRelease, onCount, onLift, rest, headroom = 150, label, narrow = false,
+  items, groups, present, selectedId, draggingId, onSelect, onPull, onRelease, onCount, onLift, rest, headroom = 150, title, label, narrow = false,
 }: SceneProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -331,14 +337,17 @@ export default function Scene({
   const line = useMemo(() => {
     if (narrow) return Math.max(34, Math.min(84, floor / 3.3));
     const highest = (list: SceneItem[], orders: number) => Math.max(3.4, ...list.map((i) => levels(i.quantity + i.incoming * orders, i.reorderLevel)));
-    const under = label ? scale.items.filter((i) => (places.get(i.id) ?? 0) + width > size.width - label.width - 40) : [];
+    const at = (i: SceneItem) => places.get(i.id) ?? 0;
+    const left = title ? scale.items.filter((i) => at(i) + width / 2 < size.width * title.share) : [];
+    const under = label ? scale.items.filter((i) => at(i) + width > size.width - label.width - 40) : [];
     return Math.max(24, Math.min(
       84,
       (floor - headroom) / highest(scale.items, 0),
       (floor - 12) / highest(scale.items, 1),
+      title && left.length ? (floor - title.height) / highest(left, 1) : Infinity,
       label && under.length ? (floor - label.height) / highest(under, 1) : Infinity,
     ));
-  }, [narrow, floor, headroom, label, scale, places, width, size.width]);
+  }, [narrow, floor, headroom, title, label, scale, places, width, size.width]);
 
   const neighbours = useRef({ places, onSelect });
   useLayoutEffect(() => { neighbours.current = { places, onSelect }; });

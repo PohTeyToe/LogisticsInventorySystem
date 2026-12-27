@@ -7,8 +7,8 @@ test.describe('Without the server', () => {
 
   test('the floor fills up while the server sleeps, and the visitor can start in the browser', async ({ page }) => {
     let awake = false;
-    await page.route('**/api/**', (route) => (awake ? route.fulfill({ status: 200, body: '{}' }) : route.abort()));
-    await page.route('**/hubs/**', (route) => route.abort());
+    await page.route(/:\d+\/api\//, (route) => (awake ? route.fulfill({ status: 200, body: '{}' }) : route.abort()));
+    await page.route(/:\d+\/hubs\//, (route) => route.abort());
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Waking up the demo server' })).toBeVisible();
     await expect(page.locator('[data-stack]').first()).toBeAttached();

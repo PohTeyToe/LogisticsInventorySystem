@@ -65,7 +65,7 @@ describe('the order on the floor', () => {
   const some = [product(1, 40), product(2, 4), product(3, 18), product(4, 10), product(5, 25)]
 
   it('begins with the yellow on a phone and ends with it on a wide screen', () => {
-    expect(arrange(some, 'lowest', true)).toEqual([{ name: 'In the yellow', ids: [2, 4] }, { name: 'Closest to it first', ids: [3, 5, 1] }])
+    expect(arrange(some, 'lowest', true)).toEqual([{ name: 'In the yellow', ids: [2, 4] }, { name: 'Above it', ids: [3, 5, 1] }])
     expect(arrange(some, 'lowest', false).flatMap((g) => g.ids)).toEqual([1, 5, 3, 4, 2])
   })
 

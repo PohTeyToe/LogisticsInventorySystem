@@ -21,7 +21,7 @@ const UNCONFIRMED = 'No answer from the server. Check the purchase orders before
 function useInSight<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
-    const timer = setTimeout(() => ref.current?.scrollIntoView?.({ block: 'nearest', behavior: wantsStillness() ? 'instant' : 'smooth' }), 650);
+    const timer = setTimeout(() => ref.current?.scrollIntoView?.({ block: 'nearest', behavior: wantsStillness() ? 'instant' : 'smooth' }), 850);
     return () => clearTimeout(timer);
   }, []);
   return ref;

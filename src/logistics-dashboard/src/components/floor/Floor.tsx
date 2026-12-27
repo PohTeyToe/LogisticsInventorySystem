@@ -15,10 +15,14 @@ import { isLow, levels } from './stack';
 import { useFloorStock } from './useFloorStock';
 import styles from './Floor.module.css';
 
-const ARRANGEMENTS: [Arrangement, string][] = [['lowest', 'Lowest first'], ['warehouse', 'Warehouse'], ['category', 'Category']];
+const ARRANGEMENTS: [Arrangement, string][] = [['lowest', 'Stock level'], ['warehouse', 'Warehouse'], ['category', 'Category']];
 const EVERYTHING = { search: '', warehouse: '', category: '' };
 /** What the label on the right takes at most, with an order printed under it. */
-const LABEL = { width: 372, height: 336 };
+const LABEL = { width: 372, height: 360 };
+
+/** What the heading on the left takes, with and without the filters. */
+const TITLE = { share: 0.4, height: 244 };
+const CROWDED_TITLE = { share: 0.4, height: 292 };
 
 const inWords = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
 
@@ -80,9 +84,9 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
 
   const save = (item: InventoryItem, by: number) => { onChange?.(); void change(item, by); };
   // Letting go of a stack saves the difference as one movement.
-  const release = (id: number) => {
+  const release = (id: number, quantity: number) => {
     const item = items?.find((i) => i.id === id);
-    if (item && pulled?.id === id) save(item, pulled.quantity - item.quantity);
+    if (item) save(item, quantity - item.quantity);
     setPulled(undefined);
   };
   const pick = (id: number) => { setPicked(id); setCounted(undefined); };
@@ -138,7 +142,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
           items={shown} groups={groups} rest={block} narrow={narrow}
           selectedId={chosen?.id} draggingId={pulled?.id}
           onSelect={pick} onPull={(id, units) => setPulled({ id, quantity: units })} onRelease={release} onCount={count}
-          headroom={stacked ? 30 : crowded ? 214 : 168} label={stacked ? undefined : LABEL}
+          headroom={stacked ? 30 : 168} label={stacked ? undefined : LABEL} title={stacked ? undefined : crowded ? CROWDED_TITLE : TITLE}
         />
       </div>
       {chosen && items && (

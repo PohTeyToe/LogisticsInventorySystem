@@ -11,7 +11,7 @@
 .pass h1 { font-size: 35px; line-height: 1; font-weight: 810; font-stretch: 106%; letter-spacing: -0.045em; }
 .text { margin: 9px 0 20px; font-size: 15.5px; line-height: 1.4; color: var(--ink-soft); }
 .foot { display: grid; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--ink); font-size: 14.5px; line-height: 1.45; }
-.foot a { font-weight: 700; text-underline-offset: 3px; }
+.foot a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
 
 .submit, .guest { width: 100%; min-height: 48px; border: 2px solid var(--ink); border-radius: 3px; background: var(--ink); color: var(--paper); font: 720 16px var(--font-ui); cursor: pointer; }
 .submit:hover { background: var(--ink-soft); }

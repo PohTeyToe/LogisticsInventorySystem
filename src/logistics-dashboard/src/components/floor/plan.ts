@@ -51,7 +51,7 @@ export function arrange(items: SceneItem[], by: Arrangement, narrow: boolean): F
   if (by === 'lowest') {
     const groups = [
       { name: 'In the yellow', ids: tight.filter(isLow).map((i) => i.id) },
-      { name: 'Closest to it first', ids: tight.filter((i) => !isLow(i)).map((i) => i.id) },
+      { name: 'Above it', ids: tight.filter((i) => !isLow(i)).map((i) => i.id) },
     ].filter((g) => g.ids.length > 0);
     return narrow ? groups : groups.map((g) => ({ ...g, ids: g.ids.reverse() })).reverse();
   }
