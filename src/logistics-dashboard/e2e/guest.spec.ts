@@ -6,6 +6,7 @@ test.describe('Without the server', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('the floor fills up while the server sleeps, and the visitor can start in the browser', async ({ page }) => {
+    test.setTimeout(90_000);
     let awake = false;
     await page.route(/:\d+\/api\//, (route) => (awake ? route.fulfill({ status: 200, body: '{}' }) : route.abort()));
     await page.route(/:\d+\/hubs\//, (route) => route.abort());

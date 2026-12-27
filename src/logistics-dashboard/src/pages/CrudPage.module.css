@@ -13,6 +13,7 @@
 
 /* A list that failed to load or refresh */
 .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding: 11px 12px 11px 16px; border: 2px solid var(--status-danger); border-radius: 4px; background: var(--bg-card); color: var(--text-primary); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.notice.info { border-color: var(--border-subtle); }
 .noticeBelow { margin-top: 18px; }
 .refreshing { font-size: 14px; color: var(--text-secondary); }
 .toolbar + .refreshing:empty, .notice + .refreshing:empty { display: none; }

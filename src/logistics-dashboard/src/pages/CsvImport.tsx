@@ -81,7 +81,7 @@ export default function CsvImport() {
     <>
       <Header title="CSV Import" />
       <main className={styles.content}>
-        {SAMPLE && <div className={styles.notice} role="note">{NEEDS_SERVER} This page answers from saved sample data in this browser.</div>}
+        {SAMPLE && <div className={`${styles.notice} ${styles.info}`} role="note">{NEEDS_SERVER} This page answers from saved sample data in this browser.</div>}
         <Card title="Import Inventory Data">
           <div
             className={`${drop.area} ${over ? drop.over : ''}`}
