@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { Plus, Trash2, Edit3, Download, Search, BarChart3 } from 'lucide-react';
+import { Plus, Trash2, Edit3, Download, BarChart3 } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import Button from '../components/shared/Button';
@@ -9,6 +9,8 @@ import Modal from '../components/shared/Modal';
 import FormField from '../components/shared/FormField';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ToastContainer from '../components/shared/ToastContainer';
+import SearchBox from '../components/shared/SearchBox';
+import SortHead from '../components/shared/SortHead';
 import Pagination from '../components/shared/Pagination';
 import BulkActionBar from '../components/shared/BulkActionBar';
 import ConfirmDialog from '../components/shared/ConfirmDialog';
@@ -22,9 +24,13 @@ import { useBulkSelect } from '../hooks/useBulkSelect';
 import { useBulkDelete } from '../hooks/useBulkDelete';
 import { useTableSort } from '../hooks/useTableSort';
 import { usePagination } from '../hooks/usePagination';
-import type { Supplier, SupplierPerformance } from '../types';
+import { usePurchaseOrdersList } from '../hooks/queries/usePurchaseOrderQueries';
+import { isOpen } from '../components/floor/orders';
+import type { PurchaseOrderItem, Supplier, SupplierPerformance } from '../types';
 import { formatCurrency } from '../hooks/useSettings';
+import Truck from '../components/suppliers/Truck';
 import styles from './CrudPage.module.css';
+import truck from './Suppliers.module.css';
 
 type SortKey = 'name' | 'contactEmail' | 'phone';
 
@@ -52,6 +58,13 @@ export default function Suppliers() {
   const [perfLoading, setPerfLoading] = useState(false);
 
   const queryClient = useQueryClient();
+  const { data: orders } = usePurchaseOrdersList();
+  // What is in the orders that have not arrived.
+  const loads = useMemo(() => {
+    const bySupplier = new Map<string, PurchaseOrderItem[]>();
+    for (const o of orders ?? []) if (isOpen(o)) bySupplier.set(o.supplierName, [...(bySupplier.get(o.supplierName) ?? []), ...(o.items ?? [])]);
+    return bySupplier;
+  }, [orders]);
   const list = useSuppliersList();
   const { data: items = [], isLoading: loading } = list;
   const createMutation = useCreateSupplier();
@@ -84,7 +97,7 @@ export default function Suppliers() {
     );
   }, [items, search]);
 
-  const { sortedItems, toggleSort, getSortIndicator } = useTableSort<Supplier, SortKey>(filtered, accessor);
+  const { sortedItems, sortState, toggleSort } = useTableSort<Supplier, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
 
   // Bulk select
@@ -150,20 +163,10 @@ export default function Suppliers() {
       <Header title="Suppliers" />
       <main className={styles.content}>
         <div className={styles.toolbar}>
-          <div className={styles.searchWrap}>
-            <Search size={14} className={styles.searchIcon} />
-            <input
-              className={styles.searchInput}
-              placeholder="Search suppliers..."
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            />
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="ghost" size="sm" onClick={handleExport}>
-              <Download size={14} /> Export
-            </Button>
-            <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={14} /> Add Supplier</Button>
+          <SearchBox placeholder="Search suppliers..." value={search} onChange={(value) => { setSearch(value); setPage(1); }} />
+          <div className={styles.toolbarEnd}>
+            <Button size="md" onClick={handleExport}><Download size={16} aria-hidden="true" /> Export</Button>
+            <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={16} aria-hidden="true" /> Add Supplier</Button>
           </div>
         </div>
 
@@ -192,19 +195,20 @@ export default function Suppliers() {
                     onChange={() => bulk.toggleSelectAll(paginatedItems.map((i) => i.id))}
                   />
                 </th>
-                <th className={styles.sortable} onClick={() => toggleSort('name')}>Name{getSortIndicator('name')}</th>
-                <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('contactEmail')}>Email{getSortIndicator('contactEmail')}</th>
-                <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('phone')}>Phone{getSortIndicator('phone')}</th>
+                <th className={styles.hideMobile}>On the way</th>
+                <SortHead by="name" state={sortState} onToggle={toggleSort}>Name</SortHead>
+                <SortHead by="contactEmail" state={sortState} onToggle={toggleSort} className={styles.hideMobile}>Email</SortHead>
+                <SortHead by="phone" state={sortState} onToggle={toggleSort} className={styles.hideMobile}>Phone</SortHead>
                 <th className={styles.hideMobile}>Address</th>
                 <th></th>
               </tr>
             </thead>
             {loading ? (
-              <SkeletonTable rows={5} cols={6} />
+              <SkeletonTable rows={5} cols={7} />
             ) : (
             <tbody>
               {paginatedItems.length === 0 && (
-                <tr><td colSpan={6} className={styles.empty}>No suppliers found</td></tr>
+                <tr><td colSpan={7} className={styles.empty}>{list.data ? 'No suppliers found' : 'Suppliers not loaded'}</td></tr>
               )}
               {paginatedItems.map((item) => (
                 <tr key={item.id} className={bulk.isSelected(item.id) ? styles.rowSelected : ''}>
@@ -212,22 +216,26 @@ export default function Suppliers() {
                     <input
                       type="checkbox"
                       className={styles.checkbox}
+                      aria-label={`Select ${item.name}`}
                       checked={bulk.isSelected(item.id)}
                       onChange={() => bulk.toggleSelect(item.id)}
                     />
                   </td>
-                  <td className={`${styles.primary} ${styles.wrapMobile}`}>
-                    {item.name}
+                  <td className={`${truck.cell} ${styles.hideMobile}`}><Truck load={loads.get(item.name) ?? []} /></td>
+                  <td>
+                    <div className={styles.onlyMobile}><Truck load={loads.get(item.name) ?? []} /></div>
+                    <span className={styles.primary}>{item.name}</span>
                     <div className={`${styles.subMobile} ${styles.onlyMobile}`}>{item.contactEmail}</div>
+                    <div className={styles.subMobile}>{item.activeOrderCount ? `${item.activeOrderCount} open ${item.activeOrderCount === 1 ? 'order' : 'orders'}` : 'No open orders'}</div>
                   </td>
                   <td className={styles.hideMobile}>{item.contactEmail || '-'}</td>
                   <td className={`${styles.mono} ${styles.hideMobile}`}>{item.phone || '-'}</td>
                   <td className={styles.hideMobile}>{item.address || '-'}</td>
                   <td>
                     <div className={styles.actions}>
-                      <button className={styles.actionBtn} title="Performance" onClick={() => openPerformance(item)}><BarChart3 size={14} /></button>
-                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={14} /></button>
-                      <button className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={14} /></button>
+                      <button className={styles.actionBtn} title="Performance" onClick={() => openPerformance(item)}><BarChart3 size={16} /></button>
+                      <button className={styles.actionBtn} aria-label={`Edit ${item.name}`} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={16} /></button>
+                      <button className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={16} /></button>
                     </div>
                   </td>
                 </tr>
@@ -271,40 +279,19 @@ export default function Suppliers() {
           {...bulkDelete.dialog}
         />
         <Modal
-          title={`Performance — ${perfSupplier?.name ?? ''}`}
+          title={`${perfSupplier?.name ?? ''}: Performance`}
           open={!!perfSupplier}
           onClose={() => setPerfSupplier(null)}
         >
-          {perfLoading ? (
-            <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)', fontSize: 13 }}>Loading metrics...</div>
-          ) : perfData ? (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: 'var(--text-primary)' }}>{perfData.totalOrders}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Total Orders</div>
-              </div>
-              <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: 'var(--status-success)' }}>{perfData.completedOrders}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Completed</div>
-              </div>
-              <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: perfData.onTimeDeliveryRate === null ? 'var(--text-muted)' : perfData.onTimeDeliveryRate >= 80 ? 'var(--status-success)' : perfData.onTimeDeliveryRate >= 50 ? 'var(--amber)' : 'var(--status-danger)' }}>
-                  {perfData.onTimeDeliveryRate === null ? '—' : `${perfData.onTimeDeliveryRate}%`}
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>On-Time Rate</div>
-              </div>
-              <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: 'var(--text-primary)' }}>{perfData.averageLeadTimeDays === null ? '—' : `${perfData.averageLeadTimeDays} days`}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Avg Lead Time</div>
-              </div>
-              <div style={{ gridColumn: '1 / -1', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--font-data)', fontSize: 24, fontWeight: 700, color: 'var(--accent-teal)' }}>
-                  {formatCurrency(perfData.totalSpend, 2)}
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Total Spend</div>
-              </div>
-            </div>
-          ) : null}
+          {perfLoading ? <p className={truck.wait}>Loading metrics...</p> : perfData && (
+            <dl className={truck.figures}>
+              <div><dt>Total Orders</dt><dd>{perfData.totalOrders}</dd></div>
+              <div><dt>Completed</dt><dd>{perfData.completedOrders}</dd></div>
+              <div><dt>On-Time Rate</dt><dd>{perfData.onTimeDeliveryRate === null ? '—' : `${perfData.onTimeDeliveryRate}%`}</dd></div>
+              <div><dt>Avg Lead Time</dt><dd>{perfData.averageLeadTimeDays === null ? '—' : `${perfData.averageLeadTimeDays} days`}</dd></div>
+              <div><dt>Total Spend</dt><dd>{formatCurrency(perfData.totalSpend, 2)}</dd></div>
+            </dl>
+          )}
         </Modal>
         <ToastContainer toasts={toasts} dismiss={dismiss} />
       </main>

@@ -1,0 +1,5 @@
+.cell { width: 52%; }
+.shelf { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 9px; min-height: 44px; padding: 4px 10px 0; border-bottom: 4px solid var(--g-kraft-dark); }
+.shelf svg { max-height: 38px; }
+.shelf b { padding-bottom: 6px; font-size: 14px; color: var(--text-primary); }
+.count { font-size: 21px !important; font-weight: 760; color: var(--text-primary) !important; }

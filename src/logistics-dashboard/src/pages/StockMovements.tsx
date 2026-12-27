@@ -1,18 +1,19 @@
 import { useState, useMemo } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import Header from '../components/layout/Header';
 import Card from '../components/shared/Card';
 import Button from '../components/shared/Button';
-import StatusBadge from '../components/shared/StatusBadge';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ToastContainer from '../components/shared/ToastContainer';
+import Roll from '../components/dashboard/Roll';
+import SearchBox from '../components/shared/SearchBox';
+import SortBy from '../components/shared/SortBy';
 import Pagination from '../components/shared/Pagination';
 import ListNotice from '../components/shared/ListNotice';
 import ExportDropdown from '../components/shared/ExportDropdown';
 import CreateMovementModal from '../components/stock-movements/CreateMovementModal';
 import { checkedList } from '../hooks/queries/stockWrites';
 import { useStockMovementsList, stockMovementKeys } from '../hooks/queries/useStockMovementQueries';
-import { movementQuantity, movementTime } from '../utils/movement';
 import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
 import { useToast } from '../hooks/useToastSimple';
@@ -26,6 +27,12 @@ const allTypes: (StockMovementType | 'All')[] = ['All', 'IN', 'OUT', 'ADJUSTMENT
 const NO_MOVEMENTS: StockMovement[] = [];
 
 type SortKey = 'timestamp' | 'type' | 'quantity';
+
+const SORTS: { key: SortKey; label: string; up: string; down: string }[] = [
+  { key: 'timestamp', label: 'Time', up: 'oldest first', down: 'newest first' },
+  { key: 'quantity', label: 'Quantity', up: 'lowest first', down: 'highest first' },
+  { key: 'type', label: 'Type', up: 'A to Z', down: 'Z to A' },
+];
 
 const accessor = (item: StockMovement, key: SortKey) => {
   switch (key) {
@@ -59,7 +66,7 @@ export default function StockMovements() {
     );
   }, [movements, search]);
 
-  const { sortedItems, toggleSort, getSortIndicator } = useTableSort<StockMovement, SortKey>(filtered, accessor);
+  const { sortedItems, sortState, setSort } = useTableSort<StockMovement, SortKey>(filtered, accessor);
   const { paginatedItems, page, pageSize, totalPages, setPage, setPageSize, startIndex, endIndex, totalItems } = usePagination(sortedItems);
 
   const exportHeaders = ['Timestamp', 'Item', 'SKU', 'Type', 'Quantity', 'Reason'];
@@ -85,29 +92,18 @@ export default function StockMovements() {
       <Header title="Stock Movements" />
       <main className={styles.content}>
         <div className={styles.toolbar}>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1 }}>
-            <div className={styles.filterRow} style={{ margin: 0 }}>
-              {allTypes.map((t) => (
-                <button key={t} className={`${styles.filterBtn} ${filter === t ? styles.filterActive : ''}`} onClick={() => setFilter(t)}>
-                  {t}
-                </button>
-              ))}
-            </div>
-            <div className={styles.searchWrap}>
-              <Search size={14} className={styles.searchIcon} />
-              <input
-                className={styles.searchInput}
-                placeholder="Search movements..."
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              />
-            </div>
+          <div className={styles.filterRow} role="group" aria-label="Type">
+            {allTypes.map((t) => (
+              <button key={t} type="button" aria-pressed={filter === t} className={styles.filterBtn} onClick={() => { setFilter(t); setPage(1); }}>{t}</button>
+            ))}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="primary" size="sm" onClick={() => setModalOpen(true)}>
-              <Plus size={14} /> Record Movement
-            </Button>
+          <SearchBox placeholder="Search movements..." value={search} onChange={(value) => { setSearch(value); setPage(1); }} />
+          <SortBy state={sortState} onChange={setSort} options={SORTS} />
+          <div className={styles.toolbarEnd}>
             <ExportDropdown onExportCsv={handleExportCsv} onExportPdf={handleExportPdf} disabled={!list.data} />
+            <Button variant="primary" size="md" onClick={() => setModalOpen(true)}>
+              <Plus size={16} aria-hidden="true" /> Record Movement
+            </Button>
           </div>
         </div>
 
@@ -119,52 +115,13 @@ export default function StockMovements() {
           actions={<span role="status" className={styles.refreshing}>{list.isRefetching && 'Refreshing. May be out of date.'}</span>}
           noPadding
         >
-          <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th className={`${styles.sortable} ${styles.hideMobile}`} onClick={() => toggleSort('timestamp')}>Timestamp{getSortIndicator('timestamp')}</th>
-                <th>Item</th>
-                <th className={styles.hideMobile}>SKU</th>
-                <th className={styles.sortable} onClick={() => toggleSort('type')}>Type{getSortIndicator('type')}</th>
-                <th className={styles.sortable} onClick={() => toggleSort('quantity')}>Qty{getSortIndicator('quantity')}</th>
-                <th className={styles.hideMobile}>Reason</th>
-              </tr>
-            </thead>
-            {list.isLoading ? (
-              <SkeletonTable rows={8} cols={6} />
-            ) : (
-            <tbody>
-              {paginatedItems.length === 0 && (
-                <tr><td colSpan={6} className={styles.empty}>{emptyText}</td></tr>
-              )}
-              {paginatedItems.map((m) => (
-                <tr key={m.id}>
-                  <td className={`${styles.mono} ${styles.hideMobile}`}>{new Date(m.timestamp).toLocaleString()}</td>
-                  <td className={`${styles.primary} ${styles.wrapMobile}`}>
-                    {m.itemName}
-                    <div className={`${styles.subMobile} ${styles.onlyMobile}`}>{movementTime(m.timestamp)}</div>
-                  </td>
-                  <td className={`${styles.mono} ${styles.hideMobile}`}>{m.itemSku}</td>
-                  <td>
-                    <StatusBadge variant={m.type === 'IN' ? 'in' : m.type === 'OUT' ? 'out' : 'adjustment'}>
-                      {m.type}
-                    </StatusBadge>
-                  </td>
-                  <td className={styles.mono}>{movementQuantity(m)}</td>
-                  <td className={styles.hideMobile}>{m.reason || '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-            )}
-          </table>
-          </div>
-          <Pagination
-            page={page} totalPages={totalPages} pageSize={pageSize}
-            totalItems={totalItems} startIndex={startIndex} endIndex={endIndex}
-            onPageChange={setPage} onPageSizeChange={setPageSize}
-          />
+          {list.isLoading ? <SkeletonTable rows={8} cols={3} standalone /> : <Roll movements={paginatedItems} asGiven empty={emptyText} />}
         </Card>
+        <Pagination
+          page={page} totalPages={totalPages} pageSize={pageSize}
+          totalItems={totalItems} startIndex={startIndex} endIndex={endIndex}
+          onPageChange={setPage} onPageSizeChange={setPageSize}
+        />
         <CreateMovementModal
           open={modalOpen}
           onClose={() => setModalOpen(false)}

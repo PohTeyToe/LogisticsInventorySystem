@@ -1,7 +1,8 @@
 import type { InventoryItem, PurchaseOrder, PurchaseOrderStatus, Supplier } from '../../types';
 
 export const STEPS: PurchaseOrderStatus[] = ['Pending', 'Approved', 'Shipped', 'Delivered'];
-const isOpen = (order: PurchaseOrder) => order.status !== 'Delivered' && order.status !== 'Cancelled';
+/** Not delivered yet, and still coming. */
+export const isOpen = (order: PurchaseOrder) => order.status !== 'Delivered' && order.status !== 'Cancelled';
 
 /** Orders that will bring this product, the next one to arrive first. */
 export const openOrdersFor = (orders: PurchaseOrder[], sku: string) =>

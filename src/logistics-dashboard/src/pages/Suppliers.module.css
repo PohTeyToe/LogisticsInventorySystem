@@ -1,0 +1,7 @@
+.cell { width: 198px; }
+.wait { padding: 20px 0 26px; font-size: 15px; }
+.figures { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 16px; border-top: 1px solid var(--border-subtle); }
+.figures div { padding: 10px 0 12px; border-bottom: 1px solid var(--border-muted); }
+.figures div:last-child { grid-column: 1 / -1; border-bottom: 0; }
+.figures dt { font-size: 14px; color: var(--text-secondary); }
+.figures dd { font-size: 30px; line-height: 1.1; font-weight: 790; letter-spacing: -0.04em; }
