@@ -7,6 +7,7 @@ import Card from '../components/shared/Card';
 import Button from '../components/shared/Button';
 import Modal from '../components/shared/Modal';
 import FormField from '../components/shared/FormField';
+import NumberField from '../components/shared/NumberField';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ToastContainer from '../components/shared/ToastContainer';
 import DetailDrawer from '../components/shared/DetailDrawer';
@@ -25,6 +26,7 @@ import { useWarehousesList } from '../hooks/queries/useWarehouseQueries';
 import { useItemMovementHistory, stockMovementKeys } from '../hooks/queries/useStockMovementQueries';
 import { invalidateStock } from '../hooks/queries/stockWrites';
 import { getInventory, getInventoryItem, deleteInventoryItem } from '../api/inventory';
+import { amountProblem, wholeProblem } from '../utils/numbers';
 import { exportToCsv } from '../utils/exportCsv';
 import { CSV_COLUMNS, toCsvRow } from '../utils/inventoryCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
@@ -197,6 +199,10 @@ export default function Inventory() {
   const handleSave = async () => {
     if (!form.sku.trim() || !form.name.trim() || form.categoryId <= 0 || form.warehouseId <= 0) {
       showSaveError('Please fill in all required fields');
+      return;
+    }
+    if (wholeProblem(form.quantity) || amountProblem(form.unitPrice) || wholeProblem(form.reorderLevel)) {
+      showSaveError('Not saved. Check the numbers that are marked.');
       return;
     }
     setSaveError('');
@@ -416,10 +422,10 @@ export default function Inventory() {
           <fieldset className={styles.formFields} disabled={saving}>
             <FormField label="SKU" value={form.sku} disabled={!!editing} title={editing ? 'SKU cannot be changed' : undefined} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder="e.g. STL-BLT-010" />
             <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Item name" />
-            <FormField label="Quantity" type="number" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })} />
-            <FormField label="Unit Price" type="number" step="0.01" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: Number(e.target.value) })} />
+            <NumberField label="Quantity" value={form.quantity} onChange={(quantity) => setForm({ ...form, quantity })} />
+            <NumberField label="Unit Price" money value={form.unitPrice} onChange={(unitPrice) => setForm({ ...form, unitPrice })} />
             <FormField label="Location" value={form.location || ''} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Shelf/Bin location" />
-            <FormField label="Reorder Level" type="number" value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: Number(e.target.value) })} />
+            <NumberField label="Reorder Level" value={form.reorderLevel} onChange={(reorderLevel) => setForm({ ...form, reorderLevel })} />
             <div className={field.field}>
               <label className={field.label} htmlFor="item-category">Category</label>
               <select id="item-category" className={field.select} value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value ? Number(e.target.value) : editing!.categoryId })}>

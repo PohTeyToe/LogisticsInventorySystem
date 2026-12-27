@@ -4,6 +4,7 @@ import { Edit3, Eye, Trash2 } from 'lucide-react';
 import { getInventoryItem } from '../../api/inventory';
 import { useUpdateInventoryItem } from '../../hooks/queries/useInventoryQueries';
 import { formatCurrency } from '../../hooks/useSettings';
+import { wholeNumber, wholeProblem } from '../../utils/numbers';
 import { describeWriteError } from '../../utils/writeError';
 import type { InventoryItem } from '../../types';
 import Button from '../shared/Button';
@@ -34,14 +35,16 @@ export default memo(function ItemRow({ item, incoming, selected, saving, deletin
   const [count, setCount] = useState<{ text: string; from: number }>();
   const [problem, setProblem] = useState('');
   const update = useUpdateInventoryItem();
+  const busy = useRef(false); // The page shows only a moment later that a save is on its way.
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const counting = count !== undefined;
 
   useEffect(() => { if (counting) input.current?.select(); }, [counting]);
 
-  const typed = count && count.text.trim() !== '' ? Number(count.text) : NaN;
-  const valid = Number.isInteger(typed) && typed >= 0;
+  const typed = count ? wholeNumber(count.text) : NaN;
+  const wrong = counting ? wholeProblem(typed) : '';
+  const valid = !wrong;
   const quantity = counting && valid ? typed : item.quantity;
   const spare = quantity - item.reorderLevel;
   const low = isLow({ quantity, reorderLevel: item.reorderLevel });
@@ -54,9 +57,10 @@ export default memo(function ItemRow({ item, incoming, selected, saving, deletin
   const step = (by: number) => setCount((c) => c && { ...c, text: String(Math.max(0, (valid ? typed : c.from) + by)) });
 
   const save = async () => {
-    if (!count || !valid || update.isPending) return;
+    if (!count || !valid || busy.current) return;
     if (typed === count.from) { close(); return; }
     setProblem('');
+    busy.current = true;
     try {
       await update.mutateAsync({ id: item.id, item: { quantity: typed, expectedQuantity: count.from } });
       onSaved(`${item.name}: ${n(count.from)} changed to ${n(typed)}`);
@@ -69,6 +73,8 @@ export default memo(function ItemRow({ item, incoming, selected, saving, deletin
       } else {
         setProblem(describeWriteError(error, 'Not saved. Check the count.', 'No answer from the server. Check the count before you save again.'));
       }
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -105,7 +111,7 @@ export default memo(function ItemRow({ item, incoming, selected, saving, deletin
             onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}
           >
             <button type="button" onClick={() => step(-1)} aria-label="One less">−</button>
-            <input ref={input} inputMode="numeric" value={count.text} aria-label={`Quantity of ${item.name}`} aria-invalid={!valid} onChange={(e) => setCount({ ...count, text: e.target.value.replace(/[^\d]/g, '') })} />
+            <input ref={input} inputMode="numeric" value={count.text} aria-label={`Quantity of ${item.name}`} aria-invalid={!valid} onChange={(e) => setCount({ ...count, text: e.target.value })} />
             <button type="button" onClick={() => step(1)} aria-label="One more">+</button>
           </form>
         ) : (
@@ -124,7 +130,7 @@ export default memo(function ItemRow({ item, incoming, selected, saving, deletin
         <td className={styles.confirm} colSpan={4} {...stay}>
           <Button variant="primary" onClick={() => void save()} disabled={!valid || update.isPending}>{update.isPending ? 'Saving' : 'Save'}</Button>
           <Button onClick={close}>Cancel</Button>
-          {(problem || !valid) && <p role="alert">{problem || 'Enter a whole number, 0 or more.'}</p>}
+          {(problem || wrong) && <p role="alert">{wrong || problem}</p>}
         </td>
       ) : (
         <>

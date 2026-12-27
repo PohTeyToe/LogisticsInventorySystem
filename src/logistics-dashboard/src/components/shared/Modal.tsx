@@ -14,11 +14,24 @@ export default function Modal({ title, open, onClose, children, footer }: ModalP
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
+  // Gives the focus back to what opened the dialog. The browser does that only for one that is closed,
+  // and this one is taken away.
+  const opener = useRef<Element | null>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
+    if (!open || !dialog) return;
+    if (!dialog.open) {
+      opener.current = document.activeElement;
+      dialog.showModal();
+    }
+    return () => {
+      // After this drawing, because the button that opened it can be off while the form is saving.
+      setTimeout(() => {
+        const before = opener.current;
+        const lost = !document.activeElement || document.activeElement === document.body;
+        if (lost && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+      });
+    };
   }, [open]);
 
   if (!open) return null;

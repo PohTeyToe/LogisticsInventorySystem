@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import FormField from '../shared/FormField';
+import NumberField from '../shared/NumberField';
+import { wholeProblem } from '../../utils/numbers';
 import { useCreateStockMovement } from '../../hooks/queries/useStockMovementQueries';
 import { getInventory } from '../../api/inventory';
 import type { InventoryItem, StockMovementType } from '../../types';
@@ -72,8 +74,9 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
       setError('Please select an inventory item');
       return;
     }
-    if (form.quantity <= 0) {
-      setError('Quantity must be greater than zero');
+    const problem = wholeProblem(form.quantity, 1);
+    if (problem) {
+      setError(`Not recorded. ${problem}`);
       return;
     }
     const thisForm = formRef.current;
@@ -154,13 +157,7 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
           </select>
         </div>
 
-        <FormField
-          label="Quantity"
-          type="number"
-          min={1}
-          value={form.quantity}
-          onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-        />
+        <NumberField label="Quantity" least={1} value={form.quantity} onChange={(quantity) => setForm({ ...form, quantity })} />
 
         <FormField
           label="Reference Number"

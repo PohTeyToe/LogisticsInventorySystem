@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
+import { NumberInput } from '../shared/NumberField';
 import { getSuppliers } from '../../api/suppliers';
 import { getInventory } from '../../api/inventory';
 import { fetchAllPages } from '../../api/fetchAllPages';
-import { createPurchaseOrder } from '../../api/purchaseOrders';
+import { useCreatePurchaseOrder } from '../../hooks/queries/usePurchaseOrderQueries';
+import { amountProblem, wholeProblem } from '../../utils/numbers';
 import { describeWriteError } from '../../utils/writeError';
 import type { Supplier, InventoryItem } from '../../types';
 import field from '../shared/FormField.module.css';
@@ -38,6 +40,7 @@ export default function CreatePurchaseOrderModal({
   itemId,
   quantity = 1,
 }: CreatePurchaseOrderModalProps) {
+  const { mutateAsync: createPurchaseOrder } = useCreatePurchaseOrder();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [supplierId, setSupplierId] = useState(0);
@@ -91,7 +94,7 @@ export default function CreatePurchaseOrderModal({
     });
   };
 
-  const total = lineItems.reduce((sum, li) => sum + li.quantity * li.unitPrice, 0);
+  const total = lineItems.reduce((sum, li) => sum + (li.quantity * li.unitPrice || 0), 0);
 
   const handleSubmit = async () => {
     setError('');
@@ -105,8 +108,8 @@ export default function CreatePurchaseOrderModal({
       return;
     }
     for (const li of validLines) {
-      if (li.quantity <= 0 || li.unitPrice <= 0) {
-        setError('All line items must have quantity > 0 and unit price > 0.');
+      if (wholeProblem(li.quantity, 1) || amountProblem(li.unitPrice, 0.01)) {
+        setError('Every line needs a whole number of units and a price above zero.');
         return;
       }
     }
@@ -201,23 +204,8 @@ export default function CreatePurchaseOrderModal({
                   </option>
                 ))}
               </select>
-              <input
-                type="number"
-                className={field.input}
-                min={1}
-                aria-label="Quantity"
-                value={li.quantity}
-                onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
-              />
-              <input
-                type="number"
-                className={field.input}
-                step="0.01"
-                min={0}
-                aria-label="Unit price"
-                value={li.unitPrice}
-                onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) })}
-              />
+              <div className={styles.number}><NumberInput label="Quantity" least={1} value={li.quantity} onChange={(quantity) => updateLine(idx, { quantity })} /></div>
+              <div className={styles.number}><NumberInput label="Unit price" money least={li.inventoryItemId ? 0.01 : 0} value={li.unitPrice} onChange={(unitPrice) => updateLine(idx, { unitPrice })} /></div>
               <button
                 className={styles.removeBtn}
                 onClick={() => removeLine(idx)}

@@ -7,6 +7,7 @@ import Header from '../components/layout/Header';
 import Button from '../components/shared/Button';
 import Modal from '../components/shared/Modal';
 import FormField from '../components/shared/FormField';
+import NumberField from '../components/shared/NumberField';
 import SkeletonTable from '../components/shared/SkeletonTable';
 import ToastContainer from '../components/shared/ToastContainer';
 import EmptySpot from '../components/shared/EmptySpot';
@@ -20,6 +21,7 @@ import ListNotice from '../components/shared/ListNotice';
 import { useWarehousesList, useCreateWarehouse, useUpdateWarehouse, warehouseKeys } from '../hooks/queries/useWarehouseQueries';
 import { deleteWarehouse } from '../api/warehouses';
 import { exportToCsv } from '../utils/exportCsv';
+import { wholeProblem } from '../utils/numbers';
 import { describeWriteError } from '../utils/writeError';
 import { useToast } from '../hooks/useToastSimple';
 import { useBulkSelect } from '../hooks/useBulkSelect';
@@ -101,8 +103,12 @@ export default function Warehouses() {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim() || form.capacity <= 0) {
+    if (!form.name.trim()) {
       showSaveError('Please fill in all required fields');
+      return;
+    }
+    if (wholeProblem(form.capacity, 1)) {
+      showSaveError('Not saved. Check the capacity.');
       return;
     }
     setSaveError('');
@@ -224,7 +230,7 @@ export default function Warehouses() {
           <fieldset className={styles.formFields} disabled={saving}>
             <FormField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Warehouse name" />
             <FormField label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Address" />
-            <FormField label="Capacity" type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
+            <NumberField label="Capacity" least={1} value={form.capacity} onChange={(capacity) => setForm({ ...form, capacity })} />
           </fieldset>
         </Modal>
         <ConfirmDialog
