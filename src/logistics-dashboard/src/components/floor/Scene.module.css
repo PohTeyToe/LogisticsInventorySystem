@@ -8,6 +8,7 @@
 .ground { position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); }
 
 .level { position: absolute; right: 16px; width: 62px; font-size: 13px; line-height: 1.1; font-weight: 650; text-align: right; color: var(--ink); }
+.oneLine { width: auto; line-height: 1; white-space: nowrap; }
 
 .stack { position: absolute; top: 0; bottom: 0; left: 0; transition: transform 0.7s cubic-bezier(0.5, 0, 0.1, 1); color: var(--ink); pointer-events: none; }
 .stack > * { pointer-events: none; }

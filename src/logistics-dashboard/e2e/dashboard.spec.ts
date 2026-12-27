@@ -14,6 +14,18 @@ test.describe('Dashboard Page', () => {
     }
   });
 
+  test('the reorder label stays inside the yellow on short screens', async ({ page }) => {
+    const floor = page.getByRole('group', { name: /^Stock floor/ });
+    for (const [width, height] of [[1200, 720], [1366, 650], [1280, 600], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => {
+        const label = (await floor.getByText('Reorder level', { exact: true }).boundingBox())!;
+        const ground = (await floor.locator('[class*="ground"]').boundingBox())!;
+        return ground.y - (label.y + label.height);
+      }, { message: `${width} x ${height}` }).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   test('takes stock into the yellow, orders it and receives it', async ({ page }) => {
     const label = page.getByRole('region', { name: 'Chosen product' });
     await page.getByRole('button', { name: /^Shipping Label Roll/ }).focus();
