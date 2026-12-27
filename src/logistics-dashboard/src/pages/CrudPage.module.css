@@ -25,11 +25,9 @@
 .table tbody tr { border-bottom: 1px solid var(--border-muted); }
 .table tbody tr:hover { background: var(--bg-elevated); }
 .table td { height: 54px; padding: 7px 12px; color: var(--text-secondary); }
-.table .number { text-align: right; }
 .mono { white-space: nowrap; }
 .table .primary { color: var(--text-primary); font-size: 16px; font-weight: 680; letter-spacing: -0.01em; }
 .table .empty { padding: 48px 20px; text-align: center; font-size: 16px; color: var(--text-primary); }
-.lowQty { font-weight: 760; }
 
 .sort { min-height: 34px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .sort:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }

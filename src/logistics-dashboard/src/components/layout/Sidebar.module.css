@@ -219,9 +219,7 @@
   
 }
 
-.drawer::backdrop {
-  background: rgba(0, 0, 0, 0.5);
-}
+.drawer::backdrop { background: var(--shade); }
 
 .drawer .sidebar {
   display: flex;

@@ -12,6 +12,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import { SAMPLE_BUILD } from './lib/demo';
 import NotFound from './pages/NotFound';
+import styles from './App.module.css';
 
 const Inventory = lazy(() => import('./pages/Inventory'));
 const Categories = lazy(() => import('./pages/Categories'));
@@ -29,11 +30,7 @@ const AuditLog = lazy(() => import('./pages/AuditLog'));
 const Router = SAMPLE_BUILD ? HashRouter : BrowserRouter;
 
 function PageLoader() {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh', color: 'var(--text-muted)', fontSize: 13 }}>
-      Loading...
-    </div>
-  );
+  return <p className={styles.loading} role="status">Loading the page...</p>;
 }
 
 /** React keeps one boundary for all of these pages, so it has to be told which one is open. */

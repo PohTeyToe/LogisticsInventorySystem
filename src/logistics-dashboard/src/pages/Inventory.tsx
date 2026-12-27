@@ -62,6 +62,8 @@ const COMPARE: Record<Order, (a: InventoryItem, b: InventoryItem) => number> = {
   price: (a, b) => a.unitPrice - b.unitPrice,
   value: (a, b) => a.quantity * a.unitPrice - b.quantity * b.unitPrice,
 };
+/** More rows than this would take many requests just to sort them. */
+const MOST_SORTED = 1000;
 const NO_FILTERS = { low: false, warehouse: '', category: '' };
 
 export default function Inventory() {
@@ -77,7 +79,7 @@ export default function Inventory() {
     setPage(1);
   }
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [order, setOrder] = useState<{ by: Order; down: boolean }>({ by: 'name', down: false });
+  const [order, setOrder] = useState<{ by: Order; down: boolean }>({ by: 'level', down: false });
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | null>(null);
   const [form, setForm] = useState<CreateInventoryItemRequest>({
@@ -95,22 +97,30 @@ export default function Inventory() {
   const pageSize = getPageSize(20);
 
   // TanStack Query hooks
-  // The API pages and searches the list. To filter or sort it, the page reads all of it and does the rest here.
-  const arranged = filters.low || filters.warehouse !== '' || filters.category !== '' || order.by !== 'name' || order.down;
-  const paged = useInventoryList(page, pageSize, search || undefined, !arranged);
-  const all = useAllInventoryItems(0, arranged);
-  const list = arranged ? all : paged;
+  // The API pages and searches the list by name. To filter it or to put the lowest stock first, the page needs every row.
+  // Either they all fit on this page, or it reads the rest. A list that is too long for that stays in the order of the API.
+  const paged = useInventoryList(page, pageSize, search || undefined);
+  const byName = order.by === 'name' && !order.down;
+  const filtered = filters.low || filters.warehouse !== '' || filters.category !== '';
+  const matches = paged.data?.totalCount ?? 0;
+  const tooMany = matches > MOST_SORTED;
+  const onePage = page === 1 && paged.data !== undefined && paged.data.items.length >= matches;
+  const { data: read } = useAllInventoryItems(0, false); // While a new search is on its way, the rows that are here can answer.
+  const needsAll = (filtered || (!byName && !tooMany)) && !onePage && (paged.data ?? read) !== undefined;
+  const all = useAllInventoryItems(0, needsAll);
+  const list = needsAll ? all : paged;
   const { isLoading: loading, refetch } = list;
   const inventoryData = useMemo(() => {
-    if (!arranged) return paged.data;
-    if (!all.data) return undefined;
+    const rows = needsAll ? all.data?.rows : paged.data?.items;
+    if (!rows) return undefined;
+    if (!needsAll && !onePage) return paged.data;
     const term = search.trim().toLowerCase();
-    const rows = all.data.rows
-      .filter((i) => (!term || `${i.name}\n${i.sku}`.toLowerCase().includes(term)) && (!filters.low || isLow(i))
+    const found = rows
+      .filter((i) => (!needsAll || !term || `${i.name}\n${i.sku}`.toLowerCase().includes(term)) && (!filters.low || isLow(i))
         && (!filters.warehouse || i.warehouseName === filters.warehouse) && (!filters.category || i.categoryName === filters.category))
       .sort((a, b) => COMPARE[order.by](a, b) * (order.down ? -1 : 1) || COMPARE.name(a, b));
-    return { items: rows.slice((page - 1) * pageSize, page * pageSize), totalCount: rows.length };
-  }, [arranged, paged.data, all.data, search, filters, order, page, pageSize]);
+    return { items: found.slice((page - 1) * pageSize, page * pageSize), totalCount: found.length };
+  }, [needsAll, onePage, paged.data, all.data, search, filters, order, page, pageSize]);
   const { data: lowStock } = useDashboardLowStock();
   const { data: orders } = useDashboardOrders();
   const onOrder = useMemo(() => unitsOnOrder(orders ?? []), [orders]);
@@ -285,6 +295,7 @@ export default function Inventory() {
           <div className={look.search}>
             <Search size={18} aria-hidden="true" />
             <input
+              type="search"
               placeholder="Search by name or SKU..."
               aria-label="Search by name or SKU"
               value={search}
@@ -319,7 +330,7 @@ export default function Inventory() {
           </div>
         )}
 
-        <ListNotice name="inventory items" query={list} queryKey={arranged ? [...inventoryKeys.all, 'all-items'] : inventoryKeys.list(page, pageSize, search || undefined)} />
+        <ListNotice name="inventory items" query={list} queryKey={needsAll ? [...inventoryKeys.all, 'all-items'] : inventoryKeys.list(page, pageSize, search || undefined)} />
 
         <Card title={filters.low ? 'In the yellow' : narrowed ? 'Found' : 'All Items'} count={inventoryData && totalCount} noPadding>
           <div className={styles.tableWrap}>
@@ -376,9 +387,10 @@ export default function Inventory() {
             )}
           </table>
           </div>
+          {tooMany && !byName && !filtered && <p className={look.note}>There are too many items to put the lowest first, so they are in the order of their names. Filter or search to narrow the list.</p>}
           {totalPages > 1 && (
             <div className={styles.pagination}>
-              <span className={styles.mono}>Page {page} of {totalPages} ({totalCount} items)</span>
+              <span>Page {page} of {totalPages} ({totalCount} items)</span>
               <div className={styles.pageButtons}>
                 <Button size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Prev</Button>
                 <Button size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</Button>

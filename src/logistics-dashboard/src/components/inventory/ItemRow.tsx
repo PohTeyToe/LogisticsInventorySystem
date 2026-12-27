@@ -82,7 +82,7 @@ export default memo(function ItemRow({ item, incoming, selected, saving, deletin
       <td className={styles.picture}><Piece sku={item.sku} width={50} /></td>
       <td className={styles.name}>
         <b>{item.name}</b>
-        <span>{item.sku}</span>
+        <span>{item.sku}<i>, {item.warehouseName}</i></span>
       </td>
       <td className={styles.place}>
         <span>{item.warehouseName}</span>

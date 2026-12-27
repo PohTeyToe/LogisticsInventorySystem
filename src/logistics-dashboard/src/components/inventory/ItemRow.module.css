@@ -10,6 +10,8 @@
 .picture svg { display: block; max-height: 46px; }
 
 .name b { display: block; font-size: 16px; line-height: 1.2; font-weight: 680; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+/* On a wide screen it has its own column. */
+.name i { display: none; font-style: normal; }
 .name span, .place span + span, .under { color: var(--text-secondary); font-size: 13px; }
 .place span { display: block; line-height: 1.35; }
 
@@ -21,7 +23,7 @@
 .row > .quantity { width: 146px; text-align: right; }
 .count { min-width: 60px; min-height: 38px; padding: 0 9px; border: 1.5px solid transparent; border-bottom-color: var(--text-muted); background: none; color: inherit; font: 760 20px var(--font-ui); letter-spacing: -0.02em; text-align: right; cursor: text; }
 .count:hover { border-color: var(--text-primary); background: var(--bg-card); }
-.low, .low:hover { background: var(--reorder); color: var(--on-reorder); border-bottom-color: #17181a; }
+.low, .low:hover { background: var(--reorder); color: var(--on-reorder); border-bottom-color: var(--ink); }
 
 .stepper { display: inline-grid; grid-template-columns: 36px 62px 36px; height: 40px; border: 2px solid var(--text-primary); background: var(--bg-card); }
 .stepper button { border: 0; background: none; color: inherit; font: 700 19px var(--font-ui); cursor: pointer; }
@@ -51,6 +53,7 @@
   .row > .money, .row > .status { display: none; }
   .row > .check { height: 44px; display: flex; align-items: center; }
   .place { display: none; }
+  .name i { display: inline; }
   .row > .quantity { grid-area: 1 / 4; padding-left: 10px; }
   .count { min-width: 64px; min-height: 46px; }
   .row > .level { grid-column: 1 / 4; margin-top: 8px; padding-right: 14px; }
