@@ -23,7 +23,7 @@ const press = async (name: RegExp) => fireEvent.click(await screen.findByRole('b
 const label = () => within(screen.getByRole('region', { name: 'Chosen product' }))
 const inStock = () => label().getByText('In stock').nextElementSibling!.textContent
 // By attribute: looking for a role among hundreds of drawn pieces takes seconds here.
-const part = (name: string) => document.querySelector<HTMLElement>(`[data-stack] [aria-label^="${name}"]`)!
+const part = (name: string) => document.querySelector<HTMLElement>(`section [aria-label^="${name}"]`)!
 const stack = (name: string) => part(name).closest<HTMLElement>('[data-stack]')!
 const onFloor = (name: string) => stack(name).querySelector('[class*="count"]')!.textContent
 
@@ -82,6 +82,19 @@ describe('Keep every stack out of the yellow', () => {
       expect(taken.every((m) => m.itemSKU === 'LBL-SHP-024' && m.type === 'OUT')).toBe(true)
       expect(taken.reduce((sum, m) => sum + m.quantity, 0)).toBe(5)
     })
+  })
+
+  it('reads again once after many presses, because the API counts every request', async () => {
+    const reads: string[] = []
+    client.defaults.adapter = (config) => { if (config.method === 'get') reads.push(config.url!); return sampleAdapter(config) }
+    show()
+    await screen.findByText('4 stacks of 32')
+    await waitFor(() => expect(part('Take 1')).toBeInTheDocument())
+    reads.length = 0
+    for (let i = 0; i < 8; i++) fireEvent.click(part('Take 1'))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(COPY)!).items.find((i: InventoryItem) => i.sku === 'LBL-SHP-024').quantity).toBe(4))
+    await new Promise((next) => setTimeout(next, 1500))
+    expect(reads.filter((url) => url === '/api/inventory')).toHaveLength(1)
   })
 
   it('puts the units back when the server refuses to take them', async () => {

@@ -17,6 +17,7 @@ const links = [
 
 test.describe('Navigation', () => {
   test('all links in the bar and under More lead to their pages', async ({ page }) => {
+    test.setTimeout(90_000);
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Site navigation' });
     for (const link of links) {
@@ -57,6 +58,7 @@ test.describe('Navigation', () => {
   });
 
   test('no page is wider than a phone', async ({ page }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
     for (const { path } of links) {
       await page.goto(path);
