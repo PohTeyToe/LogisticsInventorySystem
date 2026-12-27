@@ -9,14 +9,14 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-![The dashboard: every product is a stack of the goods themselves, and the yellow reaches up to the reorder level](docs/images/dashboard.png)
+![The dashboard: every product is a stack of the goods themselves, and the yellow reaches up to the reorder level](docs/images/dashboard.webp)
 
 Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering. Take a few units off, and the order to refill it prints out. Receive it, and the pieces land on the stack again.
 
 | | |
 |-|-|
-| ![Purchase orders hang on a rail from Pending to Delivered, each with the goods it brings](docs/images/purchase-orders.png) | ![One warehouse at a time. A stack can be dragged to another building](docs/images/warehouses.png) |
-| ![The stock movements as a roll: in on the left, out on the right](docs/images/stock-movements.png) | ![The items, the scarcest first](docs/images/items.png) |
+| ![Purchase orders hang on a rail from Pending to Delivered, each with the goods it brings](docs/images/purchase-orders.webp) | ![One warehouse at a time. A stack can be dragged to another building](docs/images/warehouses.webp) |
+| ![The stock movements as a roll: in on the left, out on the right](docs/images/stock-movements.webp) | ![The items, the scarcest first](docs/images/items.webp) |
 
 ### Live Demo
 
@@ -94,7 +94,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
-| Testing | xUnit (271 cases), Vitest + RTL (463 tests), Playwright E2E |
+| Testing | xUnit (271 cases), Vitest + RTL (465 tests), Playwright E2E |
 | CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
