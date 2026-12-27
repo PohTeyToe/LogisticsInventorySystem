@@ -1,17 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { DEMO } from '../lib/demo';
-import styles from './Register.module.css';
+import PassPage from '../components/auth/PassPage';
+import PasswordField from '../components/auth/PasswordField';
+import FormField from '../components/shared/FormField';
+import { DEMO, SAMPLE } from '../lib/demo';
+import styles from '../components/auth/PassPage.module.css';
 
 export default function Register() {
-  const { register, isLoading } = useAuth();
+  const { register, user, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [left, setLeft] = useState(false);
   const [error, setError] = useState('');
 
   async function handleSubmit(e: FormEvent) {
@@ -19,7 +23,7 @@ export default function Register() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+      setLeft(true); // The field says it.
       return;
     }
 
@@ -35,90 +39,30 @@ export default function Register() {
     }
   }
 
+  if (isAuthenticated && !user?.guest) return <Navigate to="/" replace />;
+  if (SAMPLE) return <Navigate to="/login" replace />; // It says why.
+
+  const foot = (
+    <>
+      {DEMO && <p>This is a public demo. Accounts and data are cleared whenever its server restarts.</p>}
+      <p>Already have an account? <Link to="/login">Sign in</Link></p>
+    </>
+  );
+
   return (
-    <div className={styles.page}>
-      <div className={styles.card}>
-        <div className={styles.brand}>
-          <div className={styles.brandIcon}>LP</div>
-          <div className={styles.brandText}>
-            Logistics<span>Pulse</span>
-          </div>
-        </div>
-
-        <h1 className={styles.title}>Create an account</h1>
-        <p className={styles.subtitle}>You get your own copy of the sample data. Nobody else can see or change it.</p>
-
-        {error && <div className={styles.error}>{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="fullName">Full Name</label>
-            <input
-              id="fullName"
-              className={styles.input}
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="John Doe"
-              autoComplete="name"
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="email">Email</label>
-            <input
-              id="email"
-              className={styles.input}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-              autoComplete="email"
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="password">Password</label>
-            <input
-              id="password"
-              className={styles.input}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Min. 6 characters, must include a digit"
-              required
-              minLength={6}
-              autoComplete="new-password"
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="confirmPassword">Confirm Password</label>
-            <input
-              id="confirmPassword"
-              className={styles.input}
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm your password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-            />
-          </div>
-
-          <button className={styles.submit} type="submit" disabled={isLoading}>
-            {isLoading ? 'Creating account...' : 'Create account'}
-          </button>
-        </form>
-
-        {DEMO && <p className={styles.footer}>This is a public demo. Accounts and data are cleared whenever its server restarts.</p>}
-
-        <div className={styles.footer}>
-          Already have an account? <Link to="/login">Sign in</Link>
-        </div>
-      </div>
-    </div>
+    <PassPage title="Create an account" text="You get your own copy of the sample data. Nobody else can see or change it." foot={foot}>
+      {error && <div role="alert" className={styles.error}>{error}</div>}
+      <form onSubmit={handleSubmit}>
+        <FormField label="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Optional" autoComplete="name" />
+        <FormField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required autoComplete="email" />
+        <PasswordField label="Password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="6 characters or more, with a digit" required minLength={6} autoComplete="new-password" />
+        <PasswordField
+          label="Confirm Password" value={confirmPassword} required minLength={6} autoComplete="new-password"
+          error={left && confirmPassword && password !== confirmPassword ? 'Passwords do not match.' : undefined}
+          onChange={(e) => setConfirmPassword(e.target.value)} onBlur={() => setLeft(true)}
+        />
+        <button className={styles.submit} type="submit" disabled={isLoading}>{isLoading ? 'Creating account...' : 'Create account'}</button>
+      </form>
+    </PassPage>
   );
 }

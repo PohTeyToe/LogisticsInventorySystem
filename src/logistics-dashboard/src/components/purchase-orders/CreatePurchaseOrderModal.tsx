@@ -8,6 +8,7 @@ import { fetchAllPages } from '../../api/fetchAllPages';
 import { createPurchaseOrder } from '../../api/purchaseOrders';
 import { describeWriteError } from '../../utils/writeError';
 import type { Supplier, InventoryItem } from '../../types';
+import field from '../shared/FormField.module.css';
 import styles from './CreatePurchaseOrderModal.module.css';
 
 interface LineItem {
@@ -156,10 +157,10 @@ export default function CreatePurchaseOrderModal({
       }
     >
       {/* Supplier */}
-      <div className={styles.selectField}>
-        <label className={styles.sectionLabel} htmlFor="order-supplier">Supplier</label>
+      <div className={field.field}>
+        <label className={field.label} htmlFor="order-supplier">Supplier</label>
         <select id="order-supplier"
-          className={styles.select}
+          className={field.select}
           value={supplierId}
           onChange={(e) => setSupplierId(Number(e.target.value))}
         >
@@ -174,7 +175,7 @@ export default function CreatePurchaseOrderModal({
 
       {/* Line Items */}
       <div className={styles.formSection}>
-        <span className={styles.sectionLabel}>Line Items</span>
+        <span className={field.label}>Line Items</span>
         <div className={styles.lineItems}>
           {/* Column headers for first row */}
           {lineItems.length > 0 && (
@@ -188,7 +189,7 @@ export default function CreatePurchaseOrderModal({
           {lineItems.map((li, idx) => (
             <div key={idx} className={styles.lineItemRow}>
               <select
-                className={styles.select}
+                className={field.select}
                 aria-label="Item"
                 value={li.inventoryItemId}
                 onChange={(e) => selectInventoryItem(idx, Number(e.target.value))}
@@ -202,7 +203,7 @@ export default function CreatePurchaseOrderModal({
               </select>
               <input
                 type="number"
-                className={styles.lineInput}
+                className={field.input}
                 min={1}
                 aria-label="Quantity"
                 value={li.quantity}
@@ -210,7 +211,7 @@ export default function CreatePurchaseOrderModal({
               />
               <input
                 type="number"
-                className={styles.lineInput}
+                className={field.input}
                 step="0.01"
                 min={0}
                 aria-label="Unit price"
@@ -221,9 +222,10 @@ export default function CreatePurchaseOrderModal({
                 className={styles.removeBtn}
                 onClick={() => removeLine(idx)}
                 title="Remove line"
+                type="button"
                 disabled={lineItems.length <= 1}
               >
-                <Trash2 size={14} />
+                <Trash2 size={17} />
               </button>
             </div>
           ))}
@@ -239,7 +241,7 @@ export default function CreatePurchaseOrderModal({
         </div>
       </div>
 
-      {error && <p className={styles.errorText}>{error}</p>}
+      {error && <p role="alert" className={field.errorText}>{error}</p>}
     </Modal>
   );
 }

@@ -5,7 +5,7 @@ import FormField from '../shared/FormField';
 import { useCreateStockMovement } from '../../hooks/queries/useStockMovementQueries';
 import { getInventory } from '../../api/inventory';
 import type { InventoryItem, StockMovementType } from '../../types';
-import styles from './CreateMovementModal.module.css';
+import styles from '../shared/FormField.module.css';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchAllPages } from '../../api/fetchAllPages';
 import { stockMovementKeys } from '../../hooks/queries/useStockMovementQueries';
@@ -123,10 +123,10 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
           </>
         }
       >
-        {error && <div className={styles.errorMsg}>{error}</div>}
+        {error && <div role="alert" className={`${styles.field} ${styles.errorText}`}>{error}</div>}
 
-        <div className={styles.selectField}>
-          <label className={styles.selectLabel} htmlFor="movement-type">Movement Type</label>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="movement-type">Movement Type</label>
           <select id="movement-type"
             className={styles.select}
             value={form.type}
@@ -138,8 +138,8 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
           </select>
         </div>
 
-        <div className={styles.selectField}>
-          <label className={styles.selectLabel} htmlFor="movement-item">Inventory Item</label>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="movement-item">Inventory Item</label>
           <select id="movement-item"
             className={styles.select}
             value={form.inventoryItemId}
@@ -169,8 +169,8 @@ export default function CreateMovementModal({ open, onClose, onCreated }: Create
           placeholder="e.g. PO-0012, ADJ-003"
         />
 
-        <div className={styles.selectField}>
-          <label className={styles.selectLabel} htmlFor="movement-notes">Notes</label>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="movement-notes">Notes</label>
           <textarea id="movement-notes"
             className={styles.textarea}
             value={form.notes}

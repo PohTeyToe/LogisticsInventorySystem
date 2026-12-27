@@ -34,6 +34,7 @@ import { useBulkDelete } from '../hooks/useBulkDelete';
 import { getPageSize } from '../hooks/useSettings';
 import type { InventoryItem, CreateInventoryItemRequest, UpdateInventoryItemRequest } from '../types';
 import styles from './CrudPage.module.css';
+import field from '../components/shared/FormField.module.css';
 import look from './Inventory.module.css';
 
 const toForm = (item: InventoryItem): CreateInventoryItemRequest => ({
@@ -407,17 +408,17 @@ export default function Inventory() {
             <FormField label="Unit Price" type="number" step="0.01" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: Number(e.target.value) })} />
             <FormField label="Location" value={form.location || ''} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Shelf/Bin location" />
             <FormField label="Reorder Level" type="number" value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: Number(e.target.value) })} />
-            <div className={styles.selectField}>
-              <label className={styles.selectLabel} htmlFor="item-category">Category</label>
-              <select id="item-category" className={styles.select} value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value ? Number(e.target.value) : editing!.categoryId })}>
+            <div className={field.field}>
+              <label className={field.label} htmlFor="item-category">Category</label>
+              <select id="item-category" className={field.select} value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value ? Number(e.target.value) : editing!.categoryId })}>
                 {/* The API returns the category and warehouse names without their ids. */}
                 {editing && editing.categoryId === undefined && <option value="">{editing.categoryName || 'None'} (unchanged)</option>}
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
-            <div className={styles.selectField}>
-              <label className={styles.selectLabel} htmlFor="item-warehouse">Warehouse</label>
-              <select id="item-warehouse" className={styles.select} value={form.warehouseId ?? ''} onChange={(e) => setForm({ ...form, warehouseId: e.target.value ? Number(e.target.value) : editing!.warehouseId })}>
+            <div className={field.field}>
+              <label className={field.label} htmlFor="item-warehouse">Warehouse</label>
+              <select id="item-warehouse" className={field.select} value={form.warehouseId ?? ''} onChange={(e) => setForm({ ...form, warehouseId: e.target.value ? Number(e.target.value) : editing!.warehouseId })}>
                 {editing && editing.warehouseId === undefined && <option value="">{editing.warehouseName || 'None'} (unchanged)</option>}
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>

@@ -1,0 +1,27 @@
+.page { position: relative; display: grid; place-items: center end; min-height: 100svh; padding: 76px 9vw 40px; background: linear-gradient(var(--concrete) calc(100% - 210px), var(--reorder) 0); overflow: hidden; }
+.brand { position: absolute; left: 28px; top: 22px; font-size: 23px; font-weight: 800; font-stretch: 108%; letter-spacing: -0.045em; }
+.floor { position: absolute; left: 28px; bottom: 96px; display: flex; align-items: flex-end; gap: 14px; }
+.floor::after { content: ''; position: absolute; left: -28px; width: 100vw; bottom: -2px; border-bottom: 2px solid var(--ink); }
+.floor div { display: grid; }
+.floor svg + svg { margin-top: -1px; }
+
+/* A visitor pass, with the slot for the cord. */
+.pass { position: relative; z-index: 1; width: 420px; max-width: 100%; padding: 54px 28px 24px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); --text-primary: var(--ink); --text-secondary: var(--ink-soft); --text-muted: var(--ink-faint); --border-subtle: var(--ink); --bg-input: var(--paper); --bg-card: var(--paper); --accent-teal-dim: var(--paper-shade); --status-danger: var(--paper-alarm); }
+.pass::before { content: ''; position: absolute; left: 50%; top: 17px; width: 78px; height: 15px; margin-left: -39px; border: 2px solid var(--ink); border-radius: 9px; background: var(--concrete); }
+.pass h1 { font-size: 35px; line-height: 1; font-weight: 810; font-stretch: 106%; letter-spacing: -0.045em; }
+.text { margin: 9px 0 20px; font-size: 15.5px; line-height: 1.4; color: var(--ink-soft); }
+.foot { display: grid; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--ink); font-size: 14.5px; line-height: 1.45; }
+.foot a { font-weight: 700; text-underline-offset: 3px; }
+
+.submit, .guest { width: 100%; min-height: 48px; border: 2px solid var(--ink); border-radius: 3px; background: var(--ink); color: var(--paper); font: 720 16px var(--font-ui); cursor: pointer; }
+.submit:hover { background: var(--ink-soft); }
+.submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.guest { background: none; color: var(--ink); }
+.guest:hover { background: var(--paper-shade); }
+.error { margin-bottom: 14px; padding: 9px 12px; border: 2px solid var(--paper-alarm); border-radius: 3px; color: var(--paper-alarm); font-size: 14.5px; line-height: 1.4; font-weight: 620; }
+
+.password { position: relative; }
+.password input { padding-right: 50px; }
+.password button { position: absolute; right: 1px; bottom: 1px; display: grid; place-items: center; width: 44px; height: 40px; border: 0; background: none; color: var(--ink); cursor: pointer; }
+@media (max-width: 900px) { .page { place-items: center; padding-inline: 14px; } .floor { display: none; } }
+@media (max-width: 640px) { .password button { height: 46px; } }

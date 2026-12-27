@@ -1,0 +1,34 @@
+/* The sheet in the drawer: what it is, its figures, and what has happened to it. */
+.head { padding: 20px 20px 16px; }
+.picture { display: block; margin-bottom: 14px; }
+.title { font-size: 26px; line-height: 1.08; font-weight: 790; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.sub { margin-top: 6px; font-size: 15px; line-height: 1.4; color: var(--text-secondary); }
+.code { display: grid; gap: 4px; justify-items: start; margin-top: 14px; font-size: 14px; font-weight: 650; }
+.code svg { width: 270px; max-width: 100%; }
+
+.figures { display: grid; grid-template-columns: 1fr 1fr; border-block: 2px solid var(--border-subtle); }
+.figures div { padding: 9px 20px 10px; border-bottom: 1px solid var(--border-muted); }
+.figures div:nth-child(even) { border-left: 1px solid var(--border-subtle); }
+.figures div:nth-last-child(-n + 2) { border-bottom: 0; }
+.figures dt { font-size: 14px; color: var(--text-secondary); }
+.figures dd { font-size: 24px; line-height: 1.2; font-weight: 760; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.figures .low { background: var(--reorder); color: var(--on-reorder); }
+.figures .low dt { color: inherit; }
+
+.section { padding: 20px 20px 4px; }
+.section h4 { margin-bottom: 8px; font-size: 18px; font-weight: 750; letter-spacing: -0.02em; }
+.under { margin-top: 5px; font-size: 14px; color: var(--text-secondary); }
+.rows div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border-muted); font-size: 14.5px; }
+.rows dt { color: var(--text-secondary); }
+.rows dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.empty { padding: 14px 0 24px; font-size: 15px; color: var(--text-secondary); }
+.wait { padding: 40px 20px; font-size: 15px; color: var(--text-secondary); }
+
+.lines { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.lines td, .lines th { padding: 8px 0 8px 10px; border-bottom: 1px solid var(--border-muted); text-align: right; font-weight: 500; }
+.lines thead th { border-color: var(--border-subtle); font-size: 13.5px; color: var(--text-secondary); }
+.lines td:first-child, .lines th:first-child { padding-left: 0; text-align: left; }
+.lines td:first-child div { display: flex; align-items: center; gap: 11px; font-size: 13px; color: var(--text-secondary); }
+.lines td:first-child svg { flex: none; }
+.lines b { display: block; font-size: 15px; font-weight: 680; color: var(--text-primary); }
+.lines tfoot td { border-top: 2px solid var(--border-subtle); border-bottom: 0; font-size: 18px; font-weight: 760; }
