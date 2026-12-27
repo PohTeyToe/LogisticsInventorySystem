@@ -3,6 +3,7 @@ import type { InventoryItem, ValuationReport, LowStockAlert, PaginatedResponse, 
 
 export const STOCK_VIEWS = ['inventory', 'reports', 'stockMovements'];
 const ALL_ITEMS = ['inventory', 'all-items'];
+const VALUATION = ['reports', 'valuation'];
 type AllItems = { rows: InventoryItem[]; complete: boolean };
 
 // The API allows 100 requests a minute for all tabs of a visitor together, and holds back the rest until the minute is over.
@@ -111,30 +112,45 @@ function readWishes(queryClient: QueryClient, book: Book) {
   if (!views.size) return;
   book.gap = now - book.lastRead < BUSY_GAP_MS + PATIENCE_MS ? BUSY_GAP_MS : GAP_MS;
   book.lastRead = now;
-  // The stock says it all, where the page has all of it: see `showReports`.
-  if (views.has('inventory') && reportsFollow(queryClient)) views.delete('reports');
+  // Where the page has the whole stock, that one read brings the reports too: see `showReports`.
+  const follow = views.has('inventory') && !!queryClient.getQueryData(VALUATION) && !!wholeStock(queryClient)?.isActive();
+  if (follow) views.delete('reports');
   views.forEach((view) => void queryClient.cancelQueries({ queryKey: [view] })); // As below.
-  views.forEach((view) => void queryClient.invalidateQueries({ queryKey: [view] }));
+  views.forEach((view) => {
+    const read = queryClient.invalidateQueries({ queryKey: [view] });
+    // It brings nothing when it fails, misses products, or is broken off because the visitor leaves the page.
+    if (follow && view === 'inventory') void read.then(() => {
+      const stock = wholeStock(queryClient);
+      if (book.lastRead === now && (!stock || stock.state.isInvalidated)) void queryClient.invalidateQueries({ queryKey: ['reports'] });
+    });
+  });
 }
 
-/** Whether the whole stock is on this page and agrees with the reports, so that they can be worked out from it. */
-function reportsFollow(queryClient: QueryClient) {
+const isWhole = (all: AllItems | undefined) => !!all?.complete && all.rows.length > 0;
+/** The stock in the cache, if it has every product. */
+function wholeStock(queryClient: QueryClient) {
   const stock = queryClient.getQueryCache().find({ queryKey: ALL_ITEMS });
-  return !!stock?.isActive() && agrees(stock.state.data as AllItems | undefined, queryClient.getQueryData<ValuationReport>(['reports', 'valuation']));
+  return stock && isWhole(stock.state.data as AllItems | undefined) ? stock : undefined;
 }
-const agrees = (all: AllItems | undefined, report: ValuationReport | undefined) => !!all?.complete && all.rows.length > 0 && report?.totalItems === all.rows.length;
 
-/** Works the reports out from the stock, as the API does. That saves two reads after every change, and they never disagree. */
+/**
+ * Works the reports out from the stock, as the API does. That saves two reads after every change. Nothing is taken from the
+ * old report except the order of the groups, so that new, deleted and moved products count too.
+ */
 export function showReports(queryClient: QueryClient, all: AllItems | undefined) {
-  const report = queryClient.getQueryData<ValuationReport>(['reports', 'valuation']);
-  if (!all || !report || !agrees(all, report)) return;
+  const report = queryClient.getQueryData<ValuationReport>(VALUATION);
+  if (!all || !report || !isWhole(all)) return;
   const value = (rows: InventoryItem[]) => Math.round(rows.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0) * 100) / 100;
-  queryClient.setQueryData<ValuationReport>(['reports', 'valuation'], {
-    ...report,
+  const groups = (nameOf: (item: InventoryItem) => string, shown: string[]) => [...new Set([...shown, ...all.rows.map(nameOf)])]
+    .map((name) => ({ name, rows: all.rows.filter((i) => nameOf(i) === name) }))
+    .filter(({ rows }) => rows.length)
+    .map(({ name, rows }) => ({ name, itemCount: rows.length, totalValue: value(rows) }));
+  queryClient.setQueryData<ValuationReport>(VALUATION, {
+    totalItems: all.rows.length,
     totalQuantity: all.rows.reduce((sum, i) => sum + i.quantity, 0),
     totalValue: value(all.rows),
-    categoryBreakdown: report.categoryBreakdown.map((c) => ({ ...c, totalValue: value(all.rows.filter((i) => (i.categoryName ?? 'Uncategorized') === c.categoryName)) })),
-    warehouseBreakdown: report.warehouseBreakdown.map((w) => ({ ...w, totalValue: value(all.rows.filter((i) => (i.warehouseName ?? 'Unassigned') === w.warehouseName)) })),
+    categoryBreakdown: groups((i) => i.categoryName ?? 'Uncategorized', report.categoryBreakdown.map((c) => c.categoryName)).map(({ name, ...sums }) => ({ categoryName: name, ...sums })),
+    warehouseBreakdown: groups((i) => i.warehouseName ?? 'Unassigned', report.warehouseBreakdown.map((w) => w.warehouseName)).map(({ name, ...sums }) => ({ warehouseName: name, ...sums })),
   });
   if (!queryClient.getQueryData(['reports', 'low-stock', undefined])) return;
   queryClient.setQueryData<LowStockAlert[]>(['reports', 'low-stock', undefined], all.rows
@@ -145,9 +161,11 @@ export function showReports(queryClient: QueryClient, all: AllItems | undefined)
 
 /** Changes products wherever they are shown, with what the API has just confirmed. */
 export function showItems(queryClient: QueryClient, change: (item: InventoryItem) => InventoryItem) {
-  queryClient.setQueryData<AllItems>(ALL_ITEMS, (all) => all && { ...all, rows: all.rows.map(change) });
   queryClient.setQueriesData<PaginatedResponse<InventoryItem>>({ queryKey: ['inventory', 'list'] }, (list) => list && { ...list, items: list.items.map(change) });
-  showReports(queryClient, queryClient.getQueryData<AllItems>(ALL_ITEMS));
+  // Stock from an earlier page that is due to be read again stays due. A change would mark it, and its reports, as current.
+  const stock = queryClient.getQueryCache().find({ queryKey: ALL_ITEMS });
+  if (!stock || (stock.state.isInvalidated && !stock.isActive())) return;
+  showReports(queryClient, queryClient.setQueryData<AllItems>(ALL_ITEMS, (all) => all && { ...all, rows: all.rows.map(change) }));
 }
 
 /** Puts a movement that the API has just recorded at the top of the lists that would have it. */

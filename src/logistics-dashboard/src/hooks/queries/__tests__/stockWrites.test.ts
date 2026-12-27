@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, StockMovement } from '../../../types'
-import { markOwn, readBetweenWrites, refreshSoon, showItems, showMovement, writeAhead } from '../stockWrites'
+import { markOwn, readBetweenWrites, refreshSoon, showItems, showMovement, showReports, writeAhead } from '../stockWrites'
 
 const answerLater = <T,>() => { let answer!: (value: T) => void; const reply = new Promise<T>((go) => { answer = go }); return { reply, answer } }
 let client: QueryClient
@@ -93,10 +93,30 @@ describe('what the page works out by itself after a change', () => {
     expect(client.getQueryData(['reports', 'low-stock', undefined])).toMatchObject([{ itemId: 2, currentQuantity: 5, reorderLevel: 5 }])
   })
 
+  it('counts products that were added, deleted or moved', () => {
+    client.setQueryData(['reports', 'valuation'], report)
+    const moved = { ...item(3, 4, 2, 'C'), warehouseName: 'East' }
+    showReports(client, { rows: [item(4, 1, 5, 'C'), moved, item(2, 10, 3, 'B')], complete: true })
+    expect(client.getQueryData(['reports', 'valuation'])).toEqual({
+      totalItems: 3, totalQuantity: 15, totalValue: 43,
+      categoryBreakdown: [{ categoryName: 'B', itemCount: 1, totalValue: 30 }, { categoryName: 'C', itemCount: 2, totalValue: 13 }],
+      warehouseBreakdown: [{ warehouseName: 'West', itemCount: 2, totalValue: 35 }, { warehouseName: 'East', itemCount: 1, totalValue: 8 }],
+    })
+  })
+
   it('is left alone when the page does not have every product', () => {
-    client.setQueryData(['inventory', 'all-items'], { rows: [item(1, 20, 1, 'A')], complete: true })
+    client.setQueryData(['inventory', 'all-items'], { rows: [item(1, 20, 1, 'A')], complete: false })
     client.setQueryData(['reports', 'valuation'], report)
     showItems(client, (row) => ({ ...row, quantity: 1 }))
+    expect(client.getQueryData(['reports', 'valuation'])).toEqual(report)
+  })
+
+  it('leaves stock from an earlier page alone when that is due to be read again', () => {
+    client.setQueryData(['inventory', 'all-items'], { rows: [item(1, 20, 1, 'A')], complete: true })
+    client.setQueryData(['reports', 'valuation'], report)
+    client.getQueryCache().find({ queryKey: ['inventory', 'all-items'] })!.invalidate()
+    showItems(client, (row) => ({ ...row, quantity: 1 }))
+    expect(client.getQueryState(['inventory', 'all-items'])!.isInvalidated).toBe(true)
     expect(client.getQueryData(['reports', 'valuation'])).toEqual(report)
   })
 
