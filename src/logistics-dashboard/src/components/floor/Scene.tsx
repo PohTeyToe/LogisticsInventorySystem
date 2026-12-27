@@ -208,7 +208,7 @@ const Stack = memo(function Stack({
         disabled={!onSelect}
         aria-pressed={selected}
         tabIndex={reachable ? 0 : -1}
-        aria-label={`${item.name}: ${item.quantity.toLocaleString()} in stock, reorder at ${item.reorderLevel.toLocaleString()}${low ? ', needs reordering' : ''}${item.incoming ? `, ${item.incoming.toLocaleString()} on order` : ''}`}
+        aria-label={`${item.name}: ${item.quantity.toLocaleString()} in stock, reorder at ${item.reorderLevel.toLocaleString()}${isLow(item) ? ', needs reordering' : ''}${item.incoming ? `, ${item.incoming.toLocaleString()} on order` : ''}`}
         onClick={() => onSelect?.(item.id)}
         onPointerDown={onLift && ((e) => { if (e.pointerType === 'mouse' && e.button === 0) onLift(item.id, e); })}
         onKeyDown={(e) => {

@@ -26,6 +26,7 @@ setup('authenticate', async ({ page }) => {
   await page.evaluate((token) => {
     localStorage.setItem('auth_token', token.token);
     localStorage.setItem('auth_refresh_token', token.refreshToken);
+    localStorage.setItem('tenantId', String(token.tenantId)); // The API refuses requests that name another tenant.
     localStorage.setItem('auth_user', JSON.stringify({
       email: token.email,
       fullName: token.fullName,

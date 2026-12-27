@@ -42,7 +42,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           <div className={styles.icon}><EmptySpot /></div>
           <h2 className={styles.title}>Something went wrong</h2>
           <p className={styles.message}>
-            This page could not be shown. Try again, or go to another page.
+            An unexpected error occurred on this page. Try again, or go to another page.
           </p>
           <button className={styles.retryButton} onClick={this.handleRetry}>
             Try again

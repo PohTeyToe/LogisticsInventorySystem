@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased] - 2026-12
+
+### Added
+- The stock as stacks of drawn goods on one floor, with one line for the reorder level. Take units, order and receive them there
+- Floors with more than 40 products show what is low, the tightest and what is on order, and keep the rest in one block that opens
+- Transfers between warehouses: drag a stack to another building, or choose it from a list
+- Purchase orders on a rail, movable by dragging or with a button. An open order has its own address
+- Items: filters for warehouse, category and low stock, sorting, and changing a count in place
+- Starting in the browser with saved sample data while the server wakes up
+- Alerts and the live state on every page
+- A password can be shown while it is typed, menus and drawers keep the keyboard focus, and icon buttons have names
+
+### Changed
+- All pages have one new look, in a light and a dark theme. The light one is the default
+- Items show the scarcest first
+- The suggested order brings a product to twice its reorder level on the floor
+- The Dashboard's movement table and activity feed are one roll. The heatmap and the warehouse list are one plan that also shows the goods
+- PDF exports are ink on white
+
+### Fixed
+- Signed-in users no longer see the sign-in page
+- A file that is not a CSV is refused with a reason instead of silently
+
 ## [Unreleased] - 2026-03
 
 ### Added
