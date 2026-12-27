@@ -8,8 +8,9 @@ interface UseAnimatedCounterOptions {
 }
 
 /**
- * Animates a numeric counter from 0 to `target` using requestAnimationFrame
- * with easeOutExpo easing. Re-animates whenever `target` changes.
+ * Animates a numeric counter to `target` using requestAnimationFrame with
+ * easeOutExpo easing: from 0 at first, and from the number it shows whenever
+ * `target` changes.
  *
  * Returns `{ value, ref }`. Attach `ref` to the DOM element displaying the
  * value — the hook will write to `textContent` directly during animation,
@@ -28,6 +29,7 @@ export function useAnimatedCounter({
   formatterRef.current = formatter;
   const elementRef = useRef<HTMLElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const shownRef = useRef(0);
 
   const ref = useCallback((el: HTMLElement | null) => {
     elementRef.current = el;
@@ -37,6 +39,7 @@ export function useAnimatedCounter({
     const fmt = formatterRef.current;
     if (!enabled) {
       const val = fmt(target);
+      shownRef.current = target;
       setDisplayValue(val);
       if (elementRef.current) elementRef.current.textContent = val;
       return;
@@ -44,7 +47,7 @@ export function useAnimatedCounter({
 
     let cancelled = false;
     const startTime = performance.now();
-    const startTarget = target;
+    const from = shownRef.current;
 
     const easeOutExpo = (t: number): number =>
       t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
@@ -52,8 +55,10 @@ export function useAnimatedCounter({
     const animate = (currentTime: number) => {
       if (cancelled) return;
       const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const currentValue = easeOutExpo(progress) * startTarget;
+      // The time of the first frame can be a little before the start.
+      const progress = Math.min(Math.max(elapsed / duration, 0), 1);
+      const currentValue = progress < 1 ? from + easeOutExpo(progress) * (target - from) : target;
+      shownRef.current = currentValue;
       const formatted = formatterRef.current(currentValue);
 
       // Write directly to DOM — no React re-render
