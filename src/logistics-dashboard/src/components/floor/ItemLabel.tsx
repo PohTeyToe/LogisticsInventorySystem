@@ -24,8 +24,8 @@ interface ItemLabelProps {
   onDelivered: (order: PurchaseOrder) => void;
 }
 
-/** Where the focus goes when the button that had it is gone: the order, or else the stock. */
-const NEXT = ['[data-next]', '[data-main]', '[data-more]'];
+/** Where the focus goes when the button that had it is gone: the order, or else the name, where another Enter does nothing. */
+const NEXT = ['[data-next]', '[data-rest]'];
 const n = (value: number) => value.toLocaleString();
 
 /** The label of the chosen stack: what it is, how much is left, and what to do about it. */
@@ -50,7 +50,7 @@ export default function ItemLabel({ item, counted, items, orders, error, arrived
         <div className={styles.top}>
           <Piece sku={item.sku} width={66} className={styles.picture} />
           <div className={styles.what}>
-            <h3>{item.name}</h3>
+            <h3 tabIndex={-1} data-rest>{item.name}</h3>
             <p>{item.description}</p>
           </div>
         </div>
@@ -62,11 +62,11 @@ export default function ItemLabel({ item, counted, items, orders, error, arrived
         </dl>
         <span className={styles.spoken} aria-live="polite">{n(quantity)} in stock</span>
         <div className={styles.moves}>
-          <button type="button" onClick={() => onChange(-step)} disabled={quantity === 0} aria-label={`Take ${n(step)}`}>−{n(step)}</button>
+          <button type="button" onClick={() => onChange(-step)} aria-disabled={quantity === 0} aria-label={`Take ${n(step)}`}>−{n(step)}</button>
           {spare > 0
-            ? <button type="button" data-main className={styles.main} onClick={onEmpty}>Take {n(spare)} <span>down to the yellow</span></button>
+            ? <button type="button" className={styles.main} onClick={onEmpty}>Take {n(spare)} <span>down to the yellow</span></button>
             : <p>{quantity === 0 ? 'None left.' : spare === 0 ? 'At the reorder level.' : `${n(-spare)} below the reorder level.`}</p>}
-          <button type="button" data-more onClick={() => onChange(step)} aria-label={`Put back ${n(step)}`}>+{n(step)}</button>
+          <button type="button" onClick={() => onChange(step)} aria-label={`Put back ${n(step)}`}>+{n(step)}</button>
         </div>
         <div className={styles.code}>
           <Barcode text={item.sku} height={24} />

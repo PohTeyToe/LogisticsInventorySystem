@@ -30,7 +30,7 @@
 .moves > :first-child { border-right: 1px solid var(--ink); border-radius: 0 0 0 4px; }
 .moves > :last-child { border-left: 1px solid var(--ink); border-radius: 0 0 4px; }
 .moves button:hover { background: var(--paper-shade); }
-.moves button:disabled { color: var(--ink-faint); cursor: default; background: none; }
+.moves button[aria-disabled="true"] { color: var(--ink-faint); cursor: default; background: none; }
 .moves p { align-self: center; text-align: center; font-weight: 600; }
 
 .main, .moves .main { background: var(--ink); color: var(--paper); }

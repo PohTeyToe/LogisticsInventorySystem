@@ -75,7 +75,10 @@
 .stack > .grip { pointer-events: auto; }
 /* Until a finger has rested on it, a swipe over it scrolls the page. */
 .pull { cursor: ns-resize; touch-action: auto; }
-.held i { transform: scale(1.18); }
+.touched i { transform: scale(1.18); transition: transform 0.35s linear; }
+.held i { transform: scale(1.34); background: var(--ink); color: var(--reorder); }
+/* How the handle works, for a finger, until it has been pulled once. */
+.hint { position: absolute; left: 50%; z-index: 7; margin-top: -72px; padding: 4px 8px 5px; border: 1.5px solid var(--text-primary); border-radius: 3px; background: var(--bg-card); color: var(--text-primary); font-size: 13.5px; line-height: 1.15; font-weight: 680; white-space: nowrap; transform: translateX(-50%); animation: fade 0.3s 1.3s backwards; }
 /* The touch belongs to the handle itself: what is in it changes during a pull, and a touch ends with the element it began on. */
 .grip i { pointer-events: none; display: grid; place-items: center; min-width: 30px; min-height: 24px; padding: 3px 6px; border-radius: 2px; background: var(--text-primary); color: var(--bg-card); font: 750 14px/16px var(--font-ui); transition: transform 0.15s; }
 .grip i::after { content: ''; position: absolute; left: 50%; top: 35px; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--text-primary); border-bottom: 0; }

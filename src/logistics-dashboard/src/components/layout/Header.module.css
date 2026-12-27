@@ -153,4 +153,7 @@ button.searchWrap:hover {
 @media (max-width: 640px) {
   .subtitle, .local { display: none; } /* The strip above says it. */
   .settingsBtn { display: none; } /* It is in the menu. */
+  /* Only the dot, and the word for a screen reader: these are longer than the room beside the name of the app. */
+  .connecting, .reconnecting { font-size: 0; }
 }
+@media (max-width: 374px) { .connection { font-size: 0; } }

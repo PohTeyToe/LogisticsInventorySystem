@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getPurchaseOrders, getPurchaseOrder, createPurchaseOrder, updatePurchaseOrderStatus, deletePurchaseOrder } from '../../api/purchaseOrders';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../../types';
-import { STOCK_VIEWS, checkedList, invalidateStock, refreshSoon, stockWrite } from './stockWrites';
+import { STOCK_VIEWS, checkedList, invalidateStock, markOwn, markPlaces, refreshSoon, showItems, stockWrite, writeAhead } from './stockWrites';
 
 export const purchaseOrderKeys = {
   all: ['purchaseOrders'] as const,
@@ -39,6 +39,7 @@ export function refreshOrders(queryClient: QueryClient) {
  */
 function showOrder(queryClient: QueryClient, order: PurchaseOrder | undefined) {
   if (!order?.id || !order.status) return false;
+  markOwn(queryClient, `order ${order.id} ${order.status}`);
   void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all });
   for (const [key, list] of queryClient.getQueriesData<PurchaseOrder[]>({ queryKey: purchaseOrderKeys.lists() })) {
     if (!list) continue;
@@ -52,12 +53,14 @@ function showOrder(queryClient: QueryClient, order: PurchaseOrder | undefined) {
 }
 
 /**
- * After a write to an order. When the page already shows the answer, one read a moment later does for this and for the live
- * updates that follow. Without one, it reads at once: a lost reply does not prove that nothing was saved.
+ * After a write to an order. When the page already shows the answer, one read does for all steps of a burst. Without an
+ * answer, it reads at once: a lost reply does not prove that nothing was saved.
  */
 function settleOrder(queryClient: QueryClient, order: PurchaseOrder | undefined, movesStock: boolean) {
-  if (showOrder(queryClient, order)) {
-    refreshSoon(queryClient, movesStock ? [...STOCK_VIEWS, 'purchaseOrders', 'warehouses'] : ['purchaseOrders']);
+  const loading = queryClient.getQueriesData({ queryKey: purchaseOrderKeys.lists() }).some(([, list]) => list === undefined); // Stopped by the write.
+  if (order?.id && !loading) {
+    refreshSoon(queryClient, movesStock ? [...STOCK_VIEWS, 'purchaseOrders'] : ['purchaseOrders'], { own: true });
+    if (movesStock) markPlaces(queryClient);
     return;
   }
   refreshOrders(queryClient);
@@ -68,6 +71,7 @@ export function useCreatePurchaseOrder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (order: Parameters<typeof createPurchaseOrder>[0]) => createPurchaseOrder(order),
+    onSuccess: (order) => { showOrder(queryClient, order); },
     onSettled: (order) => settleOrder(queryClient, order, false),
   });
 }
@@ -78,7 +82,16 @@ export const orderStatusWrite = { mutationKey: ['purchaseOrderStatus'] };
 export function useUpdatePurchaseOrderStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status }: { id: number; status: PurchaseOrderStatus }) => updatePurchaseOrderStatus(id, status),
+    // A delivery changes the stock, so no count is read while one is on its way.
+    mutationFn: ({ id, status }: { id: number; status: PurchaseOrderStatus }) => writeAhead(queryClient, async () => {
+      const order = await updatePurchaseOrderStatus(id, status);
+      if (showOrder(queryClient, order) && status === 'Delivered') {
+        const brought = new Map<string, number>();
+        for (const line of order.items ?? []) brought.set(line.itemSku, (brought.get(line.itemSku) ?? 0) + line.quantity);
+        showItems(queryClient, (row) => (brought.has(row.sku) ? { ...row, quantity: row.quantity + brought.get(row.sku)! } : row));
+      }
+      return order;
+    }),
     ...orderStatusWrite,
     ...stockWrite(queryClient),
     onSettled: (order, _error, { status }) => settleOrder(queryClient, order, status === 'Delivered' || !order), // A delivery adds its items to stock.

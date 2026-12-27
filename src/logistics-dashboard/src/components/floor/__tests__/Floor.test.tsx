@@ -83,7 +83,8 @@ describe('Keep every stack out of the yellow', () => {
     reads.length = 0
     for (let i = 0; i < 8; i++) fireEvent.click(part('Take 1'))
     await waitFor(() => expect(JSON.parse(localStorage.getItem(COPY)!).items.find((i: InventoryItem) => i.sku === 'LBL-SHP-024').quantity).toBe(4))
-    await new Promise((next) => setTimeout(next, 1500))
+    await waitFor(() => expect(reads).toContain('/api/inventory'))
+    await pause(1_000)
     expect(reads.filter((url) => url === '/api/inventory')).toHaveLength(1)
   })
 

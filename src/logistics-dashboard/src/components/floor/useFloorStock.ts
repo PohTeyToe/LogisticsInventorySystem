@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { notifyManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { inventoryKeys, useAllInventoryItems } from '../../hooks/queries/useInventoryQueries';
 import { createStockMovement } from '../../api/stockMovements';
-import { refreshStockSoon, writeAhead } from '../../hooks/queries/stockWrites';
+import { STOCK_VIEWS, markPlaces, refreshSoon, showItems, showMovement, writeAhead } from '../../hooks/queries/stockWrites';
 import { describeWriteError } from '../../utils/writeError';
 import { movementQuantity } from '../../utils/movement';
 import type { InventoryItem } from '../../types';
@@ -28,9 +28,9 @@ export function useFloorStock(refreshMs: number) {
   const countNow = useCallback((id: number) => Math.max(0,
     (queryClient.getQueryData<Rows>(ALL)?.rows.find((row) => row.id === id)?.quantity ?? 0) + (queryClient.getQueryData<Unsaved>(UNSAVED)?.[id] ?? 0)), [queryClient]);
 
-  /** Resolves to whether it was saved. */
+  /** Resolves to what went wrong, or to nothing when it was saved. */
   const change = useCallback(async (item: InventoryItem, by: number, reason = by < 0 ? 'Taken from the stack' : 'Put on the stack') => {
-    if (!by) return true;
+    if (!by) return '';
     const type = by < 0 ? 'OUT' as const : 'IN' as const;
     const quantity = Math.abs(by);
     const add = (n: number) => queryClient.setQueryData<Unsaved>(UNSAVED, (all = NOTHING) => ({ ...all, [item.id]: (all[item.id] ?? 0) + n }));
@@ -38,24 +38,23 @@ export function useFloorStock(refreshMs: number) {
     add(by);
     try {
       await writeAhead(queryClient, async () => {
-        await createStockMovement({ inventoryItemId: item.id, type, quantity, reason });
+        const movement = await createStockMovement({ inventoryItemId: item.id, type, quantity, reason });
         notifyManager.batch(() => {
-          queryClient.setQueryData<Rows>(ALL, (all) => all && {
-            ...all, rows: all.rows.map((row) => (row.id === item.id ? { ...row, quantity: row.quantity + by } : row)),
-          });
+          showItems(queryClient, (row) => (row.id === item.id ? { ...row, quantity: row.quantity + by } : row));
+          showMovement(queryClient, movement);
           add(-by);
         });
       });
-      return true;
+      refreshSoon(queryClient, ['inventory', 'reports'], { own: true });
+      return '';
     } catch (e) {
       add(-by);
-      setError({
-        id: item.id,
-        message: describeWriteError(e, `Not saved: ${movementQuantity({ type, quantity })}.`, `Could not confirm ${movementQuantity({ type, quantity })}. Check the count before you repeat it.`),
-      });
-      return false;
+      const message = describeWriteError(e, `Not saved: ${movementQuantity({ type, quantity })}.`, `Could not confirm ${movementQuantity({ type, quantity })}. Check the count before you repeat it.`);
+      setError({ id: item.id, message });
+      refreshSoon(queryClient, STOCK_VIEWS); // Someone else may have changed the stock, or only the reply was lost.
+      return message;
     } finally {
-      refreshStockSoon(queryClient); // After a failure too: someone else may have changed the stock, or the reply was lost.
+      markPlaces(queryClient);
     }
   }, [queryClient]);
 

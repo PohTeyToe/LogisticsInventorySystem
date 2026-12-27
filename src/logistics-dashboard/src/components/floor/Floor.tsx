@@ -26,6 +26,9 @@ const LABEL = { width: 372, height: 360 };
 const TITLE = { share: 0.4, height: 244 };
 const CROWDED_TITLE = { share: 0.4, height: 292 };
 
+/** This visitor has pulled a stack by its handle, and knows how it works. */
+const HANDLE_KEY = 'logistics-handle-known';
+
 const inWords = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
 
 /** The first screen: the stock on one floor, with the yellow up to the reorder level. */
@@ -42,8 +45,12 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
   const [filters, setFilters] = useState(EVERYTHING);
   const [picked, setPicked] = useState<number>();
   const [pulled, setPulled] = useState<{ id: number; by: number }>();
-  const [undo, setUndo] = useState<{ item: InventoryItem; by: number }>();
+  const [undo, setUndo] = useState<{ item: InventoryItem; by: number; saved: Promise<string>; waiting?: boolean }>();
+  const [failed, setFailed] = useState('');
+  const asked = useRef<Promise<string>>(undefined); // The change that Undo waits for.
   const [missed, setMissed] = useState(false);
+  const finger = useMediaQuery('(pointer: coarse)');
+  const [pulledBefore, setPulledBefore] = useState(() => localStorage.getItem(HANDLE_KEY) === 'yes');
   const scene = useRef<HTMLDivElement>(null);
   const [arrived, setArrived] = useState<{ id: number; units: number; order: PurchaseOrder }>();
   const [counted, setCounted] = useState<{ id: number; quantity: number }>();
@@ -115,17 +122,30 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
     setPulled(undefined);
     const units = Math.max(by, -countNow(id));
     if (!item || !units) return;
-    const step = { item, by: units };
+    const saved = save(item, units);
     setMissed(false);
-    setUndo(step);
-    void save(item, units).then((saved) => { if (!saved) setUndo((now) => (now === step ? undefined : now)); });
+    setFailed('');
+    if (!pulledBefore) { setPulledBefore(true); localStorage.setItem(HANDLE_KEY, 'yes'); }
+    setUndo({ item, by: units, saved });
+    void saved.then((problem) => {
+      if (!problem || asked.current === saved) return;
+      setUndo((now) => (now?.saved === saved ? undefined : now));
+      setFailed(problem);
+    });
   };
-  const takeBack = () => {
-    if (!undo) return;
-    setUndo(undefined);
-    const stack = document.querySelector<HTMLElement>(`[data-stack="${undo.item.id}"]`);
-    (stack?.querySelector<HTMLElement>('[role="slider"]') ?? stack?.querySelector('button'))?.focus({ preventScroll: true });
-    void save(undo.item, -undo.by, undo.by < 0 ? 'Undone: taken from the stack' : 'Undone: put on the stack');
+  // Only what was saved can be taken back. The other way round would bring in stock that never left.
+  const takeBack = async () => {
+    if (!undo || undo.waiting) return;
+    const { item, by, saved } = undo;
+    asked.current = saved;
+    setUndo({ ...undo, waiting: true });
+    const problem = await saved;
+    setUndo((now) => (now?.saved === saved ? undefined : now));
+    if (problem) { setFailed(`Nothing to undo. ${problem}`); return; }
+    const stack = document.querySelector<HTMLElement>(`[data-stack="${item.id}"]`);
+    const now = document.activeElement;
+    if (!now || now === document.body || now.matches('[data-undo]')) (stack?.querySelector<HTMLElement>('[role="slider"]') ?? stack?.querySelector('button'))?.focus({ preventScroll: true });
+    void save(item, -by, by < 0 ? 'Undone: taken from the stack' : 'Undone: put on the stack');
   };
   const receive = (order: PurchaseOrder, item: InventoryItem) => {
     setUndo(undefined);
@@ -190,7 +210,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
       <div ref={scene} className={styles.scene}>
         <Scene
           items={shown} groups={groups} rest={block} narrow={narrow}
-          selectedId={chosen?.id} pulled={inPull} arrived={arrived}
+          selectedId={chosen?.id} pulled={inPull} arrived={arrived} hint={finger && !pulledBefore ? 'Hold, then pull' : undefined}
           onSelect={pick} onPull={(id, by) => setPulled({ id, by })} onRelease={release} onMiss={() => setMissed(true)} onCount={count}
           headroom={stacked ? 30 : 168} label={stacked ? undefined : LABEL} title={stacked ? undefined : crowded ? CROWDED_TITLE : TITLE}
         />
@@ -211,7 +231,8 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
         </div>
       )}
       <div aria-live="polite">
-        {undo ? <UndoBar key={`${undo.item.id} ${undo.by}`} text={`${undo.by < 0 ? 'Took' : 'Put'} ${Math.abs(undo.by).toLocaleString()} ${undo.by < 0 ? 'off' : 'on'} ${undo.item.name}.`} onUndo={takeBack} onDone={() => setUndo(undefined)} />
+        {undo ? <UndoBar key={`${undo.item.id} ${undo.by}`} waiting={undo.waiting} text={undo.waiting ? 'Undone as soon as the server has answered.' : `${undo.by < 0 ? 'Took' : 'Put'} ${Math.abs(undo.by).toLocaleString()} ${undo.by < 0 ? 'off' : 'on'} ${undo.item.name}.`} onUndo={() => void takeBack()} onDone={() => setUndo(undefined)} />
+          : failed ? <UndoBar key={failed} text={failed} onDone={() => setFailed('')} />
           : missed && <UndoBar text="To change the stock, hold the black handle and then pull it up or down." onDone={() => setMissed(false)} />}
       </div>
       <RestList open={listOpen} items={rest} onClose={() => setListOpen(false)} onPick={(id) => { pick(id); setListOpen(false); }} />

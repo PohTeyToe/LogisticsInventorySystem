@@ -1,14 +1,33 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { InventoryItem, ValuationReport, LowStockAlert, PaginatedResponse, StockMovement } from '../../types';
 
 export const STOCK_VIEWS = ['inventory', 'reports', 'stockMovements'];
-/** After the last live update, and after the last press of a visitor who may press again. One read then serves them all: the API allows 100 requests a minute. */
-const QUIET_MS = 500;
-const OWN_QUIET_MS = 1_000;
+const ALL_ITEMS = ['inventory', 'all-items'];
+type AllItems = { rows: InventoryItem[]; complete: boolean };
 
-interface Book { pending: number; sent: number; waiting: (() => void)[]; views: Set<string>; timer?: ReturnType<typeof setTimeout> }
+// The API allows 100 requests a minute for all tabs of a visitor together, and holds back the rest until the minute is over.
+/** A change from somewhere else is read when it has been quiet this long, */
+const QUIET_MS = 500;
+/** but not longer after the first one than this, */
+const PATIENCE_MS = 2_000;
+/** and not sooner after the last read. */
+const GAP_MS = 4_000;
+/** The page shows its own changes by itself. It checks them once, when the visitor has stopped, */
+const OWN_QUIET_MS = 3_000;
+/** or after this long when they go on. */
+const OWN_PATIENCE_MS = 12_000;
+
+interface Wish { views: string[]; own: boolean; mine?: () => boolean }
+interface Book {
+  pending: number; sent: number; waiting: (() => void)[];
+  wishes: Wish[]; timer?: ReturnType<typeof setTimeout>; lastRead: number;
+  ownSince?: number; ownAt?: number; otherSince?: number; otherAt?: number;
+  /** What this page has just written, by the names that the live updates give it. */
+  marks: Map<string, number>;
+}
 const books = new WeakMap<QueryClient, Book>();
 function bookOf(queryClient: QueryClient) {
-  const book = books.get(queryClient) ?? { pending: 0, sent: 0, waiting: [], views: new Set<string>() };
+  const book: Book = books.get(queryClient) ?? { pending: 0, sent: 0, waiting: [], wishes: [], lastRead: -Infinity, marks: new Map() };
   books.set(queryClient, book);
   return book;
 }
@@ -44,23 +63,100 @@ export async function readBetweenWrites<T>(queryClient: QueryClient, read: () =>
   }
 }
 
-/** Reads these views again soon, once for everything that happens until then. The timer outlives the page: the next one can show the same views. */
-export function refreshSoon(queryClient: QueryClient, views: string[], wait = QUIET_MS) {
+/** Remembers a write of this page, so that the live update about it is not taken for news. */
+export function markOwn(queryClient: QueryClient, name: string) {
+  const { marks } = bookOf(queryClient);
+  marks.set(name, Date.now());
+  marks.forEach((at, old) => { if (Date.now() - at > 15_000) marks.delete(old); });
+}
+/** Once for each write: the same name can come again from somewhere else. */
+const isOwn = (queryClient: QueryClient, name: string) => bookOf(queryClient).marks.delete(name);
+
+/**
+ * Reads these views again soon, once for everything that happens until then. `name` is what a live update is about: it is
+ * dropped when this page did it. The timer outlives the page, because the next one can show the same views.
+ */
+export function refreshSoon(queryClient: QueryClient, views: string[], { own = false, name }: { own?: boolean; name?: string } = {}) {
   const book = bookOf(queryClient);
-  views.forEach((view) => book.views.add(view));
-  clearTimeout(book.timer);
-  book.timer = setTimeout(() => void settled(book).then(() => {
-    const now = [...book.views];
-    book.views.clear();
-    now.forEach((view) => void queryClient.cancelQueries({ queryKey: [view] })); // As below.
-    now.forEach((view) => void queryClient.invalidateQueries({ queryKey: [view] }));
-  }), wait);
+  const now = Date.now();
+  book.wishes.push({ views, own, mine: name === undefined ? undefined : () => isOwn(queryClient, name) });
+  if (own) {
+    book.ownSince ??= now;
+    book.ownAt = Math.min(now + OWN_QUIET_MS, book.ownSince + OWN_PATIENCE_MS);
+  } else {
+    book.otherSince ??= now;
+    book.otherAt = Math.max(Math.min(now + QUIET_MS, book.otherSince + PATIENCE_MS), book.lastRead + GAP_MS);
+  }
+  arm(queryClient, book);
 }
 
-/** The same after a movement on the floor. The buildings and categories are read again when they are shown next. */
-export function refreshStockSoon(queryClient: QueryClient) {
-  refreshSoon(queryClient, STOCK_VIEWS, OWN_QUIET_MS);
-  markPlaces(queryClient);
+function arm(queryClient: QueryClient, book: Book) {
+  clearTimeout(book.timer);
+  const at = Math.min(book.ownAt ?? Infinity, book.otherAt ?? Infinity);
+  if (at < Infinity) book.timer = setTimeout(() => void settled(book).then(() => readWishes(queryClient, book)), Math.max(0, at - Date.now()));
+}
+
+function readWishes(queryClient: QueryClient, book: Book) {
+  const now = Date.now();
+  if (book.otherAt !== undefined && book.otherAt <= now) {
+    book.wishes = book.wishes.filter((wish) => !wish.mine?.()); // By now the answers to the page's own writes have come.
+    book.otherAt = book.otherSince = undefined;
+    // Only news about itself. Its own check can wait until the visitor has stopped.
+    if (book.wishes.every((wish) => wish.own) && (book.ownAt ?? 0) > now) { arm(queryClient, book); return; }
+  } else if ((book.ownAt ?? Infinity) > now) { arm(queryClient, book); return; }
+  const views = new Set(book.wishes.flatMap((wish) => wish.views));
+  book.wishes = [];
+  book.ownAt = book.ownSince = book.otherAt = book.otherSince = undefined;
+  if (!views.size) return;
+  book.lastRead = now;
+  // The stock says it all, where the page has all of it: see `showReports`.
+  if (views.has('inventory') && reportsFollow(queryClient)) views.delete('reports');
+  views.forEach((view) => void queryClient.cancelQueries({ queryKey: [view] })); // As below.
+  views.forEach((view) => void queryClient.invalidateQueries({ queryKey: [view] }));
+}
+
+/** Whether the whole stock is on this page and agrees with the reports, so that they can be worked out from it. */
+function reportsFollow(queryClient: QueryClient) {
+  const stock = queryClient.getQueryCache().find({ queryKey: ALL_ITEMS });
+  return !!stock?.isActive() && agrees(stock.state.data as AllItems | undefined, queryClient.getQueryData<ValuationReport>(['reports', 'valuation']));
+}
+const agrees = (all: AllItems | undefined, report: ValuationReport | undefined) => !!all?.complete && all.rows.length > 0 && report?.totalItems === all.rows.length;
+
+/** Works the reports out from the stock, as the API does. That saves two reads after every change, and they never disagree. */
+export function showReports(queryClient: QueryClient, all: AllItems | undefined) {
+  const report = queryClient.getQueryData<ValuationReport>(['reports', 'valuation']);
+  if (!all || !report || !agrees(all, report)) return;
+  const value = (rows: InventoryItem[]) => Math.round(rows.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0) * 100) / 100;
+  queryClient.setQueryData<ValuationReport>(['reports', 'valuation'], {
+    ...report,
+    totalQuantity: all.rows.reduce((sum, i) => sum + i.quantity, 0),
+    totalValue: value(all.rows),
+    categoryBreakdown: report.categoryBreakdown.map((c) => ({ ...c, totalValue: value(all.rows.filter((i) => (i.categoryName ?? 'Uncategorized') === c.categoryName)) })),
+    warehouseBreakdown: report.warehouseBreakdown.map((w) => ({ ...w, totalValue: value(all.rows.filter((i) => (i.warehouseName ?? 'Unassigned') === w.warehouseName)) })),
+  });
+  if (!queryClient.getQueryData(['reports', 'low-stock', undefined])) return;
+  queryClient.setQueryData<LowStockAlert[]>(['reports', 'low-stock', undefined], all.rows
+    .filter((i) => i.quantity <= i.reorderLevel)
+    .sort((a, b) => a.quantity - b.quantity)
+    .map((i) => ({ itemId: i.id, sku: i.sku, name: i.name, currentQuantity: i.quantity, reorderLevel: i.reorderLevel, categoryName: i.categoryName, warehouseName: i.warehouseName })));
+}
+
+/** Changes products wherever they are shown, with what the API has just confirmed. */
+export function showItems(queryClient: QueryClient, change: (item: InventoryItem) => InventoryItem) {
+  queryClient.setQueryData<AllItems>(ALL_ITEMS, (all) => all && { ...all, rows: all.rows.map(change) });
+  queryClient.setQueriesData<PaginatedResponse<InventoryItem>>({ queryKey: ['inventory', 'list'] }, (list) => list && { ...list, items: list.items.map(change) });
+  showReports(queryClient, queryClient.getQueryData<AllItems>(ALL_ITEMS));
+}
+
+/** Puts a movement that the API has just recorded at the top of the lists that would have it. */
+export function showMovement(queryClient: QueryClient, movement: StockMovement | undefined) {
+  if (!movement?.id) return;
+  markOwn(queryClient, `movement ${movement.id}`);
+  for (const [key, list] of queryClient.getQueriesData<StockMovement[]>({ queryKey: ['stockMovements', 'list'] })) {
+    const asked = key[2] as { itemId?: number; type?: string; limit?: number } | undefined;
+    if (!list || asked?.itemId || (asked?.type && asked.type !== movement.type) || list.some((row) => row.id === movement.id)) continue;
+    queryClient.setQueryData(key, [movement, ...list].slice(0, asked?.limit ?? 50));
+  }
 }
 
 /** Refreshes the cached views that depend on stock counts, in the background. */
@@ -70,13 +166,15 @@ export function invalidateStock(queryClient: QueryClient) {
   for (const view of STOCK_VIEWS) void queryClient.cancelQueries({ queryKey: [view] });
   for (const view of STOCK_VIEWS) void queryClient.invalidateQueries({ queryKey: [view] });
   markPlaces(queryClient);
+  void queryClient.invalidateQueries({ queryKey: ['categories'], refetchType: 'none' }); // They count their items.
 }
 
-function markPlaces(queryClient: QueryClient) {
-  // Utilization and the number of items depend on stock, but the pages that write stock only list the names.
-  // Refetch on the next visit instead of once per write, to stay within the API's rate limit.
+/**
+ * How full the buildings are depends on stock, but the pages that write stock work that out or only list the names. So
+ * they are read again on the next visit instead of once per write, to stay within the API's rate limit.
+ */
+export function markPlaces(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['warehouses'], refetchType: 'none' });
-  void queryClient.invalidateQueries({ queryKey: ['categories'], refetchType: 'none' });
 }
 
 /** Query options for the lists that people check when a write gets no reply. */

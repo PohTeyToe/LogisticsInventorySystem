@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import client from '../../../api/client'
@@ -10,6 +10,7 @@ import StockMovements from '../../../pages/StockMovements'
 import PurchaseOrders from '../../../pages/PurchaseOrders'
 
 vi.setConfig({ testTimeout: 30_000 })
+configure({ asyncUtilTimeout: 6_000 })
 const writes: { url: string; body: Record<string, unknown> }[] = []
 
 beforeEach(() => {

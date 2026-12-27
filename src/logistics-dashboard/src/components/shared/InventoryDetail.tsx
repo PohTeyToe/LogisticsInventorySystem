@@ -49,7 +49,7 @@ export default function InventoryDetail({ item, items, orders, movements, notice
     return () => clearTimeout(timer);
   }, [arrived]);
   const area = useRef<HTMLElement>(null);
-  useKeepFocus(area, ['[data-next]', 'button']);
+  useKeepFocus(area, ['[data-next]', '[data-rest]']);
 
   const extra = ([
     ['Warehouse Zone', item.warehouseZone], ['Lot Number', item.lotNumber], ['Serial Number', item.serialNumber],
@@ -72,7 +72,7 @@ export default function InventoryDetail({ item, items, orders, movements, notice
       </dl>
 
       <section ref={area} className={styles.section}>
-        <h3>On Order</h3>
+        <h3 tabIndex={-1} data-rest>On Order</h3>
         <p className={styles.coming}>
           <span>{!orders ? 'The orders are not loaded.' : incoming ? <><b>{incoming.toLocaleString()} on order</b>{open.length > 1 && ` in ${open.length} orders`}</> : `Nothing is on order.${isLowStock ? ' It is time to reorder.' : ''}`}</span>
           {orders && !open.length && !arrived && !isLowStock && !writing && <Button onClick={() => setWriting(true)}>Reorder</Button>}

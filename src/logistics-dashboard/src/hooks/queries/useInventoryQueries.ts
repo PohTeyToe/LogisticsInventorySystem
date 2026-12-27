@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getInventory, getInventoryItem, getLowStockItems, createInventoryItem, updateInventoryItem } from '../../api/inventory';
 import { fetchAllPages } from '../../api/fetchAllPages';
-import type { CreateInventoryItemRequest, InventoryItem, PaginatedResponse, UpdateInventoryItemRequest } from '../../types';
-import { checkedList, readBetweenWrites, stockWrite } from './stockWrites';
+import type { CreateInventoryItemRequest, UpdateInventoryItemRequest } from '../../types';
+import { STOCK_VIEWS, checkedList, invalidateStock, markOwn, readBetweenWrites, refreshSoon, showItems, showReports, stockWrite } from './stockWrites';
 
 export const inventoryKeys = {
   all: ['inventory'] as const,
@@ -36,10 +36,15 @@ export function useAllInventoryItems(refreshMs = 0, enabled = true) {
   return useQuery({
     enabled,
     queryKey: [...inventoryKeys.all, 'all-items'] as const,
-    queryFn: ({ signal }) => readBetweenWrites(queryClient, () => fetchAllPages((page, pageSize) => {
-      signal.throwIfAborted(); // Leaving the page or refreshing stops the remaining requests.
-      return getInventory(page, pageSize);
-    })),
+    queryFn: async ({ signal }) => {
+      const all = await readBetweenWrites(queryClient, () => fetchAllPages((page, pageSize) => {
+        signal.throwIfAborted(); // Leaving the page or refreshing stops the remaining requests.
+        return getInventory(page, pageSize);
+      }));
+      signal.throwIfAborted();
+      showReports(queryClient, all);
+      return all;
+    },
     refetchInterval: refreshMs || false,
   });
 }
@@ -56,6 +61,7 @@ export function useCreateInventoryItem() {
   return useMutation({
     mutationFn: (item: CreateInventoryItemRequest) => createInventoryItem(item),
     ...stockWrite(queryClient),
+    onSuccess: (saved) => { if (saved?.id) markOwn(queryClient, `item ${saved.id} Created`); },
   });
 }
 
@@ -66,16 +72,15 @@ export function useUpdateInventoryItem() {
     ...stockWrite(queryClient),
     // Show the saved stock at once, so a form reopened before the refetch does not start from the old row.
     onSuccess: (saved, { id }) => {
-      queryClient.setQueriesData<PaginatedResponse<InventoryItem>>({ queryKey: inventoryKeys.lists() }, (list) => list && {
-        ...list,
-        // The update response can leave out the category and warehouse names.
-        items: list.items.map((row) => row.id === id
-          ? { ...row, ...saved, categoryName: row.categoryName, warehouseName: row.warehouseName }
-          : row),
-      });
-      queryClient.setQueryData<{ rows: InventoryItem[]; complete: boolean }>([...inventoryKeys.all, 'all-items'], (all) => all && {
-        ...all, rows: all.rows.map((row) => (row.id === id ? { ...row, ...saved, categoryName: row.categoryName, warehouseName: row.warehouseName } : row)),
-      });
+      markOwn(queryClient, `item ${id} Updated`);
+      // The update response can leave out the category and warehouse names.
+      showItems(queryClient, (row) => (row.id === id ? { ...row, ...saved, categoryName: row.categoryName, warehouseName: row.warehouseName } : row));
+    },
+    onSettled: (saved, _error, { item }) => {
+      // Only counts and prices are worked out here. A new name or place shows in more lists.
+      const known = saved && Object.keys(item).every((key) => ['quantity', 'expectedQuantity', 'unitPrice', 'reorderLevel'].includes(key));
+      if (known) refreshSoon(queryClient, STOCK_VIEWS, { own: true });
+      else invalidateStock(queryClient);
     },
   });
 }

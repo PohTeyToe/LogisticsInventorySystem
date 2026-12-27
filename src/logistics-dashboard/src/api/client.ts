@@ -23,10 +23,9 @@ const client = axios.create({
 if (SAMPLE) client.defaults.adapter = async (config) => (await import('../sample/adapter')).sampleAdapter(config);
 
 client.interceptors.request.use((config) => {
-  const tenantId = localStorage.getItem(SESSION.tenant) || DEFAULT_TENANT;
-  config.headers['X-Tenant-Id'] = tenantId;
-
   const token = localStorage.getItem(SESSION.token);
+  // The token names the tenant, and the API refuses a header with another one. Another tab can sign in between two reads.
+  if (!token) config.headers['X-Tenant-Id'] = localStorage.getItem(SESSION.tenant) || DEFAULT_TENANT;
   if (token) {
     config.headers['Authorization'] = `Bearer ${token}`;
     visitsAsGuest = isGuest();

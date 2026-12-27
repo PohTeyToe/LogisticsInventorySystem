@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { AxiosError } from 'axios'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
 import { inStock, labels, part, pause, queries, show, stored, taken } from './onTheFloor'
@@ -61,23 +62,91 @@ describe('Pulling a stack', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
   })
 
-  it('leaves the stock alone when a finger swipes over the handle, and pulls once it has rested there', async () => {
+  it('leaves the stock alone under a finger that swipes or rests for a moment, and pulls once it is held', async () => {
     const { pull } = await labels('touch')
-    pull.start()
-    pull.by(34)
-    pull.end()
+    // A thumb on its way to scrolling, at once and after a rest.
+    for (const rest of [0, 220]) {
+      pull.start()
+      if (rest) await act(() => pause(rest))
+      pull.by(34)
+      pull.end()
+    }
     expect(await screen.findByText(/hold the black handle/)).toBeInTheDocument()
     pull.start()
-    await act(() => pause(200))
+    await act(() => pause(420))
     pull.aside(60)
     pull.end()
     await pause(300)
     expect(taken()).toEqual([])
     pull.start()
-    await act(() => pause(200))
+    await act(() => pause(420))
     pull.by(-3)
     pull.end()
     await waitFor(() => expect(taken()).toMatchObject([{ type: 'OUT', quantity: 3 }]))
+  })
+
+  describe('Undo before the answer', () => {
+    /** Pulls three off and presses Undo while the first request is under way. `answer` then says how that went. */
+    async function undoEarly() {
+      const { pull } = await labels()
+      const posts: { type: string; quantity: number }[] = []
+      let answer: (how: 'saved' | 'refused' | 'lost') => void = () => {}
+      client.defaults.adapter = async (config) => {
+        if (config.method !== 'post') return sampleAdapter(config)
+        posts.push(JSON.parse(config.data))
+        if (posts.length > 1) return sampleAdapter(config)
+        const how = await new Promise<string>((go) => { answer = go })
+        if (how === 'refused') throw new AxiosError('Refused', undefined, config, {}, { status: 503, data: '', statusText: '', headers: {}, config })
+        const reply = await sampleAdapter(config)
+        if (how === 'lost') throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config)
+        return reply
+      }
+      pull.start()
+      pull.by(-3)
+      pull.end()
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      await act(() => pause(400))
+      expect(posts).toMatchObject([{ type: 'OUT', quantity: 3 }]) // Nothing goes back before it is known that something left.
+      return { posts, answer: (how: 'saved' | 'refused' | 'lost') => act(async () => { answer(how); await pause(500) }) }
+    }
+
+    it('brings back what left, once it has', async () => {
+      const { posts, answer } = await undoEarly()
+      await answer('saved')
+      await waitFor(() => expect(stored().quantity).toBe(12))
+      expect(posts).toMatchObject([{ type: 'OUT', quantity: 3 }, { type: 'IN', quantity: 3 }])
+      await waitFor(() => expect(inStock()).toBe('12'))
+    })
+
+    it('brings in nothing when the first change was not saved, and says so', async () => {
+      const { posts, answer } = await undoEarly()
+      await answer('refused')
+      expect(await screen.findByText(/^Nothing to undo\. /)).toBeInTheDocument()
+      expect(posts).toHaveLength(1)
+      expect(stored().quantity).toBe(12)
+      expect(inStock()).toBe('12')
+    })
+
+    it('leaves it to the visitor when the answer is lost', async () => {
+      const { posts, answer } = await undoEarly()
+      await answer('lost')
+      expect(await screen.findByText(/^Nothing to undo\. Could not confirm .* Check the count/)).toBeInTheDocument()
+      expect(posts).toHaveLength(1)
+      expect(stored().quantity).toBe(9)
+      await waitFor(() => expect(inStock()).toBe('9'))
+    })
+  })
+
+  it('offers no Undo for a change that was refused, and says why', async () => {
+    const { item, pull } = await labels()
+    await sampleAdapter({ method: 'post', url: '/api/stockmovement', data: JSON.stringify({ inventoryItemId: item.id, type: 'OUT', quantity: 10 }) } as never) // Someone else, unseen.
+    pull.start()
+    pull.by(-4)
+    pull.end()
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+    expect(screen.getAllByText('Insufficient stock. Available: 2, Requested: 4').length).toBeGreaterThan(0)
+    expect(stored().quantity).toBe(2)
   })
 
   it('counts a movement once when a read during it already has it', async () => {

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
@@ -11,6 +11,7 @@ import UserSession from './contexts/UserSession';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import { onePressOneStep } from './lib/onePress';
 import { SAMPLE_BUILD } from './lib/demo';
 import NotFound from './pages/NotFound';
 import styles from './App.module.css';
@@ -48,6 +49,7 @@ function Protected({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  useEffect(onePressOneStep, []);
   return (
     <Router>
       <AuthProvider>

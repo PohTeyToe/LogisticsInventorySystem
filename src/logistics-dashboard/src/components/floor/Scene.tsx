@@ -22,6 +22,8 @@ interface SceneProps {
   onPull?: (id: number, by: number) => void;
   /** Let go after this many units. None when it was given up. */
   onRelease?: (id: number, by: number) => void;
+  /** What to say beside the handle to someone with a finger who has not pulled one yet. */
+  hint?: string;
   /** Someone swiped over the handle, or did not hold it first. */
   onMiss?: () => void;
   /** Tells how many units a stack shows while its pieces come and go one by one. */
@@ -42,7 +44,7 @@ const GAP = 24;
 const COUNT = 26;
 const REST = 148;
 /** A finger has to rest on the handle this long before it pulls, and stay within this many pixels. */
-const HOLD_MS = 130;
+const HOLD_MS = 350;
 const SLIP = 9;
 /** A pull starts when it has gone this far, and more up or down than aside. */
 const CLEAR = 4;
@@ -52,6 +54,12 @@ type Sizes = { names: number; caption: number; map: number; pad: number; tail: n
 const WIDE: Sizes = { names: 118, caption: 26, map: 44, pad: 28, tail: 116, least: 31 };
 const MIDDLE: Sizes = { names: 124, caption: 28, map: 44, pad: 20, tail: 104, least: 42 };
 const NARROW: Sizes = { names: 46, caption: 24, map: 44, pad: 14, tail: 70, least: 58 };
+
+/** How much wider the name of a group is than its stacks and the gap after them. Nothing follows the last one. */
+function shortage(groups: SceneProps['groups'], width: number) {
+  const letters = (group: SceneProps['groups'][number]) => (group.name.length + (typeof group.note === 'string' ? group.note.length + 1 : 0)) * 6.7;
+  return groups.map((group, i) => (i === groups.length - 1 || !group.ids.length ? 0 : Math.max(0, letters(group) + 8 - group.ids.length * width - GAP)));
+}
 
 /** Pieces in the air. They live outside React: each is there for a moment and nothing depends on it. */
 function toss(layer: HTMLElement | null, piece: { sku: string; x: number; y: number; width: number; height: number; index: number }, falling: boolean) {
@@ -122,6 +130,7 @@ interface StackProps extends Pick<SceneProps, 'onSelect' | 'onPull' | 'onRelease
   /** Its units without the pull. */
   stock: number;
   arrived?: number;
+  hint?: string;
   /** One stack takes the Tab key. The arrows go on from there. */
   reachable: boolean;
   onStep: (from: number, by: number) => void;
@@ -130,7 +139,7 @@ interface StackProps extends Pick<SceneProps, 'onSelect' | 'onPull' | 'onRelease
 }
 
 const Stack = memo(function Stack({
-  item, x, width, line, floor, order, narrow, nameTop, selected, dragging, stock, arrived, reachable, onStep, layer, strike, onSelect, onPull, onRelease, onMiss, onCount, onLift,
+  item, x, width, line, floor, order, narrow, nameTop, selected, dragging, stock, arrived, hint, reachable, onStep, layer, strike, onSelect, onPull, onRelease, onMiss, onCount, onLift,
 }: StackProps) {
   const [shown, setShown] = useState(item.quantity);
   const [falls] = useState(() => !landed.has(item.sku));
@@ -188,6 +197,7 @@ const Stack = memo(function Stack({
   // someone takes a unit too, and then both have to stand. Keys can repeat faster than the page is drawn.
   const pull = useRef<{ by: number; x: number; y: number; live: boolean } | null>(null);
   const [held, setHeld] = useState(false);
+  const [touched, setTouched] = useState(false); // It grows while the finger rests on it, until it is held.
   const typed = useRef(0);
   const hold = useRef(0);
   const now = useRef({ stock, onRelease, onPull });
@@ -203,6 +213,7 @@ const Stack = memo(function Stack({
     const last = pull.current;
     pull.current = null;
     setHeld(false);
+    setTouched(false);
     if (last?.live) now.current.onRelease?.(item.id, keep ? last.by : 0);
   }, [item.id]);
 
@@ -212,8 +223,10 @@ const Stack = memo(function Stack({
     end(true); // What the keys had asked for until now.
     e.currentTarget.setPointerCapture(e.pointerId);
     pull.current = { by: 0, x: e.clientX, y: e.clientY, live: false };
-    if (e.pointerType === 'touch') hold.current = window.setTimeout(() => setHeld(true), HOLD_MS);
-    else setHeld(true);
+    if (e.pointerType === 'touch') {
+      setTouched(true);
+      hold.current = window.setTimeout(() => setHeld(true), HOLD_MS);
+    } else setHeld(true);
   };
   const drag = (e: PointerEvent) => {
     const start = pull.current;
@@ -297,13 +310,14 @@ const Stack = memo(function Stack({
       <span className={styles.count} style={{ top: floor + 5 }} aria-hidden="true">{shown.toLocaleString()}</span>
       <span className={styles.name} style={{ top: nameTop }} aria-hidden="true">{item.name}</span>
       {arrived !== undefined && <span className={styles.arrived} style={{ top: gripTop }} aria-hidden="true">+{arrived.toLocaleString()} delivered</span>}
+      {hint && !dragging && arrived === undefined && gripTop > 74 && <span className={styles.hint} style={{ top: gripTop }} aria-hidden="true">{held ? 'Now pull' : hint}</span>}
       {selected && onLift && (
         <span className={styles.grip} style={{ top: gripTop }} onPointerDown={grab} aria-hidden="true"><i><Move size={16} strokeWidth={2.6} /></i></span>
       )}
       {selected && onPull && (
         <span
           ref={grip}
-          className={`${styles.grip} ${styles.pull} ${held ? styles.held : ''}`}
+          className={`${styles.grip} ${styles.pull} ${held ? styles.held : touched ? styles.touched : ''}`}
           style={{ top: gripTop }}
           role="slider"
           tabIndex={0}
@@ -348,7 +362,7 @@ function FloorMap({ items, places, full, view, scroller }: {
 
 /** Products as stacks on one floor. All stacks share one scale: how often the stock covers the reorder level. */
 export default function Scene({
-  items, groups, present, selectedId, pulled, arrived, onSelect, onPull, onRelease, onMiss, onCount, onLift, rest, headroom = 150, title, label, narrow = false,
+  items, groups, present, selectedId, pulled, arrived, hint, onSelect, onPull, onRelease, onMiss, onCount, onLift, rest, headroom = 150, title, label, narrow = false,
 }: SceneProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -369,13 +383,17 @@ export default function Scene({
   const caption = captionHeight + (groups.some((group) => group.warning) ? 17 : 0);
   const blocks = groups.length + (rest ? 1 : 0);
   const free = size.width - pad - tail - GAP * Math.max(blocks - 1, 0) - (rest ? REST : 0);
-  const width = Math.min(66, Math.max(least, free / Math.max(items.length, 1)));
-  const map = narrow || free < items.length * least ? mapHeight : 0;
+  const each = (room: number) => Math.min(66, Math.max(least, room / Math.max(items.length, 1)));
+  // Narrower stacks leave some captions more to ask for. Twice is close enough.
+  const asks = (at: number) => shortage(groups, at).reduce((sum, more) => sum + more, 0);
+  const width = each(free - asks(each(free - asks(each(free)))));
+  const map = narrow || free - asks(width) < items.length * width - 1 ? mapHeight : 0;
   const floor = size.height - (COUNT + names + caption + map + 8);
   const nameTop = floor + COUNT + (narrow ? 2 : caption + 4);
   const captionTop = floor + COUNT + (narrow ? names + 2 : 2);
 
   const { places, spans, restAt, total } = useMemo(() => {
+    const short = shortage(groups, width);
     const at = new Map<number, number>();
     let x = pad;
     const block = rest && !narrow ? x : undefined;
@@ -384,6 +402,7 @@ export default function Scene({
     for (const group of groups) {
       const from = x;
       for (const id of group.ids) { at.set(id, x); x += width; }
+      x += short[ranges.length];
       ranges.push({ x: from, width: x - from });
       if (group.ids.length) x += GAP;
     }
@@ -467,6 +486,7 @@ export default function Scene({
               dragging={item.id === pulled?.id}
               stock={item.id === pulled?.id ? pulled.stock : item.quantity}
               arrived={item.id === arrived?.id ? arrived.units : undefined}
+              hint={item.id === selectedId ? hint : undefined}
               reachable={selectedId === undefined || !places.has(selectedId) || item.id === selectedId}
               onStep={step}
               layer={layer}

@@ -36,15 +36,15 @@ vi.mock('recharts', () => {
 import Dashboard from '../Dashboard'
 import { SignalRContext } from '../../contexts/signalRContextDef'
 
-const handlers = new Map<string, () => void>()
+const handlers = new Map<string, (about?: object) => void>()
 const live = {
   status: 'connected' as const,
-  on: (event: string, handler: () => void) => {
+  on: (event: string, handler: (about?: object) => void) => {
     handlers.set(event, handler)
     return () => { handlers.delete(event) }
   },
 }
-const send = (event: string) => handlers.get(event)!()
+const send = (event: string, about?: object) => handlers.get(event)?.(about)
 const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
 function renderPage() {
@@ -104,13 +104,13 @@ describe('Dashboard live updates', () => {
 
     // What the API sends for it: the order, then every item.
     act(() => {
-      send('PurchaseOrderUpdated')
-      for (let line = 0; line < 27; line++) send('InventoryUpdated')
+      send('PurchaseOrderUpdated', { orderId: 3, status: 'Delivered' })
+      for (let line = 0; line < 27; line++) send('InventoryUpdated', { itemId: line, action: 'PurchaseOrderDelivered' })
     })
     await pass(1000)
 
     expect(server.reads.sort()).toEqual([
-      '/api/inventory', '/api/purchaseorder', '/api/report/low-stock', '/api/report/valuation', '/api/warehouse',
+      '/api/inventory', '/api/purchaseorder', '/api/report/low-stock', '/api/report/valuation', '/api/stockmovement',
     ])
   })
 
@@ -146,7 +146,7 @@ describe('Dashboard live updates', () => {
     act(() => send('InventoryUpdated'))
     server.hold = false
     await act(async () => server.replies.forEach((reply) => reply()))
-    await pass(1000)
+    await pass(5000) // Not at once: many changes elsewhere must not use up the visitor's requests.
     expect(server.reads).toHaveLength(8)
   })
 
@@ -161,7 +161,7 @@ describe('Dashboard live updates', () => {
     await pass(1000)
 
     expect(server.reads.sort()).toEqual([
-      '/api/inventory', '/api/report/low-stock', '/api/report/valuation', '/api/stockmovement',
+      '/api/inventory', '/api/report/low-stock', '/api/report/valuation', '/api/stockmovement', '/api/warehouse',
     ])
   })
 })

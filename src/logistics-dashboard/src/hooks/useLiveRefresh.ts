@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { refreshSoon } from './queries/stockWrites';
+import { markPlaces, refreshSoon } from './queries/stockWrites';
 import { useSignalRContext } from './useSignalRContext';
 
 /** Reads again what a live update has changed. One place at a time listens: the Dashboard, or else the layout of the other pages. */
@@ -10,13 +10,23 @@ export function useLiveRefresh(enabled = true) {
 
   useEffect(() => {
     if (!enabled) return;
-    // Once, after the last event: a delivery sends one event per order line, and all users share the API's rate limit.
-    const refresh = (...views: string[]) => refreshSoon(queryClient, views);
+    // Every update names what it is about, except between the tabs of the browser copy. LowStockAlert always comes with one of these.
     const unsubs = [
-      on('InventoryUpdated', () => refresh('reports', 'inventory', 'warehouses')),
-      on('StockMovementCreated', () => refresh('stockMovements', 'reports', 'inventory')),
-      on('PurchaseOrderUpdated', () => refresh('purchaseOrders', 'reports', 'inventory')),
-      on('LowStockAlert', () => refresh('reports')),
+      on('StockMovementCreated', (about) => {
+        const { movementId } = (about ?? {}) as { movementId?: number };
+        refreshSoon(queryClient, ['inventory', 'reports', 'stockMovements'], { name: movementId === undefined ? undefined : `movement ${movementId}` });
+        markPlaces(queryClient);
+      }),
+      on('InventoryUpdated', (about) => {
+        const { itemId, action } = (about ?? {}) as { itemId?: number; action?: string };
+        if (action === 'StockMovement' || action === 'PurchaseOrderDelivered') return; // The movement or the order says it too.
+        refreshSoon(queryClient, ['inventory', 'reports', 'warehouses'], { name: action && `item ${itemId} ${action}` });
+      }),
+      on('PurchaseOrderUpdated', (about) => {
+        const { orderId, status } = (about ?? {}) as { orderId?: number; status?: string };
+        const views = !status || status === 'Delivered' ? ['purchaseOrders', 'inventory', 'reports', 'stockMovements'] : ['purchaseOrders'];
+        refreshSoon(queryClient, views, { name: status && `order ${orderId} ${status}` });
+      }),
     ];
     return () => unsubs.forEach((unsub) => unsub());
   }, [enabled, on, queryClient]);
