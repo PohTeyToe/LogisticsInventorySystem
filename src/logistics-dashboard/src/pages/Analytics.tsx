@@ -17,6 +17,7 @@ import { useAllInventoryItems } from '../hooks/queries/useInventoryQueries';
 import { useStockMovementsList } from '../hooks/queries/useStockMovementQueries';
 import { useValuationReport } from '../hooks/queries/useReportQueries';
 import type { InventoryItem, StockMovement } from '../types';
+import crud from './CrudPage.module.css';
 import styles from './Analytics.module.css';
 
 const NO_ITEMS: InventoryItem[] = [];
@@ -57,7 +58,7 @@ export default function Analytics() {
       <Header title="Analytics" subtitle="Inventory performance insights" />
       <main className={styles.content}>
         {(offline || retryable.length > 0) && (
-          <div className={styles.notice} role="alert">
+          <div className={crud.notice} role="alert">
             <div>
               {offline && <p>You are offline. Loading continues when the connection returns.</p>}
               {missing.length > 0 && <p>Could not load: {names(missing)}. The summary figures and the charts that need this data are hidden.</p>}

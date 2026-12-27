@@ -1,36 +1,4 @@
-.content {
-  padding: 20px 24px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 20px;
-  padding: 12px 16px;
-  border: 1px solid var(--status-danger);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  color: var(--text-primary);
-}
-
-/* Chart grids */
-.chartGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-/* Responsive */
-@media (max-width: 1280px) {
-  .chartGrid { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 640px) {
-  .content { padding: 12px; }
-}
+.content { flex: 1; padding: 20px 28px 60px; }
+.chartGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 34px 24px; margin-bottom: 34px; }
+@media (max-width: 1180px) { .chartGrid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .content { padding: 16px 12px 40px; } }

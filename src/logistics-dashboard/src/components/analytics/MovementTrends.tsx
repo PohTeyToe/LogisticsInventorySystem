@@ -2,10 +2,10 @@ import Card from '../shared/Card';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { getVar, CHART_COLORS } from './chartUtils';
+import { TICK, TOOLTIP } from './chartUtils';
 import ChartLegend from './ChartLegend';
 import type { MovementTrend } from './analyticsHelpers';
-import styles from './MovementTrends.module.css';
+import styles from './AbcAnalysis.module.css';
 
 interface MovementTrendsProps {
   data: MovementTrend[];
@@ -26,33 +26,32 @@ export default function MovementTrends({ data, scope, loading }: MovementTrendsP
     <Card title="Stock Movement Trends" count={scope}>
       {data.length > 0 ? (
         <>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={330}>
           <BarChart data={data} barGap={1} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
             <XAxis
               dataKey="date"
-              tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }}
+              tick={TICK}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }}
+              tick={TICK}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip
-              contentStyle={{ background: getVar('--bg-surface'), border: `1px solid ${getVar('--border-muted')}`, borderRadius: 8, fontSize: 12 }}
-              labelStyle={{ color: getVar('--text-primary') }}
-              cursor={{ fill: getVar('--bg-elevated') }}
+              {...TOOLTIP}
+              cursor={{ fill: 'var(--bg-elevated)' }}
               formatter={(value, name) => [
                 Number(value).toLocaleString(),
                 name === 'inQty' ? 'Units in' : 'Units out',
               ]}
             />
-            <Bar dataKey="inQty" fill={CHART_COLORS[3]} radius={[2, 2, 0, 0]} />
-            <Bar dataKey="outQty" fill={CHART_COLORS[4]} radius={[2, 2, 0, 0]} />
+            <Bar dataKey="inQty" fill="var(--chart-in)" />
+            <Bar dataKey="outQty" fill="var(--chart-out)" />
           </BarChart>
         </ResponsiveContainer>
-        <ChartLegend entries={[{ color: CHART_COLORS[3], label: 'Units in per day' }, { color: CHART_COLORS[4], label: 'Units out per day' }]} />
+        <ChartLegend entries={[{ color: 'var(--chart-in)', label: 'Units in per day' }, { color: 'var(--chart-out)', label: 'Units out per day' }]} />
         </>
       ) : (
         <div className={styles.emptyState}>No movement data available</div>

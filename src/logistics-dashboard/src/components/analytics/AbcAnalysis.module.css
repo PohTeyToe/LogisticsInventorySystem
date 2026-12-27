@@ -1,15 +1,2 @@
-.emptyState {
-  text-align: center;
-  padding: 40px 20px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.skeletonChartArea {
-  height: 280px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  font-size: 13px;
-}
+.emptyState { padding: 40px 20px; text-align: center; font-size: 15px; color: var(--text-secondary); }
+.skeletonChartArea { display: grid; place-items: center; height: 340px; font-size: 15px; color: var(--text-secondary); }

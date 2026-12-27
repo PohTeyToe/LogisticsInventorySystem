@@ -2,13 +2,14 @@
 
 import { formatCurrency } from '../../hooks/useSettings';
 
-// Chart palette — values match CSS variables --chart-color-1 through --chart-color-8 in theme.css
-export const CHART_COLORS = ['#cf9f66', '#3a78bd', '#2f7d57', '#cf4630', '#7d888d', '#33353a', '#c96f3f', '#a9b09a'];
+/** Class A holds most of the value, so it is the darkest cardboard. */
+export const ABC_COLORS: Record<string, string> = { A: 'var(--chart-first)', B: 'var(--chart-second)', C: 'var(--chart-third)' };
 
-// ABC class colors: dark to light cardboard, because the classes have an order
-export const ABC_COLORS: Record<string, string> = { A: '#a97a45', B: '#cf9f66', C: '#e2cdb0' };
-
-export const getVar = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export const TICK = { fill: 'var(--text-secondary)', fontSize: 13, fontFamily: 'Archivo' };
+export const TOOLTIP = {
+  contentStyle: { background: 'var(--bg-card)', border: '2px solid var(--border-subtle)', borderRadius: 4, fontSize: 14, color: 'var(--text-primary)' },
+  labelStyle: { color: 'var(--text-primary)', fontWeight: 700 },
+  itemStyle: { color: 'var(--text-primary)' },
+};
 
 export const fmtCurrency = (n: number) => formatCurrency(n, 0);

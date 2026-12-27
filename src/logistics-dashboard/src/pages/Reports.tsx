@@ -12,18 +12,13 @@ import { exportToCsv } from '../utils/exportCsv';
 import { exportTableToPdf } from '../utils/exportPdf';
 import { isAffected, reportFigure, reportTitle, useReportState } from '../utils/reportState';
 import { useAnimatedCounter } from '../hooks/useAnimatedCounter';
-import { formatCurrency, formatCurrencyAxis, formatCurrencyCounter } from '../hooks/useSettings';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import ChartLegend from '../components/analytics/ChartLegend';
+import { formatCurrencyCounter } from '../hooks/useSettings';
+import ValueBars from '../components/dashboard/ValueBars';
+import Gauge from '../components/floor/Gauge';
+import Piece from '../components/floor/Piece';
 import styles from '../styles/shared.module.css';
 import crud from './CrudPage.module.css';
-
-// Chart palette — values match CSS variables --chart-color-1 through --chart-color-8 in theme.css
-const CHART_COLORS = ['#cf9f66', '#3a78bd', '#2f7d57', '#cf4630', '#7d888d', '#33353a', '#c96f3f', '#a9b09a'];
-
-const getVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-const fmtCurrency = (n: number) => formatCurrency(n, 0);
+import gauge from './Reports.module.css';
 
 export default function Reports() {
   const valuationQuery = useValuationReport();
@@ -94,54 +89,29 @@ export default function Reports() {
 
         <div className={styles.contentGridFull}>
           <Card title={reportTitle('Value by Category', valuation)} actions={catData.length > 0 ? <ExportDropdown onExportCsv={handleExportCategoriesCsv} onExportPdf={handleExportCategoriesPdf} /> : undefined}>
-            {catData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={catData} layout="vertical">
-                  <XAxis type="number" tick={{ fill: getVar('--text-muted'), fontSize: 12, fontFamily: 'Archivo' }} axisLine={false} tickLine={false} tickFormatter={formatCurrencyAxis} />
-                  <YAxis type="category" dataKey="name" tick={{ fill: getVar('--text-muted'), fontSize: 11 }} axisLine={false} tickLine={false} width={80} />
-                  <Tooltip contentStyle={{ background: getVar('--bg-surface'), border: `1px solid ${getVar('--border-muted')}`, borderRadius: 8, fontSize: 12 }} labelStyle={{ color: getVar('--text-primary') }} formatter={(value) => [fmtCurrency(Number(value)), 'Value']} />
-                  <Bar dataKey="value" fill={CHART_COLORS[0]} radius={[0, 3, 3, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className={styles.emptyState}>{valuation.gap ?? 'No data'}</div>
-            )}
+            {catData.length > 0 ? <ValueBars rows={catData} /> : <div className={styles.emptyState}>{valuation.gap ?? 'No data'}</div>}
           </Card>
 
           <Card title={reportTitle('Value by Warehouse', valuation)} actions={whData.length > 0 ? <ExportDropdown onExportCsv={handleExportWarehousesCsv} onExportPdf={handleExportWarehousesPdf} /> : undefined}>
-            {whData.length > 0 ? (
-              <>
-                <ResponsiveContainer width="100%" height={180}>
-                  <PieChart>
-                    <Pie data={whData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={2}>
-                      {whData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
-                    </Pie>
-                    <Tooltip contentStyle={{ background: getVar('--bg-surface'), border: `1px solid ${getVar('--border-muted')}`, borderRadius: 8, fontSize: 12 }} itemStyle={{ color: getVar('--text-primary') }} formatter={(value, name) => [fmtCurrency(Number(value)), name]} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <ChartLegend entries={whData.map((w, i) => ({ color: CHART_COLORS[i % CHART_COLORS.length], label: `${w.name}: ${fmtCurrency(w.value)}` }))} />
-              </>
-            ) : (
-              <div className={styles.emptyState}>{valuation.gap ?? 'No data'}</div>
-            )}
+            {whData.length > 0 ? <ValueBars rows={whData} /> : <div className={styles.emptyState}>{valuation.gap ?? 'No data'}</div>}
           </Card>
         </div>
 
         {alerts.gap && isAffected(alerts) && (
-          <div style={{ marginTop: 16 }}>
+          <div className={styles.section}>
             <Card title="Low Stock Alerts"><div className={styles.emptyState}>{alerts.gap}</div></Card>
           </div>
         )}
 
         {lowStock.length > 0 && (
-          <div style={{ marginTop: 16 }}>
+          <div className={styles.section}>
             <Card title={reportTitle('Low Stock Alerts', alerts)} count={lowStock.length} noPadding>
               <table className={crud.table}>
                 <thead>
                   <tr>
-                    <th className={crud.hideMobile}>SKU</th>
                     <th>Name</th>
                     <th className={crud.hideMobile}>Warehouse</th>
+                    <th className={crud.hideMobile}>Stock level</th>
                     <th>Current Qty</th>
                     <th>Reorder Level</th>
                     <th className={crud.hideMobile}>Status</th>
@@ -150,16 +120,17 @@ export default function Reports() {
                 <tbody>
                   {lowStock.map((item) => (
                     <tr key={item.itemId}>
-                      <td className={`${crud.mono} ${crud.hideMobile}`}>{item.sku}</td>
-                      <td className={`${crud.primary} ${crud.wrapMobile}`}>{item.name}</td>
-                      <td className={crud.hideMobile}>{item.warehouseName}</td>
-                      <td className={`${crud.mono} ${crud.lowQty}`}>{item.currentQuantity}</td>
-                      <td className={crud.mono}>{item.reorderLevel}</td>
-                      <td className={crud.hideMobile}>
-                        <StatusBadge variant={item.currentQuantity === 0 ? 'danger' : 'warning'}>
-                          {item.currentQuantity === 0 ? 'Out of Stock' : 'Low Stock'}
-                        </StatusBadge>
+                      <td>
+                        <div className={gauge.named}>
+                          <Piece sku={item.sku} width={48} />
+                          <span><b className={crud.primary}>{item.name}</b>{item.sku}</span>
+                        </div>
                       </td>
+                      <td className={crud.hideMobile}>{item.warehouseName}</td>
+                      <td className={`${gauge.level} ${crud.hideMobile}`}><Gauge sku={item.sku} quantity={item.currentQuantity} reorderLevel={item.reorderLevel} /></td>
+                      <td><StatusBadge variant="danger">{item.currentQuantity.toLocaleString()}</StatusBadge></td>
+                      <td>{item.reorderLevel.toLocaleString()}</td>
+                      <td className={crud.hideMobile}>{item.currentQuantity === 0 ? 'Out of Stock' : 'Low Stock'}</td>
                     </tr>
                   ))}
                 </tbody>

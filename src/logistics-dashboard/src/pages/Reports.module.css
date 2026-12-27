@@ -1,0 +1,4 @@
+.named { display: flex; align-items: center; gap: 13px; }
+.named svg { flex: none; }
+.named b { display: block; }
+.level { width: 300px; min-width: 200px; }

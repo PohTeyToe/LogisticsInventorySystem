@@ -4,7 +4,7 @@ import KpiCard from '../shared/KpiCard';
 import SkeletonKpiRow from '../shared/SkeletonKpiRow';
 import { useAnimatedCounter } from '../../hooks/useAnimatedCounter';
 import { formatCurrencyCounter } from '../../hooks/useSettings';
-import styles from './AnalyticsKpiRow.module.css';
+import styles from '../../styles/shared.module.css';
 
 const fmtUnits = (n: number) => Math.round(n).toLocaleString();
 const fmtPercent = (n: number) => `${n.toFixed(1)}%`;
