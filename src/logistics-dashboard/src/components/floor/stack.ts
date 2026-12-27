@@ -3,6 +3,7 @@ import { drawingOf, shapeOf } from './goods';
 /** Products that have landed on the floor in this visit. They stand there when the floor is shown again. */
 export const landed = new Set<string>();
 
+/** Someone who asked for less motion gets the result without the way there. */
 export const wantsStillness = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 const NICE = [1, 2, 3, 5, 10, 15, 20, 25, 50, 100, 200, 250, 500, 1000];

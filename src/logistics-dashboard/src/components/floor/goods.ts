@@ -5,17 +5,17 @@
  */
 export type Draw = (w: number, h: number, n: number) => string;
 
-const INK = '#1b1b1a';
-const KRAFT = '#cf9f66';
-const KRAFT_DARK = '#a97a45';
-const WHITE = '#fbfbf7';
-const STEEL = '#b9c1c4';
-const STEEL_DARK = '#7d888d';
-const BLACK = '#33353a';
-const COPPER = '#c96f3f';
-const BLUE = '#3a78bd';
-const GREEN = '#2f7d57';
-const RED = '#cf4630';
+const INK = 'var(--ink)';
+const KRAFT = 'var(--g-kraft)';
+const KRAFT_DARK = 'var(--g-kraft-dark)';
+const WHITE = 'var(--g-white)';
+const STEEL = 'var(--g-steel)';
+const STEEL_DARK = 'var(--g-steel-dark)';
+const BLACK = 'var(--g-black)';
+const COPPER = 'var(--g-copper)';
+const BLUE = 'var(--g-blue)';
+const GREEN = 'var(--g-green)';
+const RED = 'var(--g-red)';
 const LINE = `stroke="${INK}" stroke-width=".9"`;
 
 const n1 = (n: number) => Math.round(n * 10) / 10;
@@ -62,11 +62,11 @@ const DRAWINGS: Record<string, Draw> = {
   // Electronics
   'MCB-ARM-001': (w, h) =>
     box(0.5, h * 0.55, w - 1, h * 0.42, GREEN, 0.4) + box(w * 0.36, h * 0.16, w * 0.22, h * 0.4, BLACK) +
-    box(w * 0.08, h * 0.1, w * 0.13, h * 0.46, STEEL) + box(w * 0.7, h * 0.22, w * 0.2, h * 0.34, '#e8c25a', 0, thin()),
+    box(w * 0.08, h * 0.1, w * 0.13, h * 0.46, STEEL) + box(w * 0.7, h * 0.22, w * 0.2, h * 0.34, 'var(--g-brass)', 0, thin()),
   'SEN-TMP-002': (w, h) =>
-    box(0.8, 0.5, w * 0.68, h - 0.5, BLACK, h * 0.45) + path(`M4 ${n1(h * 0.36)}H${n1(w * 0.6)}M4 ${n1(h * 0.68)}H${n1(w * 0.6)}`, 'none', thin('#7b7f88', 0.8)) +
+    box(0.8, 0.5, w * 0.68, h - 0.5, BLACK, h * 0.45) + path(`M4 ${n1(h * 0.36)}H${n1(w * 0.6)}M4 ${n1(h * 0.68)}H${n1(w * 0.6)}`, 'none', thin('var(--g-grey)', 0.8)) +
     box(w * 0.68, h * 0.36, w * 0.3, h * 0.34, STEEL, h * 0.16),
-  'CBL-ETH-003': (w, h) => coil(BLUE, '#1f4f86', 4)(w, h, 0) + box(w * 0.4, h * 0.18, w * 0.2, h * 0.64, WHITE, 0.4),
+  'CBL-ETH-003': (w, h) => coil(BLUE, 'var(--g-blue-dark)', 4)(w, h, 0) + box(w * 0.4, h * 0.18, w * 0.2, h * 0.64, WHITE, 0.4),
   'PSU-24V-004': (w, h) => {
     let holes = '';
     for (let i = 0; i < 5; i++) holes += flat(w * 0.32 + i * w * 0.12, h * 0.3, w * 0.05, h * 0.42, STEEL_DARK, 0.6);
@@ -76,18 +76,18 @@ const DRAWINGS: Record<string, Draw> = {
     box(1, 0.4, w - 2, h - 0.4, WHITE, 0.6) + flat(1.5, h * 0.62, w - 3, h * 0.36, STEEL_DARK) + dot(w * 0.18, h * 0.36, h * 0.16, STEEL, thin()) +
     dot(w * 0.82, h * 0.36, h * 0.16, STEEL, thin()) + flat(w * 0.42, h * 0.26, w * 0.16, h * 0.2, RED),
   'DSP-LCD-006': (w, h) =>
-    box(0.5, 0.5, w - 1, h - 0.5, BLACK, 1.2) + box(w * 0.09, h * 0.18, w * 0.82, h * 0.64, '#9fc6d6', 0.3, thin()) +
+    box(0.5, 0.5, w - 1, h - 0.5, BLACK, 1.2) + box(w * 0.09, h * 0.18, w * 0.82, h * 0.64, 'var(--g-sky)', 0.3, thin()) +
     path(`M${n1(w * 0.55)} ${n1(h * 0.8)}L${n1(w * 0.72)} ${n1(h * 0.2)}`, 'none', thin(WHITE, 1.4)),
   // Hardware & Fasteners
   'STL-BLT-010': carton((x, y, r) => box(x - r * 1.5, y - r * 0.8, r, r * 1.6, STEEL, 0.4, thin()) + box(x - r * 0.5, y - r * 0.4, r * 2.2, r * 0.8, STEEL, 0.3, thin())),
   'STL-NUT-011': carton((x, y, r) => path([0, 1, 2, 3, 4, 5].map((i) => `${i ? 'L' : 'M'}${n1(x + r * Math.cos((i * Math.PI) / 3))} ${n1(y + r * Math.sin((i * Math.PI) / 3))}`).join('') + 'Z', STEEL, thin()) + dot(x, y, r * 0.45, INK, '')),
   'STL-WSH-012': carton((x, y, r) => dot(x, y, r, STEEL, thin()) + dot(x, y, r * 0.42, INK, '')),
   'CPR-WRE-002': (w, h) =>
-    box(w * 0.14, h * 0.14, w * 0.72, h * 0.8, COPPER) + path(`M${n1(w * 0.18)} ${n1(h * 0.4)}H${n1(w * 0.82)}M${n1(w * 0.18)} ${n1(h * 0.66)}H${n1(w * 0.82)}`, 'none', thin('#7d3a1b', 0.8)) +
+    box(w * 0.14, h * 0.14, w * 0.72, h * 0.8, COPPER) + path(`M${n1(w * 0.18)} ${n1(h * 0.4)}H${n1(w * 0.82)}M${n1(w * 0.18)} ${n1(h * 0.66)}H${n1(w * 0.82)}`, 'none', thin('var(--g-copper-dark)', 0.8)) +
     box(0.8, 0.4, w * 0.13, h - 0.4, KRAFT, 0.4) + box(w * 0.86, 0.4, w * 0.13, h - 0.4, KRAFT, 0.4),
   'BRK-ANG-013': (w, h) =>
     path(`M1 ${n1(h * 0.1)}H${n1(w * 0.16)}V${n1(h * 0.62)}H${n1(w - 1)}V${n1(h - 0.3)}H1Z`, STEEL) + path(`M${n1(w * 0.4)} ${n1(h * 0.8)}h${n1(w * 0.12)}M${n1(w * 0.68)} ${n1(h * 0.8)}h${n1(w * 0.12)}`, 'none', thin(INK, 1)),
-  'SCR-WD-014': carton((x, y, r) => path(`M${n1(x - r * 1.8)} ${n1(y - r * 0.8)}V${n1(y + r * 0.8)}L${n1(x - r * 0.9)} ${n1(y + r * 0.3)}H${n1(x + r)}L${n1(x + r * 2)} ${n1(y)}L${n1(x + r)} ${n1(y - r * 0.3)}H${n1(x - r * 0.9)}Z`, '#e3bf6b', thin()), WHITE),
+  'SCR-WD-014': carton((x, y, r) => path(`M${n1(x - r * 1.8)} ${n1(y - r * 0.8)}V${n1(y + r * 0.8)}L${n1(x - r * 0.9)} ${n1(y + r * 0.3)}H${n1(x + r)}L${n1(x + r * 2)} ${n1(y)}L${n1(x + r)} ${n1(y - r * 0.3)}H${n1(x - r * 0.9)}Z`, 'var(--g-brass)', thin()), WHITE),
   // Packaging Materials
   'BOX-CRG-020': (w, h) => {
     let out = box(0.5, 0.5, w - 1, h - 0.5, KRAFT, 0.3);
@@ -103,39 +103,39 @@ const DRAWINGS: Record<string, Draw> = {
   },
   'TPE-PKG-021': (w, h) => {
     const r = Math.min(w / 6, h) - 0.4;
-    return [0, 1, 2].map((i) => box((w / 3) * i + 0.6, h - r * 1.9 < 0 ? 0.5 : h - r * 1.9, w / 3 - 1.2, Math.min(r * 1.9, h - 0.5), '#e4cfa4', 1.6) +
+    return [0, 1, 2].map((i) => box((w / 3) * i + 0.6, h - r * 1.9 < 0 ? 0.5 : h - r * 1.9, w / 3 - 1.2, Math.min(r * 1.9, h - 0.5), 'var(--g-tape)', 1.6) +
       box((w / 3) * i + w / 9, 0.5 + (h - r * 1.9 < 0 ? 0 : h - r * 1.9), w / 9, 1.6, KRAFT_DARK, 0.5, thin())).join('');
   },
   'WRP-BBL-022': (w, h) => {
-    let out = box(1, 0.5, w - 2, h - 0.5, '#dfeaec', h * 0.45);
+    let out = box(1, 0.5, w - 2, h - 0.5, 'var(--g-bubble)', h * 0.45);
     for (let x = 5; x < w - 4; x += 4.4) out += dot(x, h * 0.36, Math.min(h * 0.13, 1.4), WHITE, thin(STEEL_DARK, 0.5)) + dot(x + 1.8, h * 0.7, Math.min(h * 0.13, 1.4), WHITE, thin(STEEL_DARK, 0.5));
     return out;
   },
   'PLT-WD-023': (w, h) =>
-    box(0.4, 0.4, w - 0.8, h * 0.28, '#dcb67f') + box(0.4, h * 0.74, w - 0.8, h * 0.24, '#dcb67f') +
+    box(0.4, 0.4, w - 0.8, h * 0.28, 'var(--g-pine)') + box(0.4, h * 0.74, w - 0.8, h * 0.24, 'var(--g-pine)') +
     [0.02, 0.42, 0.82].map((x) => box(w * x, h * 0.28, w * 0.16, h * 0.46, KRAFT_DARK, 0, thin())).join(''),
   'LBL-SHP-024': (w, h) =>
     box(1, 0.5, w - 2, h - 0.5, WHITE, 1.4) + box(w * 0.38, 0.5, w * 0.24, 1.8, KRAFT_DARK, 0.4, thin()) +
     [0.12, 0.2, 0.26, 0.36, 0.42, 0.54, 0.6, 0.7, 0.76, 0.84].map((x, i) => flat(w * x, h * 0.42, i % 3 ? 0.9 : 1.8, h * 0.36, INK)).join(''),
   // Raw Materials
-  'ALU-SHT-030': sheet('#e6eaeb', STEEL),
+  'ALU-SHT-030': sheet('var(--g-bubble)', STEEL),
   'STL-BAR-031': (w, h) =>
-    box(0.5, h * 0.14, w - 1, h * 0.8, STEEL_DARK, h * 0.12) + flat(1.6, h * 0.26, w - 3.2, h * 0.18, '#d3d9db') + box(w - 4, h * 0.14, 3.5, h * 0.8, RED, 0.5, thin()),
-  'PVC-PPE-032': ends(4, WHITE, '#6d7478'),
-  'RBR-GSK-033': sheet(BLACK, '#5d6068'),
+    box(0.5, h * 0.14, w - 1, h * 0.8, STEEL_DARK, h * 0.12) + flat(1.6, h * 0.26, w - 3.2, h * 0.18, 'var(--g-white)') + box(w - 4, h * 0.14, 3.5, h * 0.8, RED, 0.5, thin()),
+  'PVC-PPE-032': ends(4, WHITE, 'var(--g-steel-dark)'),
+  'RBR-GSK-033': sheet(BLACK, 'var(--g-grey)'),
   'FBR-GLS-034': (w, h) => {
     let d = '';
     for (let x = 4; x < w - 3; x += 3) d += `M${x} ${n1(h * 0.2)}V${n1(h * 0.86)}`;
-    return box(0.6, 0.4, w - 1.2, h - 0.4, '#eef0e4', h * 0.4) + path(d, 'none', thin('#a9b09a', 0.7));
+    return box(0.6, 0.4, w - 1.2, h - 0.4, 'var(--g-cloth)', h * 0.4) + path(d, 'none', thin('var(--g-cloth-dark)', 0.7));
   },
   // Safety Equipment
   'PPE-HLM-040': (w, h) =>
-    path(`M${n1(w * 0.14)} ${n1(h * 0.86)}C${n1(w * 0.14)} ${n1(-h * 0.24)} ${n1(w * 0.86)} ${n1(-h * 0.24)} ${n1(w * 0.86)} ${n1(h * 0.86)}Z`, '#e8762c') +
-    path(`M${n1(w * 0.42)} ${n1(h * 0.16)}V${n1(h * 0.8)}M${n1(w * 0.58)} ${n1(h * 0.16)}V${n1(h * 0.8)}`, 'none', thin('#9c4712', 0.9)) + box(1.4, h * 0.78, w - 2.8, h * 0.22, '#e8762c', h * 0.1),
+    path(`M${n1(w * 0.14)} ${n1(h * 0.86)}C${n1(w * 0.14)} ${n1(-h * 0.24)} ${n1(w * 0.86)} ${n1(-h * 0.24)} ${n1(w * 0.86)} ${n1(h * 0.86)}Z`, 'var(--g-orange)') +
+    path(`M${n1(w * 0.42)} ${n1(h * 0.16)}V${n1(h * 0.8)}M${n1(w * 0.58)} ${n1(h * 0.16)}V${n1(h * 0.8)}`, 'none', thin('var(--g-orange-dark)', 0.9)) + box(1.4, h * 0.78, w - 2.8, h * 0.22, 'var(--g-orange)', h * 0.1),
   'PPE-GLV-041': (w, h) =>
-    box(0.6, 0.4, w - 1.2, h - 0.4, WHITE, 0.4) + flat(1, h * 0.56, w - 2, h * 0.4, BLUE) + flat(w * 0.34, h * 0.24, w * 0.32, Math.max(h * 0.26, 1), '#7fb0e0', 0.8),
+    box(0.6, 0.4, w - 1.2, h - 0.4, WHITE, 0.4) + flat(1, h * 0.56, w - 2, h * 0.4, BLUE) + flat(w * 0.34, h * 0.24, w * 0.32, Math.max(h * 0.26, 1), 'var(--g-sky)', 0.8),
   'PPE-RSP-042': (w, h) =>
-    box(0.6, 0.4, w - 1.2, h - 0.4, WHITE, 0.4) + path(`M${n1(w * 0.36)} ${n1(h * 0.78)}Q${n1(w * 0.5)} ${n1(-h * 0.1)} ${n1(w * 0.64)} ${n1(h * 0.78)}Z`, '#dfe5e6', thin()) +
+    box(0.6, 0.4, w - 1.2, h - 0.4, WHITE, 0.4) + path(`M${n1(w * 0.36)} ${n1(h * 0.78)}Q${n1(w * 0.5)} ${n1(-h * 0.1)} ${n1(w * 0.64)} ${n1(h * 0.78)}Z`, 'var(--g-bubble)', thin()) +
     path(`M${n1(w * 0.36)} ${n1(h * 0.6)}H${n1(w * 0.12)}M${n1(w * 0.64)} ${n1(h * 0.6)}H${n1(w * 0.88)}`, 'none', thin(RED, 0.9)),
   'SAF-EXT-043': (w, h) =>
     box(w * 0.2, h * 0.08, w * 0.78, h * 0.86, RED, h * 0.34) + box(w * 0.06, h * 0.32, w * 0.15, h * 0.36, BLACK, 0.4) +
@@ -147,15 +147,15 @@ const DRAWINGS: Record<string, Draw> = {
   },
   // Lighting & Electrical
   'LED-PNL-001': (w, h) =>
-    box(0.5, h * 0.12, w - 1, h * 0.86, STEEL, 0.4) + box(w * 0.07, h * 0.36, w * 0.86, h * 0.42, '#fffdf0', 0.2, thin()),
+    box(0.5, h * 0.12, w - 1, h * 0.86, STEEL, 0.4) + box(w * 0.07, h * 0.36, w * 0.86, h * 0.42, 'var(--g-lamp)', 0.2, thin()),
   'LED-HBY-002': (w, h) =>
     box(w * 0.4, 0.5, w * 0.2, h * 0.2, STEEL, 0.6) + path(`M${n1(w * 0.2)} ${n1(h * 0.2)}H${n1(w * 0.8)}L${n1(w * 0.96)} ${n1(h * 0.7)}H${n1(w * 0.04)}Z`, BLACK) +
-    [0.3, 0.4, 0.5, 0.6, 0.7].map((x) => path(`M${n1(w * x)} ${n1(h * 0.24)}V${n1(h * 0.66)}`, 'none', thin('#83868e', 0.9))).join('') + box(w * 0.1, h * 0.7, w * 0.8, h * 0.28, '#fffdf0', h * 0.12),
-  'WRE-ROM-003': (w, h) => coil(WHITE, '#a3a8a6', 6)(w, h, 0) + box(w * 0.42, 0.5, w * 0.12, h - 0.5, RED, 0.2, thin()),
+    [0.3, 0.4, 0.5, 0.6, 0.7].map((x) => path(`M${n1(w * x)} ${n1(h * 0.24)}V${n1(h * 0.66)}`, 'none', thin('var(--g-grey)', 0.9))).join('') + box(w * 0.1, h * 0.7, w * 0.8, h * 0.28, 'var(--g-lamp)', h * 0.12),
+  'WRE-ROM-003': (w, h) => coil(WHITE, 'var(--g-steel-dark)', 6)(w, h, 0) + box(w * 0.42, 0.5, w * 0.12, h - 0.5, RED, 0.2, thin()),
   'CDT-EMT-004': (w, h) =>
     [0.06, 0.52].map((y) => box(0.5, h * y, w - 1, h * 0.44, STEEL, h * 0.1) + flat(2, h * (y + 0.09), w - 4, h * 0.1, WHITE)).join(''),
   'BRK-CIR-005': (w, h) =>
-    box(1, 0.5, w - 2, h - 0.5, BLACK, 0.8) + box(w * 0.36, h * 0.22, w * 0.28, h * 0.5, '#5a5d64', 0.6, thin()) + box(w * 0.5, h * 0.3, w * 0.11, h * 0.34, WHITE, 0.3, thin()) +
+    box(1, 0.5, w - 2, h - 0.5, BLACK, 0.8) + box(w * 0.36, h * 0.22, w * 0.28, h * 0.5, 'var(--g-grey)', 0.6, thin()) + box(w * 0.5, h * 0.3, w * 0.11, h * 0.34, WHITE, 0.3, thin()) +
     flat(w * 0.1, h * 0.36, w * 0.14, h * 0.14, WHITE),
 };
 

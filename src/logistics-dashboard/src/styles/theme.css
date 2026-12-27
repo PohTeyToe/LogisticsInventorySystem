@@ -1,8 +1,8 @@
 @font-face {
   font-family: 'Archivo';
   src: url('../assets/archivo.woff2') format('woff2');
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
+  font-weight: 400 850;
+  font-stretch: 75% 112%;
   font-display: swap;
 }
 
@@ -15,6 +15,40 @@
   --reorder: #ffc60a;
   --on-reorder: #17181a;
   --concrete: #e4e7e4;
+
+  /* Printed things: labels, slips and the roll. Paper stays white and ink stays black, also when the lights are off. */
+  --ink: #17181a;
+  --ink-soft: #474b4c;
+  --ink-faint: #62676a;
+  --paper: #ffffff;
+  --paper-shade: #e9ece8;
+  --paper-line: #d6dad5;
+  --paper-alarm: #a52c19;
+
+  /* The goods, in the colours that the catalogue gives them. */
+  --g-kraft: #cf9f66;
+  --g-kraft-dark: #a97a45;
+  --g-white: #fbfbf7;
+  --g-steel: #b9c1c4;
+  --g-steel-dark: #7d888d;
+  --g-black: #33353a;
+  --g-grey: #7b7f88;
+  --g-copper: #c96f3f;
+  --g-copper-dark: #7d3a1b;
+  --g-blue: #3a78bd;
+  --g-blue-dark: #1f4f86;
+  --g-sky: #9fc6d6;
+  --g-green: #2f7d57;
+  --g-red: #cf4630;
+  --g-orange: #e8762c;
+  --g-orange-dark: #9c4712;
+  --g-brass: #e3bf6b;
+  --g-pine: #dcb67f;
+  --g-tape: #e4cfa4;
+  --g-bubble: #dfeaec;
+  --g-cloth: #eef0e4;
+  --g-cloth-dark: #a9b09a;
+  --g-lamp: #fffdf0;
 
   --bg-deep: #eef0ed;
   --bg-surface: #eef0ed;
@@ -42,15 +76,13 @@
   --amber: #7a5a00;
   --amber-dim: rgba(255, 198, 10, 0.28);
 
-  /* Chart palette, from the goods. Keep in sync with CHART_COLORS in Analytics.tsx / Reports.tsx */
-  --chart-color-1: #cf9f66;
-  --chart-color-2: #3a78bd;
-  --chart-color-3: #2f7d57;
-  --chart-color-4: #cf4630;
-  --chart-color-5: #7d888d;
-  --chart-color-6: #33353a;
-  --chart-color-7: #c96f3f;
-  --chart-color-8: #a9b09a;
+  /* Charts: cardboard from dark to light where classes have an order, ink for the line that is read. */
+  --chart-main: var(--g-kraft);
+  --chart-first: var(--g-kraft-dark);
+  --chart-second: var(--g-kraft);
+  --chart-third: #e2cdb0;
+  --chart-in: var(--g-green);
+  --chart-out: var(--g-copper);
 
   --font-data: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
   --font-ui: 'Archivo', 'Arial Narrow', system-ui, sans-serif;

@@ -28,5 +28,6 @@
   --amber: #ffd34d;
   --amber-dim: rgba(255, 198, 10, 0.16);
 
-  --chart-color-6: #c5c9c7;
+  --chart-in: #5fae88;
+  --chart-out: #dd8a5c;
 }
