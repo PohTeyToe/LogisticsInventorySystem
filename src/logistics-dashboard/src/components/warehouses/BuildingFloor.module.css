@@ -12,7 +12,7 @@
 
 .label { --paper: var(--label-paper); --ink: var(--label-ink); --ink-soft: var(--label-soft); --ink-faint: var(--label-faint); position: absolute; z-index: 2; right: 20px; top: 18px; display: grid; grid-template-columns: 232px 142px minmax(0, 1fr); width: 664px; min-height: 84px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); }
 .what { display: flex; align-items: center; gap: 11px; padding: 6px 12px; }
-.what svg { flex: none; max-height: 52px; }
+.what svg { --ink: var(--on-reorder); flex: none; max-height: 52px; }
 .what h3 { font-size: 17px; line-height: 1.1; font-weight: 750; letter-spacing: -0.015em; }
 .what p { margin-top: 3px; font-size: 13px; line-height: 1.25; color: var(--ink-soft); }
 .label dl { display: grid; border-inline: 2px solid var(--ink); }

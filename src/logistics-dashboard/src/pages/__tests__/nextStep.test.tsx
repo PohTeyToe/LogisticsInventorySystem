@@ -65,7 +65,7 @@ describe('a warehouse', () => {
     open(<Warehouses />)
     const row = (name: string) => screen.getByRole('radio', { name }).closest('tr')!
     await waitFor(() => expect(row('Overflow Storage B')).toHaveTextContent('73% full'))
-    expect(row('Cold Storage Unit')).toHaveTextContent(/\b4% full/)
+    expect(row('Cold Storage Unit')).toHaveTextContent(/[^\d]4% full/)
     expect(row('Hazmat Bay')).toHaveTextContent('61% full')
     expect(row('Main Distribution Center')).toHaveTextContent('Over capacity')
     await waitFor(() => expect(row('Main Distribution Center')).toHaveTextContent(`${units.toLocaleString()} units, room for 100`))

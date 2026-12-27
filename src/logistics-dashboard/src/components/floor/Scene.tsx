@@ -244,15 +244,18 @@ const Stack = memo(function Stack({
     window.addEventListener('keydown', leave, true);
     return () => window.removeEventListener('keydown', leave, true);
   }, [dragging, end]);
-  // A finger that is held on the handle pulls it. One that goes over it scrolls the page, as anywhere else.
+  // A finger that is held on the handle pulls it. One that goes over it scrolls the page, as anywhere else. The browser
+  // decides at the first touch whether the page may stop it from scrolling, so this listens before that.
   const grip = useRef<HTMLSpanElement>(null);
+  const isHeld = useRef(false);
+  useLayoutEffect(() => { isHeld.current = held; }, [held]);
   useEffect(() => {
     const element = grip.current;
-    if (!element || !held) return;
-    const stay = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+    if (!element) return;
+    const stay = (e: TouchEvent) => { if (isHeld.current && e.cancelable) e.preventDefault(); };
     element.addEventListener('touchmove', stay, { passive: false });
     return () => element.removeEventListener('touchmove', stay);
-  }, [held]);
+  }, [selected]);
 
   const gripTop = Math.max(floor - drawn.height, 44);
   return (

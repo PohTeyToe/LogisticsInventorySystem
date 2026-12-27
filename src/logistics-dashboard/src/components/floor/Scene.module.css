@@ -75,7 +75,8 @@
 /* Until a finger has rested on it, a swipe over it scrolls the page. */
 .pull { cursor: ns-resize; touch-action: auto; }
 .held i { transform: scale(1.18); }
-.grip i { display: grid; place-items: center; min-width: 30px; min-height: 24px; padding: 3px 6px; border-radius: 2px; background: var(--text-primary); color: var(--bg-card); font: 750 14px/16px var(--font-ui); transition: transform 0.15s; }
+/* The touch belongs to the handle itself: what is in it changes during a pull, and a touch ends with the element it began on. */
+.grip i { pointer-events: none; display: grid; place-items: center; min-width: 30px; min-height: 24px; padding: 3px 6px; border-radius: 2px; background: var(--text-primary); color: var(--bg-card); font: 750 14px/16px var(--font-ui); transition: transform 0.15s; }
 .grip i::after { content: ''; position: absolute; left: 50%; top: 35px; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--text-primary); border-bottom: 0; }
 .grip:hover i, .grip:active i { transform: scale(1.12); }
 .grip:focus-visible { outline: none; }

@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-const STOCK_VIEWS = ['inventory', 'reports', 'stockMovements'];
+export const STOCK_VIEWS = ['inventory', 'reports', 'stockMovements'];
 /** After the last live update, and after the last press of a visitor who may press again. One read then serves them all: the API allows 100 requests a minute. */
 const QUIET_MS = 500;
 const OWN_QUIET_MS = 1_000;

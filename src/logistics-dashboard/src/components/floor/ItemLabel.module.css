@@ -4,7 +4,8 @@
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .top { display: flex; gap: 14px; align-items: center; min-height: 66px; padding: 6px 14px; }
-.picture { flex: none; max-height: 52px; }
+/* The goods keep their own black outlines. */
+.picture { --ink: var(--on-reorder); flex: none; max-height: 52px; }
 .what { min-width: 0; }
 .what h3 { font-size: 19px; line-height: 1.1; font-weight: 760; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .what p { display: -webkit-box; margin-top: 3px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 1.25; color: var(--ink-soft); }

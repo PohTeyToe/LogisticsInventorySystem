@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getPurchaseOrders, getPurchaseOrder, createPurchaseOrder, updatePurchaseOrderStatus, deletePurchaseOrder } from '../../api/purchaseOrders';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../../types';
-import { checkedList, invalidateStock, stockWrite } from './stockWrites';
+import { STOCK_VIEWS, checkedList, invalidateStock, refreshSoon, stockWrite } from './stockWrites';
 
 export const purchaseOrderKeys = {
   all: ['purchaseOrders'] as const,
@@ -38,7 +38,7 @@ export function refreshOrders(queryClient: QueryClient) {
  * then the page would offer the same step again.
  */
 function showOrder(queryClient: QueryClient, order: PurchaseOrder | undefined) {
-  if (!order?.id || !order.status) return;
+  if (!order?.id || !order.status) return false;
   void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all });
   for (const [key, list] of queryClient.getQueriesData<PurchaseOrder[]>({ queryKey: purchaseOrderKeys.lists() })) {
     if (!list) continue;
@@ -48,14 +48,27 @@ function showOrder(queryClient: QueryClient, order: PurchaseOrder | undefined) {
     queryClient.setQueryData(key, known ? list.flatMap((row) => (row.id !== order.id ? [row] : fits ? [order] : [])) : fits ? [order, ...list] : list);
   }
   queryClient.setQueryData(purchaseOrderKeys.detail(order.id), order);
+  return true;
+}
+
+/**
+ * After a write to an order. When the page already shows the answer, one read a moment later does for this and for the live
+ * updates that follow. Without one, it reads at once: a lost reply does not prove that nothing was saved.
+ */
+function settleOrder(queryClient: QueryClient, order: PurchaseOrder | undefined, movesStock: boolean) {
+  if (showOrder(queryClient, order)) {
+    refreshSoon(queryClient, movesStock ? [...STOCK_VIEWS, 'purchaseOrders', 'warehouses'] : ['purchaseOrders']);
+    return;
+  }
+  refreshOrders(queryClient);
+  if (movesStock) invalidateStock(queryClient);
 }
 
 export function useCreatePurchaseOrder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (order: Parameters<typeof createPurchaseOrder>[0]) => createPurchaseOrder(order),
-    onSuccess: (order) => { showOrder(queryClient, order); },
-    onSettled: () => refreshOrders(queryClient), // After a failure too: a lost reply does not prove that nothing was saved.
+    onSettled: (order) => settleOrder(queryClient, order, false),
   });
 }
 
@@ -68,11 +81,7 @@ export function useUpdatePurchaseOrderStatus() {
     mutationFn: ({ id, status }: { id: number; status: PurchaseOrderStatus }) => updatePurchaseOrderStatus(id, status),
     ...orderStatusWrite,
     ...stockWrite(queryClient),
-    onSuccess: (order) => { showOrder(queryClient, order); },
-    onSettled: () => {
-      refreshOrders(queryClient);
-      invalidateStock(queryClient); // A delivery adds its items to stock.
-    },
+    onSettled: (order, _error, { status }) => settleOrder(queryClient, order, status === 'Delivered' || !order), // A delivery adds its items to stock.
   });
 }
 
