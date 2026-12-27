@@ -52,6 +52,6 @@ test.describe('Category CRUD Flow', () => {
     await confirmBtn.click();
 
     // Verify removed
-    await expect(page.getByText(`${uniqueName}-edited`)).not.toBeVisible({ timeout: 10_000 });
+    await expect(editedRow).toHaveCount(0, { timeout: 10_000 });
   });
 });
