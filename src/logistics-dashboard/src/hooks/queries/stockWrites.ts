@@ -4,6 +4,7 @@ import type { InventoryItem, ValuationReport, LowStockAlert, PaginatedResponse, 
 export const STOCK_VIEWS = ['inventory', 'reports', 'stockMovements'];
 const ALL_ITEMS = ['inventory', 'all-items'];
 const VALUATION = ['reports', 'valuation'];
+const LOW_STOCK = ['reports', 'low-stock', undefined];
 type AllItems = { rows: InventoryItem[]; complete: boolean };
 
 // The API allows 100 requests a minute for all tabs of a visitor together, and holds back the rest until the minute is over.
@@ -113,7 +114,7 @@ function readWishes(queryClient: QueryClient, book: Book) {
   book.gap = now - book.lastRead < BUSY_GAP_MS + PATIENCE_MS ? BUSY_GAP_MS : GAP_MS;
   book.lastRead = now;
   // Where the page has the whole stock, that one read brings the reports too: see `showReports`.
-  const follow = views.has('inventory') && !!queryClient.getQueryData(VALUATION) && !!wholeStock(queryClient)?.isActive();
+  const follow = views.has('inventory') && [VALUATION, LOW_STOCK].every((report) => queryClient.getQueryData(report)) && !!wholeStock(queryClient)?.isActive();
   if (follow) views.delete('reports');
   views.forEach((view) => void queryClient.cancelQueries({ queryKey: [view] })); // As below.
   views.forEach((view) => {
@@ -152,8 +153,8 @@ export function showReports(queryClient: QueryClient, all: AllItems | undefined)
     categoryBreakdown: groups((i) => i.categoryName ?? 'Uncategorized', report.categoryBreakdown.map((c) => c.categoryName)).map(({ name, ...sums }) => ({ categoryName: name, ...sums })),
     warehouseBreakdown: groups((i) => i.warehouseName ?? 'Unassigned', report.warehouseBreakdown.map((w) => w.warehouseName)).map(({ name, ...sums }) => ({ warehouseName: name, ...sums })),
   });
-  if (!queryClient.getQueryData(['reports', 'low-stock', undefined])) return;
-  queryClient.setQueryData<LowStockAlert[]>(['reports', 'low-stock', undefined], all.rows
+  if (!queryClient.getQueryData(LOW_STOCK)) return;
+  queryClient.setQueryData<LowStockAlert[]>(LOW_STOCK, all.rows
     .filter((i) => i.quantity <= i.reorderLevel)
     .sort((a, b) => a.quantity - b.quantity)
     .map((i) => ({ itemId: i.id, sku: i.sku, name: i.name, currentQuantity: i.quantity, reorderLevel: i.reorderLevel, categoryName: i.categoryName, warehouseName: i.warehouseName })));
