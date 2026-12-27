@@ -144,6 +144,12 @@ export default function Warehouses() {
         <div className={styles.toolbar}>
           <SearchBox placeholder="Search warehouses..." value={search} onChange={(value) => { setSearch(value); setPage(1); }} />
           <SortBy state={sortState} onChange={setSort} options={SORTS} first="Sort: as added" />
+          {paginatedItems.length > 0 && (
+            <label className={bay.all}>
+              <input type="checkbox" className={styles.checkbox} checked={bulk.isAllSelected(paginatedItems.map((i) => i.id))} onChange={() => bulk.toggleSelectAll(paginatedItems.map((i) => i.id))} />
+              All on this page
+            </label>
+          )}
           <div className={styles.toolbarEnd}>
             <Button size="md" onClick={handleExport}><Download size={16} aria-hidden="true" /> Export</Button>
             <Button variant="primary" size="md" onClick={openCreate} disabled={saving}><Plus size={16} aria-hidden="true" /> Add Warehouse</Button>
@@ -169,21 +175,6 @@ export default function Warehouses() {
           </div>
         ) : (
           <table className={bay.doors} role="table" aria-label="Warehouses">
-            <thead role="rowgroup">
-              <tr role="row">
-                <th role="columnheader">
-                  <label className={bay.all}>
-                    <input
-                      type="checkbox"
-                      className={styles.checkbox}
-                      checked={bulk.isAllSelected(paginatedItems.map((i) => i.id))}
-                      onChange={() => bulk.toggleSelectAll(paginatedItems.map((i) => i.id))}
-                    />
-                    All on this page
-                  </label>
-                </th>
-              </tr>
-            </thead>
             <tbody role="rowgroup">
               {paginatedItems.map((item) => {
                 const full = Math.round(item.utilizationPercentage);
@@ -195,18 +186,15 @@ export default function Warehouses() {
                         <input type="radio" name="building" checked={item.id === shown?.id} onChange={() => setPicked(item.id)} />
                         <span>{item.name}</span>
                       </label>
-                    </td>
-                    <td role="cell" className={bay.address}>{item.address || 'No address'}</td>
-                    <td role="cell" className={bay.gate}>
-                      <span className={bay.fill} style={{ height: `${Math.min(full, 100)}%` }} aria-hidden="true" />
-                      <b>{full}% full</b>
-                      <span>{item.itemCount ?? 0} {item.itemCount === 1 ? 'item' : 'items'}, room for {item.capacity.toLocaleString()} units</span>
-                    </td>
-                    <td role="cell" className={bay.foot} onClick={(e) => e.stopPropagation()}>
-                      <span>{item.isActive ? 'Active' : 'Inactive'}</span>
                       <button type="button" className={styles.actionBtn} aria-label={`Edit ${item.name}`} disabled={saving} onClick={() => openEdit(item)}><Edit3 size={16} /></button>
                       <button type="button" className={styles.actionBtn} aria-label={`Delete ${item.name}`} disabled={bulkDelete.running} onClick={() => bulkDelete.askRow({ id: item.id, name: item.name })}><Trash2 size={16} /></button>
                     </td>
+                    <td role="cell" className={bay.gate}>
+                      <span className={bay.fill} style={{ width: `${Math.min(full, 100)}%` }} aria-hidden="true" />
+                      <b>{full}% full</b>
+                    </td>
+                    <td role="cell" className={bay.note}>{item.itemCount ?? 0} {item.itemCount === 1 ? 'item' : 'items'}, room for {item.capacity.toLocaleString()} units. {item.isActive ? 'Active' : 'Inactive'}.</td>
+                    <td role="cell" className={bay.note}>{item.address || 'No address'}</td>
                   </tr>
                 );
               })}

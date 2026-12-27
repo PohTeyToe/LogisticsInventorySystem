@@ -1,4 +1,4 @@
-.building { position: relative; height: 620px; margin-top: 30px; border: 2px solid var(--border-subtle); isolation: isolate; }
+.building { position: relative; height: 560px; margin-top: 20px; border: 2px solid var(--border-subtle); isolation: isolate; }
 .scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 .head { position: absolute; z-index: 1; left: 24px; top: 18px; max-width: 560px; pointer-events: none; }
 .head > * { pointer-events: auto; }

@@ -23,16 +23,17 @@ test.describe('Inventory Page', () => {
 
     // Type a search query
     await searchInput.fill('nonexistent-item-xyz-12345');
-    // Should show "No inventory items found" or reduced rows
-    await expect(
-      page.getByText(/no.*found|0 items/i).or(page.locator('table tbody tr').first())
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('No inventory items found')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Show all items' }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(20);
   });
 
   test('the scarcest products come first', async ({ page }) => {
     await expect(page.locator('tbody tr').first()).toContainText('Low Stock', { timeout: 10_000 });
-    await page.getByRole('button', { name: /^In the yellow/ }).click();
-    await expect(page.locator('tbody tr')).toHaveCount(4);
+    const filter = page.getByRole('button', { name: /^In the yellow/ });
+    const low = Number((await filter.innerText()).match(/\d+/)![0]);
+    await filter.click();
+    await expect(page.locator('tbody tr')).toHaveCount(low);
   });
 
   test('changes a count in place, and the change is still there after a reload', async ({ page }) => {

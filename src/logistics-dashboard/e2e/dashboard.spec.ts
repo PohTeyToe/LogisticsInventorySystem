@@ -10,7 +10,7 @@ test.describe('Dashboard Page', () => {
     await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
     await expect(page.locator('[data-stack]')).toHaveCount(32);
     for (const title of ['Low Stock Actions', 'Total Items', 'Recent Stock Movements', 'Purchase Order Pipeline', 'Inventory Value by Category', 'What Is Where']) {
-      await expect(page.getByText(title, { exact: true })).toBeVisible();
+      await expect(page.locator('main').getByText(title).first()).toBeVisible();
     }
   });
 

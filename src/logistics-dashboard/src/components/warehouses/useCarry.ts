@@ -22,24 +22,22 @@ export function useCarry(onDrop: (id: number, warehouseId: number) => void) {
       const bay = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-bay]');
       return bay ? Number(bay.dataset.bay) : undefined;
     };
+    let inHand = false;
+    const put = (next?: Carried) => { inHand = next !== undefined; setCarried(next); };
     const move = (e: PointerEvent) => {
       const start = from.current;
-      if (!start) return;
-      setCarried((now) => (now || Math.hypot(e.clientX - start.x, e.clientY - start.y) > PICKED_UP
-        ? { id: start.id, x: e.clientX, y: e.clientY, over: bayAt(e.clientX, e.clientY) } : now));
+      if (!start || (!inHand && Math.hypot(e.clientX - start.x, e.clientY - start.y) <= PICKED_UP)) return;
+      put({ id: start.id, x: e.clientX, y: e.clientY, over: bayAt(e.clientX, e.clientY) });
     };
     const stop = (e: PointerEvent) => {
       const start = from.current;
       from.current = undefined;
-      setCarried((now) => {
-        if (now && start && e.type === 'pointerup') {
-          const bay = bayAt(e.clientX, e.clientY);
-          if (bay !== undefined) setTimeout(() => drop.current(start.id, bay));
-        }
-        return undefined;
-      });
+      if (!inHand || !start) return;
+      const bay = e.type === 'pointerup' ? bayAt(e.clientX, e.clientY) : undefined;
+      put();
+      if (bay !== undefined) drop.current(start.id, bay);
     };
-    const leave = (e: KeyboardEvent) => { if (e.key === 'Escape') { from.current = undefined; setCarried(undefined); } };
+    const leave = (e: KeyboardEvent) => { if (e.key === 'Escape') { from.current = undefined; put(); } };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
     window.addEventListener('pointercancel', stop);
