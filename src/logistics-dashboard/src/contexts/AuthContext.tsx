@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, type ReactNode } from 'react';
 import client from '../api/client';
-import { NEW_COPY_KEY } from '../lib/demo';
+import { NEW_COPY_KEY, SESSION, forgetSession, onOtherMode, stayOnLiveServer } from '../lib/demo';
 import { AuthContext, type AuthContextType, type User } from './authContextDef';
 
 export type { AuthContextType };
@@ -12,14 +12,11 @@ interface AuthState {
   isLoading: boolean;
 }
 
-const TOKEN_KEY = 'auth_token';
-const REFRESH_TOKEN_KEY = 'auth_refresh_token';
-const USER_KEY = 'auth_user';
-const TENANT_KEY = 'tenantId';
+const SIGN_IN_PAGES = /\/(login|register)\/?$/;
 
 function getStoredAuth(): { token: string | null; user: User | null } {
-  const token = localStorage.getItem(TOKEN_KEY);
-  const userJson = localStorage.getItem(USER_KEY);
+  const token = localStorage.getItem(SESSION.token);
+  const userJson = localStorage.getItem(SESSION.user);
   let user: User | null = null;
   if (userJson) {
     try {
@@ -32,18 +29,12 @@ function getStoredAuth(): { token: string | null; user: User | null } {
 }
 
 function storeAuth(token: string, refreshToken: string | null, user: User) {
-  localStorage.setItem(TOKEN_KEY, token);
-  if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-  else localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
-  localStorage.setItem(TENANT_KEY, String(user.tenantId)); // The API refuses requests that name another tenant.
-}
-
-function clearAuth() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-  localStorage.removeItem(TENANT_KEY);
+  localStorage.setItem(SESSION.token, token);
+  if (refreshToken) localStorage.setItem(SESSION.refreshToken, refreshToken);
+  else localStorage.removeItem(SESSION.refreshToken);
+  localStorage.setItem(SESSION.user, JSON.stringify(user));
+  localStorage.setItem(SESSION.tenant, String(user.tenantId)); // The API refuses requests that name another tenant.
+  stayOnLiveServer();
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -58,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const logout = useCallback(() => {
-    clearAuth();
+    forgetSession();
     setState({ user: null, token: null, isAuthenticated: false, isLoading: false });
   }, []);
 
@@ -111,13 +102,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     const onStorage = ({ key, newValue }: StorageEvent) => {
       // A new copy can have the number of an old one, so a guest's entry says nothing by being the same.
-      if (key !== USER_KEY || !newValue || (!user.guest && newValue === JSON.stringify(user))) return;
+      if (key !== SESSION.user || !newValue || (!user.guest && newValue === JSON.stringify(user))) return;
       if (user.guest && getStoredAuth().user?.guest) sessionStorage.setItem(NEW_COPY_KEY, 'yes');
       window.location.reload();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [user]);
+
+  // Another tab went to the browser copy, or left it. Someone who is signing in here is not interrupted: that decides for
+  // the live server, and then the other tab follows.
+  useEffect(() => onOtherMode(() => { if (user || !SIGN_IN_PAGES.test(window.location.pathname)) window.location.reload(); }), [user]);
 
   return (
     <AuthContext.Provider value={{ ...state, login, register, startGuest, logout }}>

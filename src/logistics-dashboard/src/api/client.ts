@@ -1,5 +1,5 @@
 import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { NEW_COPY_KEY, SAMPLE } from '../lib/demo';
+import { NEW_COPY_KEY, SAMPLE, SESSION, forgetSession } from '../lib/demo';
 import { convertKeysToCamelCase } from '../utils/caseConverter';
 
 // In dev mode, use relative URL so requests go through Vite's proxy (avoids CORS).
@@ -23,10 +23,10 @@ const client = axios.create({
 if (SAMPLE) client.defaults.adapter = async (config) => (await import('../sample/adapter')).sampleAdapter(config);
 
 client.interceptors.request.use((config) => {
-  const tenantId = localStorage.getItem('tenantId') || DEFAULT_TENANT;
+  const tenantId = localStorage.getItem(SESSION.tenant) || DEFAULT_TENANT;
   config.headers['X-Tenant-Id'] = tenantId;
 
-  const token = localStorage.getItem('auth_token');
+  const token = localStorage.getItem(SESSION.token);
   if (token) {
     config.headers['Authorization'] = `Bearer ${token}`;
     visitsAsGuest = isGuest();
@@ -62,26 +62,26 @@ let renewal: Promise<boolean> | undefined;
 
 /** Gets a new token for an expired one. Without one, it ends the sign-in, unless the API could not be reached. */
 async function renew(refused: string): Promise<boolean> {
-  const token = localStorage.getItem('auth_token');
+  const token = localStorage.getItem(SESSION.token);
   // Dealt with since, perhaps in another tab: renewed, or cleared, and then the page is about to change.
   if (refused !== (token ? `Bearer ${token}` : 'undefined')) return token !== null;
-  const refreshToken = localStorage.getItem('auth_refresh_token');
+  const refreshToken = localStorage.getItem(SESSION.refreshToken);
   if (!refreshToken) return signInAgain();
   try {
     const { data } = await client.post(RENEWAL_URL, { token, refreshToken });
-    if (localStorage.getItem('auth_token') !== token) return false; // Signed out, or someone else signed in, meanwhile.
-    localStorage.setItem('auth_token', data.token);
-    localStorage.setItem('auth_refresh_token', data.refreshToken);
+    if (localStorage.getItem(SESSION.token) !== token) return false; // Signed out, or someone else signed in, meanwhile.
+    localStorage.setItem(SESSION.token, data.token);
+    localStorage.setItem(SESSION.refreshToken, data.refreshToken);
     window.dispatchEvent(new Event('login-renewed'));
     return true;
   } catch (error) {
     if (!isAxiosError(error) || error.response?.status !== 401) return false; // No answer. The next request may try again.
-    return localStorage.getItem('auth_token') !== token || signInAgain(); // Another tab may have been first.
+    return localStorage.getItem(SESSION.token) !== token || signInAgain(); // Another tab may have been first.
   }
 }
 
 function signInAgain() {
-  ['auth_token', 'auth_refresh_token', 'auth_user', 'tenantId'].forEach((key) => localStorage.removeItem(key));
+  forgetSession();
   // A guest has nothing to sign in with. Loading the page again starts a new visit.
   if (visitsAsGuest) {
     sessionStorage.setItem(NEW_COPY_KEY, 'yes');
@@ -92,7 +92,7 @@ function signInAgain() {
 
 function isGuest(): boolean {
   try {
-    return JSON.parse(localStorage.getItem('auth_user') ?? '{}').guest === true;
+    return JSON.parse(localStorage.getItem(SESSION.user) ?? '{}').guest === true;
   } catch {
     return false;
   }

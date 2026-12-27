@@ -5,7 +5,7 @@ import {
   HubConnectionState,
   LogLevel,
 } from '@microsoft/signalr';
-import { SAMPLE } from '../lib/demo';
+import { SAMPLE, SESSION } from '../lib/demo';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -52,7 +52,7 @@ export function useSignalR(options: UseSignalROptions = {}): UseSignalRReturn {
 
     const conn = new HubConnectionBuilder()
       .withUrl(HUB_URL, {
-        accessTokenFactory: () => localStorage.getItem('auth_token') || '',
+        accessTokenFactory: () => localStorage.getItem(SESSION.token) || '',
       })
       .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
       .configureLogging(LogLevel.Warning)
