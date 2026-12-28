@@ -54,8 +54,8 @@ namespace LogisticsAPI.Tests
             new { inventoryItemId = Labels, type = "OUT", quantity, reason = "Taken from the stack", requestId = number, expectedStock = expected });
         private Task<HttpResponseMessage> UndoAsync(int movement, string? number) =>
             _client.PostAsJsonAsync($"/api/StockMovement/{movement}/reverse", new { requestId = number });
-        private Task<HttpResponseMessage> OrderAsync(string number) => _client.PostAsJsonAsync("/api/PurchaseOrder",
-            new { supplierId = 52, requestId = number, items = new[] { new { inventoryItemId = Labels, quantity = 7, unitPrice = 1.5 } } });
+        private Task<HttpResponseMessage> OrderAsync(string number, int quantity = 7) => _client.PostAsJsonAsync("/api/PurchaseOrder",
+            new { supplierId = 52, requestId = number, items = new[] { new { inventoryItemId = Labels, quantity, unitPrice = 1.5 } } });
         private Task<HttpResponseMessage> MoveAsync(int order, string status, string number) =>
             _client.PutAsJsonAsync($"/api/PurchaseOrder/{order}/status", new { status, requestId = number });
         private static async Task<int> IdAsync(HttpResponseMessage response)
@@ -134,11 +134,30 @@ namespace LogisticsAPI.Tests
         }
 
         [Fact]
+        public async Task ACopyAtTheSameTimeIsNotToldThatNothingWasSaved()
+        {
+            // The first one changes the stock that the others expect, or the status that they start from.
+            for (var stock = 12; stock > 4; stock--)
+            {
+                var takes = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => TakeAsync(1, $"at-once-{stock}", expected: stock)));
+                Assert.Single((await Task.WhenAll(takes.Select(IdAsync))).Distinct());
+                Assert.Equal(stock - 1, Stock());
+            }
+
+            var order = await IdAsync(await OrderAsync("order-number"));
+            foreach (var status in new[] { "Approved", "Shipped", "Delivered" })
+                await Task.WhenAll((await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => MoveAsync(order, status, $"{status}-number")))).Select(IdAsync));
+            Assert.Equal(11, Stock());
+        }
+
+        [Fact]
         public async Task ANumberIsForOneThing()
         {
             await IdAsync(await TakeAsync(3, "take-number"));
             await RefusedAsync("This request number was already used for something else.", await TakeAsync(4, "take-number"));
             Assert.Equal(9, Stock());
+            await IdAsync(await OrderAsync("order-number"));
+            await RefusedAsync("This request number was already used for something else.", await OrderAsync("order-number", quantity: 8));
         }
 
         [Fact]
@@ -183,6 +202,21 @@ namespace LogisticsAPI.Tests
             }
             await TheDatabaseItselfRefusesASecondReversal();
             await IdAsync(await TakeAsync(3, "take-number"));
+        }
+
+        [Fact]
+        public async Task TwoStartsAtTheSameTimeAddTheTableOnce()
+        {
+            for (var round = 0; round < 10; round++)
+            {
+                using (var context = CreateContext()) context.Database.ExecuteSqlRaw("DROP TABLE RequestRecords");
+                await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+                {
+                    using var context = CreateContext();
+                    await SeedData.AddRequestRecordsAsync(context);
+                })));
+            }
+            await TheDatabaseItselfRefusesASecondReversal();
         }
 
         [Fact]

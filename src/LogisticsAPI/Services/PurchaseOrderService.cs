@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using LogisticsAPI.Data;
 using LogisticsAPI.DTOs;
 using LogisticsAPI.Models;
@@ -42,11 +44,13 @@ namespace LogisticsAPI.Services
 
         public async Task<PurchaseOrderResponse> CreateOrderAsync(CreatePurchaseOrderRequest request)
         {
-            var (id, repeated) = await _context.DoOnceAsync(request.RequestId, $"order from supplier {request.SupplierId}", () => SaveNewOrderAsync(request));
+            var (id, repeated) = await _context.DoOnceAsync(request.RequestId, $"order from supplier {request.SupplierId}, lines {Fingerprint(request.Items)}", () => SaveNewOrderAsync(request));
             var order = (await GetOrderByIdAsync(id))!;
             if (!repeated) await _notificationService.NotifyPurchaseOrderUpdatedAsync(order.Id, order.Status.ToString());
             return order;
         }
+
+        private static string Fingerprint(object lines) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(lines)))[..16];
 
         private async Task<int> SaveNewOrderAsync(CreatePurchaseOrderRequest request)
         {

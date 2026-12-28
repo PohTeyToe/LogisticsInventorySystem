@@ -41,8 +41,15 @@ namespace LogisticsAPI.Data
             }
             catch (DbException) { /* No such table. */ }
             var statements = Regex.Split(context.Database.GenerateCreateScript(), @"^GO\s*$|;\s*$", RegexOptions.Multiline);
-            foreach (var statement in statements.Where(s => s.Contains(nameof(context.RequestRecords))))
-                await context.Database.ExecuteSqlRawAsync(statement);
+            try
+            {
+                foreach (var statement in statements.Where(s => s.Contains(nameof(context.RequestRecords))))
+                    await context.Database.ExecuteSqlRawAsync(statement);
+            }
+            catch (DbException)
+            {
+                await context.RequestRecords.IgnoreQueryFilters().AnyAsync(); // Fine if another start has just added it.
+            }
         }
 
         /// <summary>

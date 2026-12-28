@@ -27,9 +27,10 @@ namespace LogisticsAPI.Services
                 if (transaction != null) await transaction.CommitAsync();
                 return (id, false);
             }
-            catch (DbUpdateException)
+            catch (Exception e) when (e is DbUpdateException or RefusedException)
             {
-                // It may have come twice at the same time, and the other one was faster.
+                // It may have come twice at the same time. Then the other one was faster, and what it saved is also why this
+                // one failed or was refused.
                 if (transaction != null) await transaction.RollbackAsync();
                 context.ChangeTracker.Clear();
                 if (await FirstAsync(context, key, what) is { } first) return (first, true);
