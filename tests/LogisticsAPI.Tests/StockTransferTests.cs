@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using LogisticsAPI.Data;
 using LogisticsAPI.DTOs;
 using LogisticsAPI.Models;
@@ -52,8 +51,7 @@ namespace LogisticsAPI.Tests
             using var factory = new CustomWebAppFactory();
             using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
-                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-                services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection));
+                services.ReplaceDatabase(options => options.UseSqlite(_connection));
             }));
             using var client = app.CreateClient();
             client.DefaultRequestHeaders.Add("X-Tenant-Id", "1");

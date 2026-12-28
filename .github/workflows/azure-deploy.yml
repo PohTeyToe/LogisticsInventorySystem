@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
     paths:
+      - 'Dockerfile'
       - 'src/LogisticsAPI/**'
       - 'tests/**'
       - '*.sln'
@@ -11,6 +12,7 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - 'Dockerfile'
       - 'src/LogisticsAPI/**'
       - 'tests/**'
       - '*.sln'
@@ -24,7 +26,7 @@ concurrency:
 env:
   AZURE_WEBAPP_NAME: logistics-inventory-api-abdallah
   AZURE_WEBAPP_PACKAGE_PATH: './publish'
-  DOTNET_VERSION: '8.0.x'
+  DOTNET_VERSION: '10.0.x'
 
 jobs:
   build-and-test:
@@ -34,7 +36,7 @@ jobs:
     - uses: actions/checkout@v6
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v5
       with:
         dotnet-version: ${{ env.DOTNET_VERSION }}
 
@@ -63,6 +65,22 @@ jobs:
       with:
         name: webapp
         path: ${{ env.AZURE_WEBAPP_PACKAGE_PATH }}
+
+  sqlite-upgrade:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Read and update the previous API's SQLite file
+        run: bash candidate/tests/sqlite-upgrade.sh previous candidate
 
   deploy:
     needs: build-and-test

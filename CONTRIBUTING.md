@@ -2,18 +2,19 @@
 
 ## Prerequisites
 
-- .NET 8 SDK
-- SQL Server or PostgreSQL (via Docker or local install)
+- .NET 10 SDK
+- SQLite for local development or SQL Server for Docker Compose
 - Node.js 18+ (for any frontend tooling)
 
 ## Development Setup
 
-1. Clone the repository
-2. Copy `appsettings.Development.json.example` to `appsettings.Development.json`
-3. Update the connection string for your local database
-4. Run migrations: `dotnet ef database update`
-5. Start the application: `dotnet run --project src/LogisticsAPI`
-6. Navigate to `https://localhost:5001`
+1. Clone the repository.
+2. From the repository root, run `mkdir -p src/LogisticsAPI/data` and `dotnet run --project src/LogisticsAPI`.
+3. Open `http://localhost:5081/swagger`.
+
+The API creates a missing SQLite database on startup and reuses an existing file.
+Leave the file in place when upgrading from .NET 8. Startup uses `EnsureCreatedAsync`,
+so it doesn't run migrations or add a migration history table to an existing database.
 
 ## Running Tests
 
@@ -25,7 +26,7 @@ dotnet test
 dotnet test --collect:"XPlat Code Coverage"
 
 # Specific test project
-dotnet test tests/LogisticsInventory.Tests
+dotnet test tests/LogisticsAPI.Tests
 ```
 
 ## Code Style

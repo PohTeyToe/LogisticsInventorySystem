@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace LogisticsAPI.Tests
@@ -56,8 +55,7 @@ namespace LogisticsAPI.Tests
                 if (key != null) builder.UseSetting("Jwt:Secret", key);
                 builder.ConfigureServices(services =>
                 {
-                    services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-                    services.AddDbContext<ApplicationDbContext>(options => options.UseInMemoryDatabase(database)
+                    services.ReplaceDatabase(options => options.UseInMemoryDatabase(database)
                         .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
                 });
             });

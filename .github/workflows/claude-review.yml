@@ -18,7 +18,7 @@ env:
     maintainability, security, performance, reliability, and readability. Produce a prioritized,
     actionable report.
 
-    **Project:** LogisticsInventorySystem — ASP.NET Core 8.0 API + React 19 + TypeScript 5.9
+    **Project:** LogisticsInventorySystem — ASP.NET Core 10.0 API + React 19 + TypeScript 5.9
     frontend. Multi-tenant inventory management platform.
 
     **Architecture:**
@@ -182,7 +182,7 @@ jobs:
             --model claude-opus-4-6 --max-turns 100
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep,Agent,WebFetch"
             --system-prompt "You are a helpful code assistant for LogisticsInventorySystem.
-            Stack: ASP.NET Core 8.0 API (src/LogisticsAPI/) + React 19 + TypeScript 5.9
+            Stack: ASP.NET Core 10.0 API (src/LogisticsAPI/) + React 19 + TypeScript 5.9
             frontend (src/logistics-dashboard/), EF Core with SQLite dev / Azure SQL prod,
             multi-tenant (TenantId), JWT auth, SignalR real-time updates.
             Key files: Controllers at src/LogisticsAPI/Controllers/,
@@ -248,7 +248,7 @@ jobs:
             --model claude-opus-4-6 --max-turns 100
             --allowedTools "Bash,Read,Write,Edit,Glob,Grep,Agent,WebFetch"
             --system-prompt "You are a helpful code assistant for LogisticsInventorySystem.
-            Stack: ASP.NET Core 8.0 API (src/LogisticsAPI/) + React 19 + TypeScript 5.9
+            Stack: ASP.NET Core 10.0 API (src/LogisticsAPI/) + React 19 + TypeScript 5.9
             frontend (src/logistics-dashboard/), EF Core with SQLite dev / Azure SQL prod,
             multi-tenant (TenantId), JWT auth, SignalR real-time updates.
             Key files: Controllers at src/LogisticsAPI/Controllers/,

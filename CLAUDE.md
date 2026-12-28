@@ -3,7 +3,7 @@
 Logistics inventory management platform with .NET Core API and React frontend.
 
 ## Projects
-- `src/LogisticsAPI/` — ASP.NET Core 8.0 Web API (EF Core, multi-tenant, Serilog)
+- `src/LogisticsAPI/` — ASP.NET Core 10.0 Web API (EF Core, multi-tenant, Serilog)
 - `src/LogisticsUI/` — Blazor Server-Side frontend (legacy, being replaced by React)
 - `src/logistics-dashboard/` — React 19 + TypeScript 5.9 + Vite frontend (active development)
 - `tests/LogisticsAPI.Tests/` — xUnit test project

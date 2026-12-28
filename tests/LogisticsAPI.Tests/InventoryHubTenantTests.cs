@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -89,8 +88,7 @@ namespace LogisticsAPI.Tests
             using var factory = new CustomWebAppFactory();
             using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
-                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-                services.AddDbContext<ApplicationDbContext>(options => options.UseInMemoryDatabase(database));
+                services.ReplaceDatabase(options => options.UseInMemoryDatabase(database));
                 services.AddSingleton(identity.Object);
                 services.AddSingleton(_signalR.HubContext);
             }));

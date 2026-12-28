@@ -9,7 +9,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace LogisticsAPI.Tests
@@ -77,8 +76,7 @@ namespace LogisticsAPI.Tests
 
             _app = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
-                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-                services.AddDbContext<ApplicationDbContext>(options =>
+                services.ReplaceDatabase(options =>
                     options.UseSqlite(_connection).AddInterceptors(new FaultyCommands(_fault), new FaultyCommit(_fault)));
             }));
             _client = _app.CreateClient();
