@@ -1,4 +1,4 @@
-import { drawingOf, shapeOf } from './goods';
+import { drawingOf, moved, shapeOf } from './goods';
 
 /** Products that have landed on the floor in this visit. They stand there when the floor is shown again. */
 export const landed = new Set<string>();
@@ -49,7 +49,7 @@ export function drawStack(sku: string, quantity: number, reorderLevel: number, w
   let svg = '';
   for (let i = 0; i < pieces; i++) {
     const full = Math.min(pieceHeight, height - i * pieceHeight);
-    svg += `<g transform="translate(${(1.5 + nudge(seed, i)).toFixed(1)} ${(height - i * pieceHeight - full).toFixed(1)})">${draw(width - 3, full, i)}</g>`;
+    svg += `<g>${moved(draw(width - 3, full, i), 1.5 + nudge(seed, i), height - i * pieceHeight - full)}</g>`;
   }
   return { height, pieces, pieceHeight, svg };
 }

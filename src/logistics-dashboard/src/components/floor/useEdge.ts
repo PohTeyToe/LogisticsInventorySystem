@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { wantsStillness } from './stack';
 
 export interface Edge {
-  /** A stack goes through the yellow here. The edge swings like a string, and the wave rocks the other stacks. */
+  /** A stack goes through the yellow here. The edge swings like a string, and the wave rocks the stacks beside it. */
   strike: (at: number, force: number) => void;
   /** The yellow climbs this high at a stack that is near it. */
   cling: (at: number, height: number) => void;
@@ -46,8 +46,8 @@ export function useEdge(width: number, floor: RefObject<HTMLElement | null>, goo
       floor.current?.querySelectorAll<HTMLElement>(goods).forEach((stack) => {
         const box = stack.parentElement!;
         const away = Math.abs(Number(box.dataset.x) + box.offsetWidth / 2 - at);
-        const high = Math.abs(force) * 0.42 * Math.exp(-away / 330);
-        if (away < 8 || high < 0.8 || !stack.animate) return;
+        const high = Math.abs(force) * 0.5 * Math.exp(-away / 115);
+        if (away < 8 || high < 2 || !stack.animate) return;
         stack.animate(
           [{ transform: 'none' }, { transform: `translateY(${-high}px)`, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: 'none', offset: 0.7 }, { transform: `translateY(${-high * 0.22}px)` }, { transform: 'none' }],
           { duration: 430, delay: (away / FAST) * 1000, easing: 'cubic-bezier(.1,.5,.4,1)' },

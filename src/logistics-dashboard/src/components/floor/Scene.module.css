@@ -75,6 +75,7 @@
 
 /* Over the name of the chosen stack, for the keys and for screen readers, and to take it by. */
 .grip { position: absolute; left: 50%; z-index: 8; width: 52px; height: 48px; margin: -44px 0 0 -26px; cursor: grab; touch-action: none; }
+.grip.wide { width: 120px; margin-left: -60px; }
 .grip.pulls { touch-action: pan-x; }
 .stack > .grip { pointer-events: auto; }
 .grip:focus-visible { outline: none; }

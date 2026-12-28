@@ -124,7 +124,7 @@ const Scene = memo(function Scene({
   const plain = groups.every((group) => group.plain);
   const caption = plain ? 4 : captionHeight + (groups.some((group) => group.warning) ? 17 : 0);
   const belted = !!onPull || withBelt;
-  const belt = belted ? beltHeight : 12;
+  const belt = !belted ? 12 : size.height < 600 && !narrow ? 66 : beltHeight; // Low windows need the room for the stacks.
   const blocks = groups.length + (rest ? 1 : 0);
   const free = size.width - pad - tail - GAP * Math.max(blocks - 1, 0) - (rest ? REST : 0);
   const each = (room: number) => Math.min(66, Math.max(least, room / Math.max(items.length, 1)));

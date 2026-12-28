@@ -32,7 +32,7 @@ function useInSight<T extends HTMLElement>() {
 }
 
 /** The order that a product in the yellow needs, filled in. */
-export function DraftSlip({ item, items, orders, units }: { item: InventoryItem; items: InventoryItem[]; orders: PurchaseOrder[]; units?: number }) {
+export function DraftSlip({ item, items, orders, units, onOrdered }: { item: InventoryItem; items: InventoryItem[]; orders: PurchaseOrder[]; units?: number; onOrdered?: () => void }) {
   const { data: suppliers = [], isError } = useSuppliersList();
   const create = useCreatePurchaseOrder();
   const once = useOnce();
@@ -53,7 +53,7 @@ export function DraftSlip({ item, items, orders, units }: { item: InventoryItem;
         e.preventDefault();
         if (!ready) return;
         // The order that comes back takes the place of this slip.
-        void once('order', () => create.mutateAsync({ supplierId, items: [{ inventoryItemId: item.id, quantity, unitPrice: item.unitPrice }] })).catch(() => { /* Shown below. */ });
+        void once('order', () => create.mutateAsync({ supplierId, items: [{ inventoryItemId: item.id, quantity, unitPrice: item.unitPrice }] })).then(onOrdered).catch(() => { /* Shown below. */ });
       }}
     >
       <div className={styles.slipHead}><b>Purchase order</b><span>Draft</span></div>

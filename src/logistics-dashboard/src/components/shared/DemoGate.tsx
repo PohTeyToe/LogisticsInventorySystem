@@ -5,7 +5,6 @@ import client from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { DEMO, NEEDS_SERVER, SAMPLE, TOO_MANY_VISITS, startInBrowser } from '../../lib/demo';
-import Piece from '../floor/Piece';
 import Scene from '../floor/Scene';
 import { arrange, type SceneItem } from '../floor/plan';
 import firstStock from '../floor/firstStock.json';
@@ -108,12 +107,6 @@ function Waking({ mayStart }: { mayStart: boolean }) {
       </div>
       {slow && <p className={styles.seconds}><b>{seconds} s</b> {here < ARRIVALS.length ? `${here} of ${ARRIVALS.length} products brought in` : 'Everything is in place. The server needs a little longer.'}</p>}
       {mayStart && passed >= OFFER_MS && <StartHere />}
-      {latest && !stacked && (
-        <div className={styles.arrival} aria-hidden="true">
-          <Piece key={latest.sku} sku={latest.sku} width={104} className={styles.piece} />
-          <b>{latest.name}</b>
-        </div>
-      )}
     </Screen>
   );
 }

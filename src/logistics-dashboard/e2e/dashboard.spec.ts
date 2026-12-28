@@ -9,7 +9,7 @@ test.describe('Dashboard Page', () => {
   test('shows the floor and the figures below it', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
     await expect(page.locator('[data-stack]')).toHaveCount(32);
-    for (const title of ['Low Stock Actions', 'Total Items', 'Recent Stock Movements', 'Purchase Order Pipeline', 'Inventory Value by Category', 'What Is Where']) {
+    for (const title of ['Total Items', 'Recent Stock Movements', 'Purchase Order Pipeline', 'Inventory Value by Category', 'What Is Where']) {
       await expect(page.locator('main').getByText(title).first()).toBeVisible();
     }
   });
@@ -30,7 +30,7 @@ test.describe('Dashboard Page', () => {
     const label = page.getByRole('region', { name: 'Chosen product' });
     await page.getByRole('button', { name: /^Shipping Label Roll/ }).focus();
     await page.keyboard.press('Enter');
-    await label.getByRole('button', { name: /down to the yellow/ }).click();
+    await label.getByRole('button', { name: /to the yellow/ }).click();
     const stack = page.getByRole('button', { name: /^Shipping Label Roll/ });
     await expect(stack).toHaveAccessibleName(/8 in stock, reorder at 8, needs reordering/);
 
@@ -61,7 +61,7 @@ test.describe('Dashboard Page', () => {
     await page.getByRole('button', { name: /^Fire Extinguisher/ }).focus();
     await page.keyboard.press('Enter');
     const before = Number(await page.getByRole('slider', { name: /Fire Extinguisher/ }).getAttribute('aria-valuenow'));
-    await label.getByRole('button', { name: /down to the yellow/ }).focus();
+    await label.getByRole('button', { name: /to the yellow/ }).focus();
     await page.keyboard.press('Enter');
     for (const step of [/^Order \d+$/, 'Approve the order', 'Mark as shipped', 'Receive the delivery']) {
       await expect(focused).toHaveText(step);
@@ -81,7 +81,7 @@ test('Enter that stays down orders, and does not run the order through', async (
   await page.keyboard.press('Enter');
   const label = page.getByRole('region', { name: 'Chosen product' });
   await page.route('**/api/purchaseorder**', async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.continue(); });
-  await label.getByRole('button', { name: /down to the yellow/ }).click();
+  await label.getByRole('button', { name: /to the yellow/ }).click();
   await expect(page.locator(':focus')).toHaveText(/^Order \d+$/);
   await expect(page.locator(':focus')).not.toHaveAttribute('aria-disabled', 'true');
   const hold = async (key: string, ms: number) => {
@@ -99,38 +99,49 @@ test('Enter that stays down orders, and does not run the order through', async (
 test.describe('The floor under a finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('a swipe over the handle scrolls, and a finger that rests on it first pulls', async ({ page }) => {
+  test('a swipe moves the floor or the page, and a pull takes hold of any stack at the first touch', async ({ page }) => {
     await page.goto('/');
-    const handle = page.getByRole('slider');
-    await expect(handle).toBeVisible({ timeout: 15_000 });
+    const stack = page.getByRole('button', { name: /^Copper Wire Spool/ }); // In the yellow, so it stands on the first screen.
+    await expect(stack).toBeAttached({ timeout: 15_000 });
     await page.waitForTimeout(1500); // The stacks land first.
-    const units = async () => Number(await handle.getAttribute('aria-valuenow'));
+    const units = async () => Number(/: ([\d,]+) in stock/.exec((await stack.getAttribute('aria-label'))!)![1]);
     const before = await units();
     const touch = await page.context().newCDPSession(page);
-    const move = async (rest: number, by: number) => {
-      const box = (await handle.boundingBox())!;
-      const at = (y: number) => [{ x: box.x + 26, y: box.y + 18 + y }];
+    const move = async (x: number, y: number, ms: number) => {
+      const box = (await stack.boundingBox())!;
+      const at = (part: number) => [{ x: box.x + 28 + x * part, y: box.y + 30 + y * part }];
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
-      await page.waitForTimeout(rest);
-      for (let i = 1; i <= 10; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at((by * i) / 10) });
+      for (let i = 1; i <= 8; i++) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 8) }); await page.waitForTimeout(ms / 8); }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(900);
     };
 
-    await move(0, -220);
-    await expect(page.getByText(/hold the black handle/)).toBeVisible();
-    await page.waitForTimeout(900);
-    expect(await units()).toBe(before);
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
-
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await move(220, 60); // A thumb that rests a moment before it scrolls.
-    await page.waitForTimeout(900);
-    expect(await units()).toBe(before);
-
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await move(600, 40);
+    await move(0, 60, 700);
     await expect.poll(units).toBeLessThan(before);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(units).toBe(before);
+
+    await move(-120, 8, 200);
+    expect(await page.locator('[class*="scroller"]').evaluate((floor) => floor.scrollLeft)).toBeGreaterThan(40);
+    expect(await units()).toBe(before);
   });
+});
+
+test('pulls a stack up to order, and cancels the order', async ({ page }) => {
+  await page.goto('/');
+  const stack = page.getByRole('button', { name: /^Fiberglass Cloth/ });
+  await expect(stack).toBeAttached({ timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  await expect(stack).not.toHaveAccessibleName(/on order/);
+  const box = (await stack.boundingBox())!;
+  await page.mouse.move(box.x + 18, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 18, box.y - 60, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByText(/^Ordered \d+ Fiberglass Cloth/)).toBeVisible();
+  await expect(stack).toHaveAccessibleName(/on order/);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(stack).not.toHaveAccessibleName(/on order/);
+  await page.goto('/purchase-orders?status=Cancelled');
+  await expect(page.getByText(/Fiberglass Cloth/).first()).toBeVisible();
 });

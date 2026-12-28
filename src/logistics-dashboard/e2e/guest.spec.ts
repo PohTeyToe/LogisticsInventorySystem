@@ -16,7 +16,8 @@ test.describe('Without the server', () => {
 
     await page.getByRole('button', { name: 'Start now in this browser' }).click({ timeout: 10_000 });
     await expect(page.getByText('Saved sample data.')).toBeVisible();
-    await page.getByRole('button', { name: /down to the yellow/ }).click();
+    await page.getByRole('button', { name: /^Shipping Label Roll/ }).click();
+    await page.getByRole('button', { name: /to the yellow/ }).click();
     await expect(page.getByText('5 stacks of 32')).toBeVisible();
     // The page shows it at once. Wait until it is saved too.
     await expect.poll(() => page.evaluate(() => localStorage.getItem('logistics-sample-copy')?.includes('Taken from the stack'))).toBe(true);

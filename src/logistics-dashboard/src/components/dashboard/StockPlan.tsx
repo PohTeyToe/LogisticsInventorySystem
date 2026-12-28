@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import type { Category, InventoryItem, Warehouse } from '../../types';
 import { fullness, unitsByWarehouse } from '../../utils/fullness';
@@ -15,7 +16,7 @@ const MOST_PIECES = 6;
 const units = (rows: InventoryItem[]) => rows.reduce((sum, i) => sum + i.quantity, 0);
 
 /** What is where: a warehouse per column with how full it is, a category per row, and in between the goods themselves. */
-export default function StockPlan({ items, categories, warehouses }: StockPlanProps) {
+export default memo(function StockPlan({ items, categories, warehouses }: StockPlanProps) {
   // The API sends these names with an item, but not the ids.
   const cells = new Map<string, InventoryItem[]>();
   for (const item of items) {
@@ -74,4 +75,4 @@ export default function StockPlan({ items, categories, warehouses }: StockPlanPr
       </table>
     </div>
   );
-}
+});

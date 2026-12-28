@@ -12,16 +12,12 @@
   font-stretch: 108%;
   letter-spacing: -0.045em;
 }
-.floor { position: relative; flex: none; height: calc(100svh - var(--strip-height) - var(--header-height)); min-height: 620px; max-height: 1100px; overflow: hidden; }
+.floor { position: relative; flex: none; height: calc(100svh - var(--strip-height) - var(--header-height)); min-height: 500px; max-height: 1100px; overflow: hidden; }
 .words { position: absolute; left: 28px; top: 26px; max-width: 560px; }
 .title { font-size: clamp(32px, 4.45vw, 64px); line-height: 0.98; font-weight: 820; font-stretch: 110%; letter-spacing: -0.045em; text-wrap: balance; }
 .text { margin-top: 14px; max-width: 30em; font-size: 16px; line-height: 1.4; }
 .seconds { margin-top: 12px; font-size: 16px; }
 .seconds b { margin-right: 8px; font-weight: 760; }
-
-.arrival { position: fixed; right: 28px; top: calc(var(--strip-height) + var(--header-height) + 24px); display: flex; align-items: center; gap: 18px; width: 344px; min-height: 104px; padding: 14px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); }
-.arrival b { font-size: 19px; line-height: 1.1; font-weight: 760; letter-spacing: -0.015em; }
-.piece { flex: none; }
 
 .retry { min-height: 44px; margin-top: 18px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--text-primary); color: var(--bg-card); font: 700 15px var(--font-ui); cursor: pointer; }
 .retry:hover { opacity: 0.84; }

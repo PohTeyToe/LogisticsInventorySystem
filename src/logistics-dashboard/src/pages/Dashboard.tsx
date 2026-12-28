@@ -1,4 +1,4 @@
-import { useCallback, useRef, useMemo, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useRef, useMemo, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, DollarSign, AlertTriangle, ClipboardList, Lock, Unlock, RotateCcw } from 'lucide-react';
 import {
@@ -34,6 +34,7 @@ import {
 } from '../hooks/queries/useDashboardQueries';
 import { formatCurrencyCounter } from '../hooks/useSettings';
 import { reportFigure, reportTitle, useReportState } from '../utils/reportState';
+import type { Category, PurchaseOrder, StockMovement, Warehouse } from '../types';
 import styles from './Dashboard.module.css';
 
 const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout-v3';
@@ -45,7 +46,7 @@ const DRAG_HANDLE_HEIGHT = 4; // As in Dashboard.module.css. Counted when locked
 const DEFAULT_LAYOUTS: GridLayouts = {
   lg: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 7, h: 15, minW: 3, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 7, h: 13, minW: 3, minH: 4 },
     { i: 'pipeline', x: 7, y: 3, w: 5, h: 7, minW: 3, minH: 5 },
     { i: 'chart', x: 7, y: 10, w: 5, h: 8, minW: 3, minH: 5 },
     { i: 'heatmap', x: 0, y: 18, w: 12, h: 12, minH: 4 },
@@ -84,6 +85,10 @@ function loadLocked(): boolean {
   return true;
 }
 
+const NO_MOVEMENTS: StockMovement[] = [];
+const NO_WAREHOUSES: Warehouse[] = [];
+const NO_ORDERS: PurchaseOrder[] = [];
+const NO_CATEGORIES: Category[] = [];
 const fmt = (n: number) => n.toLocaleString();
 
 export default function Dashboard() {
@@ -138,11 +143,12 @@ export default function Dashboard() {
   const warehousesQuery = useDashboardWarehouses();
   const ordersQuery = useDashboardOrders();
   const inventoryQuery = useDashboardInventory();
-  const { data: movements = [] } = movementsQuery;
-  const { data: warehouses = [] } = warehousesQuery;
-  const { data: orders = [] } = ordersQuery;
-  const { data: inventoryData } = inventoryQuery;
-  const { data: categories = [] } = useDashboardCategories();
+  // The hand is on the floor above. What is below it follows when there is time.
+  const movements = useDeferredValue(movementsQuery.data ?? NO_MOVEMENTS);
+  const { data: warehouses = NO_WAREHOUSES } = warehousesQuery;
+  const orders = useDeferredValue(ordersQuery.data ?? NO_ORDERS);
+  const inventoryData = useDeferredValue(inventoryQuery.data);
+  const { data: categories = NO_CATEGORIES } = useDashboardCategories();
 
   const inventoryItems = inventoryData?.rows ?? [];
   const valuation = useReportState(valuationQuery);
@@ -222,7 +228,7 @@ export default function Dashboard() {
       key: 'movements',
       content: (
         <Card title="Recent Stock Movements" actions={<Link to="/stock-movements">All movements</Link>} noPadding>
-          {loading ? <SkeletonTable rows={5} cols={3} standalone /> : <Roll brief movements={movements} most={8} empty={movementsGap ?? 'No recent activity'} />}
+          {loading ? <SkeletonTable rows={5} cols={3} standalone /> : <Roll brief movements={movements} most={5} empty={movementsGap ?? 'No recent activity'} />}
         </Card>
       ),
     },

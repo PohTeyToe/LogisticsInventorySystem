@@ -52,7 +52,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
   const members = shown.map((i) => i.id).join();
   // The places stay as they were given out while counts change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const groups = useMemo(() => arrange(shown, narrow ? 'lowest' : 'category', narrow), [members, narrow]);
+  const groups = useMemo(() => arrange(shown, narrow ? 'lowest' : 'category', narrow).map((group) => ({ ...group, plain: narrow })), [members, narrow]);
   const block = useMemo(() => (rest ? { count: rest, onOpen: () => setListOpen(true) } : undefined), [rest]);
 
   const chosen = stock.find((i) => i.id === picked && i.warehouseName === warehouse.name) ?? stock.find((i) => i.id === shown[0]?.id);
@@ -93,7 +93,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
         <p>
           {query.isPending ? 'Bringing in the stock.' : query.isLoadingError ? 'The stock could not be loaded.' : `${all.length} ${all.length === 1 ? 'product' : 'products'}. `}
           {all.length > 0 && others.length > 0 && (finger
-            ? <> Tap a stack, then drag it by its black handle to another building.</>
+            ? <> Tap a stack, then drag it by its name to another building.</>
             : <> Drag a stack to move it to another building.</>)}
         </p>
         <div role="status" className={styles.said}>

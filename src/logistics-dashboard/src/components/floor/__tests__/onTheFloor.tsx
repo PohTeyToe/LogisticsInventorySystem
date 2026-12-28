@@ -41,7 +41,7 @@ export async function labels(pointerType = 'mouse') {
   const line = parseFloat(document.querySelector<HTMLElement>('[class*="ground"]')!.style.top) - parseFloat(document.querySelector<HTMLElement>('[class*="zone"]')!.style.top)
   /** A hand on a stack, by its handle or anywhere on it. */
   const hand = (element: () => HTMLElement, reorderLevel: number) => {
-    const at = (type: 'pointerDown' | 'pointerMove' | 'pointerUp' | 'pointerCancel', x: number, y: number) => fireEvent[type](element(), { button: 0, clientX: 100 + x, clientY: 500 + y, pointerType, pointerId: 1 })
+    const at = (type: 'pointerDown' | 'pointerMove' | 'pointerUp' | 'pointerCancel', x: number, y: number) => fireEvent[type](element(), { button: 0, buttons: 1, clientX: 100 + x, clientY: 500 + y, pointerType, pointerId: 1 })
     const upTo = (units: number) => (-units * line) / reorderLevel - Math.sign(units) * 4 // The first pixels only tell where it goes.
     return {
       start: () => at('pointerDown', 0, 0),

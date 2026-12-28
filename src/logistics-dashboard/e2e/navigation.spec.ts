@@ -60,7 +60,7 @@ test.describe('Navigation', () => {
   test('the menu does not run into the controls beside it at any width', async ({ page }) => {
     await page.goto('/');
     const more = page.locator('summary', { hasText: 'More' });
-    const controls = page.getByTitle('Live updates').locator('..');
+    const controls = page.getByRole('button', { name: 'Settings' }).locator('..');
     for (const width of [1025, 1100, 1180, 1181, 1240, 1280, 1360, 1361, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const [menu, bar] = [(await more.boundingBox())!, (await controls.boundingBox())!];

@@ -6,7 +6,7 @@ import styles from './Layout.module.css';
 export default function Notes({ replacesCopy }: { replacesCopy: boolean }) {
   const awake = useLiveServer();
   return (
-    <div className={styles.guestNote}>
+    <aside className={styles.guestNote} aria-label="Sample data">
       <p>
         {SAMPLE
           ? <span title="It stays in this browser.">Saved sample data.</span>
@@ -18,6 +18,6 @@ export default function Notes({ replacesCopy }: { replacesCopy: boolean }) {
         ? <button type="button" onClick={goToLiveServer}><span className={styles.wide}>The live server is ready. Go there</span><span className={styles.short}>Go to the live server</span></button>
         : <span className={styles.asleep}>The live server is still waking up.</span>)}
       <button type="button" onClick={() => void startOver()}>Start over</button>
-    </div>
+    </aside>
   );
 }

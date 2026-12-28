@@ -9,9 +9,9 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-![The dashboard: every product is a stack of the goods themselves, and the yellow reaches up to the reorder level](docs/images/dashboard.webp)
+![The dashboard: every product is a stack of the goods themselves, and the yellow reaches up to the reorder level. One stack is being pulled down, and its pieces fall on a belt](docs/images/dashboard.webp)
 
-Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering. Take a few units off, and the order to refill it prints out. Receive it, and the pieces land on the stack again.
+Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering. Pull any stack down, and the pieces come off onto the belt as a stock movement. Pull it up over the top, and that many are ordered. Receive the order, and a crane drops the pieces on the stack.
 
 | | |
 |-|-|
@@ -94,7 +94,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
-| Testing | xUnit (271 cases), Vitest + RTL (532 tests), Playwright E2E |
+| Testing | xUnit (271 cases), Vitest + RTL (536 tests), Playwright E2E |
 | CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 

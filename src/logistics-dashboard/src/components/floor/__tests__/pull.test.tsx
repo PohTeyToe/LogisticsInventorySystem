@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { AxiosError } from 'axios'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
@@ -107,6 +107,26 @@ describe('Pulling a stack', () => {
     await waitFor(() => expect(order().status).toBe('Cancelled'))
     await waitFor(() => expect(part('Shipping Label Roll')).toHaveAccessibleName(/12 in stock, reorder at 8$/))
     expect(stored().quantity).toBe(12)
+  })
+
+  it('asks who delivers when nobody has brought such goods before, and goes on from there', async () => {
+    const { pull } = await labels()
+    client.defaults.adapter = async (config) => {
+      const answer = await sampleAdapter(config)
+      if (config.method === 'get' && /supplier/i.test(config.url!)) answer.data = (answer.data as { name: string }[]).map((s) => ({ ...s, name: `New ${s.name}` }))
+      return answer
+    }
+    pull.start()
+    pull.by(20)
+    pull.end()
+    const slip = within(await screen.findByRole('form', { name: 'Order for Shipping Label Roll 4x6' }))
+    expect(slip.getByRole('textbox', { name: 'Units to order' })).toHaveValue('20')
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    expect(ordered()).toHaveLength(ORDERS)
+    fireEvent.change(slip.getByRole('combobox'), { target: { value: (slip.getAllByRole('option')[1] as HTMLOptionElement).value } })
+    fireEvent.click(slip.getByRole('button', { name: 'Order 20' }))
+    expect(await screen.findByRole('button', { name: 'Approve the order' })).toBeInTheDocument()
+    expect(ordered()).toHaveLength(ORDERS + 1)
   })
 
   it('takes the dashed tower down again when the order is refused, and says so', async () => {

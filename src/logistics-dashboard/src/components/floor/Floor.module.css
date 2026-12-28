@@ -1,7 +1,7 @@
 .floor {
   position: relative;
   height: calc(100svh - var(--strip-height) - var(--header-height));
-  min-height: 620px;
+  min-height: 500px;
   max-height: 1100px;
   flex: none;
   overflow: hidden;
@@ -58,7 +58,7 @@
   .sort button { min-height: 38px; }
   /* Follows the page down while the stacks are in sight. */
   .say { position: sticky; top: 0; z-index: 9; min-height: 48px; margin: 0; padding-inline: 18px; background: var(--concrete); font-size: 15.5px; }
-  .scene { position: relative; inset: auto; height: clamp(360px, calc(100svh - var(--strip-height) - var(--header-height) - 176px), 620px); }
+  .scene { position: relative; inset: auto; height: clamp(330px, calc(100svh - var(--strip-height) - var(--header-height) - 176px), 620px); }
   .search { flex: 1 1 100%; }
   .filters select { flex: 1 1 40%; min-width: 0; max-width: none; height: 42px; font-size: 16px; }
   .label { position: relative; right: auto; top: auto; padding-bottom: 24px; background: var(--reorder); }

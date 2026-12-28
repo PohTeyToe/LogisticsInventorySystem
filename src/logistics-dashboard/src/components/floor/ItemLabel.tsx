@@ -21,6 +21,7 @@ interface ItemLabelProps {
   error?: string;
   /** Units that were pulled up over it, when the order still needs an answer. */
   ordering?: number;
+  onOrdered?: () => void;
   /** The order that has just brought some. */
   arrived?: PurchaseOrder;
   onChange: (by: number) => void;
@@ -34,14 +35,14 @@ const NEXT = ['[data-next]', '[data-rest]'];
 const n = (value: number) => value.toLocaleString();
 
 /** The label of the chosen stack: what it is, how much is left, and what to do about it. */
-export default function ItemLabel({ item, settled, counted, ordering, items, orders, error, arrived, onChange, onEmpty, onDelivered }: ItemLabelProps) {
+export default function ItemLabel({ item, settled, counted, ordering, onOrdered, items, orders, error, arrived, onChange, onEmpty, onDelivered }: ItemLabelProps) {
   const { quantity, reorderLevel } = item;
   const units = counted ?? quantity;
   const spare = quantity - reorderLevel;
   const step = Math.min(unitsPerPiece(item.sku, reorderLevel, 38, 72), Math.max(quantity, 1));
   const onItsWay = openOrdersFor(orders, item.sku)[0];
   const slip = arrived ? <DeliveredSlip order={arrived} item={item} />
-    : ordering ? <DraftSlip key={`${item.id} ${ordering}`} item={settled} items={items} orders={orders} units={ordering} />
+    : ordering ? <DraftSlip key={`${item.id} ${ordering}`} item={settled} items={items} orders={orders} units={ordering} onOrdered={onOrdered} />
     : onItsWay ? <OrderSlip key={onItsWay.id} order={onItsWay} item={item} onDelivered={onDelivered} />
     : isLow(settled) && <DraftSlip key={item.id} item={settled} items={items} orders={orders} />;
 

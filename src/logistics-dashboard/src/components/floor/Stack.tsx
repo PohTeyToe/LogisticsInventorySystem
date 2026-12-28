@@ -67,6 +67,8 @@ interface Hand {
   dirs: Map<number, number>;
 }
 
+const alike = <T extends object>(a: T, b: T) => (Object.keys(a) as (keyof T)[]).every((key) => Object.is(a[key], b[key])) && Object.keys(a).length === Object.keys(b).length;
+
 const Stack = memo(function Stack({ item, x, width, line, floor, order, selected, cue, arrived, reachable, selects, pulls, lifts, acts, onStep, yard, edge }: StackProps) {
   const { id, sku, reorderLevel } = item;
   const [shown, setShown] = useState(item.quantity);
@@ -153,10 +155,10 @@ const Stack = memo(function Stack({ item, x, width, line, floor, order, selected
         if (!h.dirs.has(k)) h.dirs.set(k, (Math.abs(h.aside) > 8 ? Math.sign(h.aside) : h.home) * (Math.sin(k * 5.1 + id) > -0.55 ? 1 : -1));
         const dir = h.dirs.get(k)!;
         const p = poseOf(k, stock, slid, dir);
-        piece.setAttribute('transform', `translate(${(1.5 + nudge(id, k) + p.dx).toFixed(1)} ${yOf(k, stock, units, perUnit, svg)}) rotate(${((p.turn * 180) / Math.PI).toFixed(1)} ${dir > 0 ? p.width : 0} ${p.height.toFixed(1)})`);
+        piece.setAttribute('transform', `translate(${p.dx.toFixed(1)} 0) rotate(${((p.turn * 180) / Math.PI).toFixed(1)} ${(1.5 + nudge(id, k) + (dir > 0 ? p.width : 0)).toFixed(1)} ${(Number(svg.getAttribute('height')) - k * units * perUnit).toFixed(1)})`);
       } else if (h.dirs.has(k)) {
         h.dirs.delete(k);
-        piece.setAttribute('transform', `translate(${(1.5 + nudge(id, k)).toFixed(1)} ${yOf(k, stock, units, perUnit, svg)})`);
+        piece.removeAttribute('transform');
       }
     }
     svg.style.transform = lean ? `skewX(${-lean}deg)` : '';
@@ -231,7 +233,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, order, selected
         if (there === count) { timers.forEach(clearTimeout); done(); }
       };
       // The ones that were just taken off come back. Others are brought by the crane.
-      if (yard.current.holds(id)) pieces.forEach((piece, i) => yard.current?.recall(piece, piece.to, i * APART_MS, land));
+      if (yard.current.holds(id)) pieces.forEach((piece, i) => yard.current?.recall(piece, piece.to, i * 45, land));
       else yard.current.deliver(pieces, land);
       timers.push(window.setTimeout(() => { arriveNow(); show(to); }, 3_500)); // A window that nobody sees draws nothing.
     }
@@ -298,6 +300,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, order, selected
   const drag = (e: PointerEvent) => {
     const h = hand.current;
     if (!h || h.pointer !== e.pointerId) return;
+    if (e.pointerType === 'mouse' && !e.buttons) { end(true); return; } // It was let go where the page could not see it.
     const down = e.clientY - h.y;
     if (!h.live) {
       if (Math.abs(down) < CLEAR) return;
@@ -349,6 +352,8 @@ const Stack = memo(function Stack({ item, x, width, line, floor, order, selected
     if (!element || !view) return;
     element.style.setProperty('--shift', '0px');
     const box = element.getBoundingClientRect();
+    const own = root.current!.getBoundingClientRect();
+    if (own.right < view.left || own.left > view.right) return; // It is out of sight with its stack.
     const shift = Math.max(view.left + 8 - box.left, 0) || Math.min(view.right - 8 - box.right, 0);
     element.style.setProperty('--shift', `${shift}px`);
   };
@@ -415,7 +420,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, order, selected
         <i>{item.name}</i>
         {(pulls || lifts) && (lifts ? <Move size={15} strokeWidth={2.6} /> : <ArrowUpDown size={15} strokeWidth={2.6} />)}
       </span>
-      {selected && lifts && <span className={styles.grip} style={{ top }} onPointerDown={(e) => { if (e.button === 0) acts.current.onLift?.(id, e); }} aria-hidden="true" />}
+      {selected && lifts && <span className={`${styles.grip} ${styles.wide}`} style={{ top: tagTop }} onPointerDown={(e) => { if (e.button === 0) acts.current.onLift?.(id, e); }} aria-hidden="true" />}
       {selected && pulls && (
         <span
           className={`${styles.grip} ${styles.pulls}`}
@@ -434,12 +439,10 @@ const Stack = memo(function Stack({ item, x, width, line, floor, order, selected
       )}
     </div>
   );
+}, (a, b) => { // A change to one product brings new objects for all of them.
+  const { item, ...rest } = a;
+  const { item: other, ...others } = b;
+  return alike(rest, others) && alike(item, other);
 });
-
-/** The height at which the drawing has piece `k`. */
-function yOf(k: number, stock: number, units: number, perUnit: number, svg: SVGSVGElement) {
-  const full = Math.min(units, stock - k * units) * perUnit;
-  return (Number(svg.getAttribute('height')) - k * units * perUnit - full).toFixed(1);
-}
 
 export default Stack;

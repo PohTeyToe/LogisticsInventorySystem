@@ -15,7 +15,8 @@
 .time i { display: block; font-style: normal; font-weight: 450; color: var(--text-secondary); }
 
 /* With room for the goods instead of the words. */
-.brief { min-height: 88px; }
+.brief { min-height: 96px; }
+.brief:first-child { border-top: 0; }
 .brief .what > svg { max-height: 54px; }
 .brief .what b { font-size: 15.5px; }
 

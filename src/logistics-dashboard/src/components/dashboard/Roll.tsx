@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import Piece from '../floor/Piece';
 import type { StockMovement } from '../../types';
 import { movementQuantity, movementTime } from '../../utils/movement';
@@ -20,13 +20,13 @@ interface RollProps {
 const SIDE = { IN: styles.in, OUT: styles.out, ADJUSTMENT: styles.count } as const;
 
 /** What came in on the left, what went out on the right, and the time between them. A new count stands across. */
-export default function Roll({ movements, brief, most = Infinity, asGiven, exact, empty }: RollProps) {
+export default memo(function Roll({ movements, brief, most = Infinity, asGiven, exact, empty }: RollProps) {
   if (movements.length === 0) return <div className={styles.empty}>{empty}</div>;
   const entries = asGiven ? movements : [...movements].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
 
   return (
     <div className={styles.roll}>
-      <div className={styles.sides} aria-hidden="true"><b>In</b><b>Out</b></div>
+      {!brief && <div className={styles.sides} aria-hidden="true"><b>In</b><b>Out</b></div>}
       <ol>
         {entries.slice(0, most).map((m) => (
           <li key={m.id} className={`${styles.entry} ${SIDE[m.type]} ${brief ? styles.brief : ''}`} data-movement={m.type}>
@@ -46,4 +46,4 @@ export default function Roll({ movements, brief, most = Infinity, asGiven, exact
       </ol>
     </div>
   );
-}
+});

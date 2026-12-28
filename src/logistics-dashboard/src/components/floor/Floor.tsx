@@ -35,7 +35,7 @@ const CROWDED_TITLE = { share: 0.4, height: 284 };
 const inWords = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
 
 /** What a pull has done, and how it is taken back. `saved` and `back` resolve to what went wrong, or to nothing. */
-interface Change { item: InventoryItem; text: string; taken: boolean; saved: Promise<string>; back: () => Promise<string>; waiting?: boolean }
+interface Change { at: number; item: InventoryItem; text: string; taken: boolean; saved: Promise<string>; back: () => Promise<string>; waiting?: boolean }
 
 /** The first screen: the stock on one floor, with the yellow up to the reorder level. */
 export default function Floor({ onChange }: { onChange?: () => void }) {
@@ -130,9 +130,9 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
 
   const save = (item: InventoryItem, by: number, reason?: string) => { onChange?.(); return change(item, by, reason); };
   /** What a pull did can be taken back for a while. When the server refuses it, the stack goes back by itself. */
-  const did = (done: Change) => {
+  const did = (done: Omit<Change, 'at'>) => {
     setFailed('');
-    setUndo(done);
+    setUndo({ ...done, at: performance.now() });
     void done.saved.then((problem) => {
       if (!problem || asked.current === done.saved) return;
       setUndo((now) => (now?.saved === done.saved ? undefined : now));
@@ -255,7 +255,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
         {all.length > 0 && matching.length === 0 && <p>Nothing here has that name. <button type="button" className={styles.retry} onClick={() => setFilters(EVERYTHING)}>Show all products</button></p>}
         {all.length > 0 && (
           <div className={styles.say} aria-live="polite">
-            {undo ? <UndoBar key={undo.text} waiting={undo.waiting} text={undo.waiting ? 'Undone as soon as the server has answered.' : undo.text} onUndo={() => void takeBack()} onDone={() => setUndo(undefined)} />
+            {undo ? <UndoBar key={undo.at} waiting={undo.waiting} text={undo.waiting ? 'Undone as soon as the server has answered.' : undo.text} onUndo={() => void takeBack()} onDone={() => setUndo(undefined)} />
               : failed ? <UndoBar key={failed} text={failed} onDone={() => setFailed('')} />
               : <p>Pull a stack down to use some, up to order more.</p>}
           </div>
@@ -276,6 +276,7 @@ export default function Floor({ onChange }: { onChange?: () => void }) {
             settled={chosen}
             counted={counted?.id === chosen.id && pulled?.id !== chosen.id ? counted.quantity : undefined}
             ordering={draft?.id === chosen.id ? draft.units : undefined}
+            onOrdered={() => setDraft(undefined)}
             items={items}
             orders={orders ?? []}
             error={error?.id === chosen.id ? error.message : undefined}

@@ -206,7 +206,8 @@ export function createYard(layer: HTMLElement) {
       b.state = 'air';
       b.onLand = undefined;
       b.bounces = 0;
-      b.vx = vx * (0.75 + 0.35 * mess);
+      const spread = Math.abs(Math.sin(piece.index * 91.7 + piece.stack * 3.1) * 43.7) % 1;
+      b.vx = vx * (0.45 + 1.5 * spread);
       b.vy = vy;
       b.spin = Math.sign(vx) * (4.2 + 2.6 * mess);
       wake();
