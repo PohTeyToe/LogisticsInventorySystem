@@ -14,10 +14,11 @@ import {
   type Change,
   type Load,
 } from './stock'
+import type { Handover } from './clock'
 
 export interface Feed {
   stock: Stock
-  clock?: { elapsed: number; paused: boolean; rest: number }
+  clock?: Handover
   change: (change: Change) => void
   details: (sku: string) => void
   menu?: () => void
@@ -25,6 +26,7 @@ export interface Feed {
   announceLoad?: (text: string) => void
   undo?: () => void
   inspecting?: boolean
+  card?: string
   hold?: (yes: boolean) => void
   sample?: boolean
   pending?: boolean
@@ -773,10 +775,14 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   })
   resize()
   request()
+  // The connected copy renders before this stage is disposed, so the open card is passed on right away.
+  const keepCard = () => feed.clock && Object.assign(feed.clock, { card: feed.card })
+  keepCard()
   return {
     update(next: Feed) {
       const before = feed
       feed = next
+      keepCard()
       if (
         stock === next.stock &&
         !!before.undo === !!next.undo &&
