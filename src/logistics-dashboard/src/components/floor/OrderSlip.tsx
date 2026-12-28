@@ -8,21 +8,17 @@ import { wholeNumber, wholeProblem } from '../../utils/numbers';
 import { describeWriteError } from '../../utils/writeError';
 import { orderNumber } from '../../utils/orderNumber';
 import type { InventoryItem, PurchaseOrder, PurchaseOrderStatus } from '../../types';
-import { STEPS, likelySupplier, suggestedQuantity, unitsOf } from './orders';
+import { NEXT, STEPS, UNCONFIRMED, likelySupplier, suggestedQuantity, unitsOf } from './orders';
 import { wantsStillness } from './stack';
-import styles from './ItemLabel.module.css';
+import styles from './OrderSlip.module.css';
 
-const NEXT: Partial<Record<PurchaseOrderStatus, { status: PurchaseOrderStatus; label: string; sending: string }>> = {
-  Pending: { status: 'Approved', label: 'Approve the order', sending: 'Approving' },
-  Approved: { status: 'Shipped', label: 'Mark as shipped', sending: 'Shipping' },
-  Shipped: { status: 'Delivered', label: 'Receive the delivery', sending: 'Receiving' },
-};
-const UNCONFIRMED = 'No answer from the server. Check the purchase orders before you try again.';
 
 /** On a phone the paper can come out below the window. Follows it down, just far enough and after the pieces have flown. */
 function useInSight<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
+    // Only for someone who is down there at the buttons, and not for a hand on the floor.
+    if (!ref.current?.parentElement?.contains(document.activeElement)) return;
     const timer = setTimeout(() => ref.current?.scrollIntoView?.({ block: 'nearest', behavior: wantsStillness() ? 'instant' : 'smooth' }), 850);
     return () => clearTimeout(timer);
   }, []);
@@ -38,7 +34,7 @@ export function DraftSlip({ item, items, orders }: { item: InventoryItem; items:
   const [typed, setTyped] = useState<string>();
   const [chosen, setChosen] = useState<number>();
   const quantity = typed === undefined ? suggestedQuantity(item) : wholeNumber(typed);
-  const supplierId = chosen ?? likelySupplier(item, orders, items, suppliers)?.id ?? 0;
+  const supplierId = chosen || (likelySupplier(item, orders, items, suppliers)?.id ?? 0);
   const problem = wholeProblem(quantity, 1);
   const ready = !problem && supplierId > 0;
 

@@ -14,7 +14,7 @@ import Piece from '../floor/Piece';
 import RestList from '../floor/RestList';
 import Scene from '../floor/Scene';
 import { unitsOnOrder } from '../floor/orders';
-import { arrange, standsOnFloor, toSceneItem } from '../floor/plan';
+import { byCategory, lowestFirst, standsOnFloor, toSceneItem } from '../floor/plan';
 import { useCarry } from './useCarry';
 import styles from './BuildingFloor.module.css';
 
@@ -52,7 +52,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
   const members = shown.map((i) => i.id).join();
   // The places stay as they were given out while counts change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const groups = useMemo(() => arrange(shown, narrow ? 'lowest' : 'category', narrow), [members, narrow]);
+  const groups = useMemo(() => (narrow ? lowestFirst : byCategory)(shown).map((group) => ({ ...group, plain: narrow })), [members, narrow]);
   const block = useMemo(() => (rest ? { count: rest, onOpen: () => setListOpen(true) } : undefined), [rest]);
 
   const chosen = stock.find((i) => i.id === picked && i.warehouseName === warehouse.name) ?? stock.find((i) => i.id === shown[0]?.id);
@@ -93,7 +93,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
         <p>
           {query.isPending ? 'Bringing in the stock.' : query.isLoadingError ? 'The stock could not be loaded.' : `${all.length} ${all.length === 1 ? 'product' : 'products'}. `}
           {all.length > 0 && others.length > 0 && (finger
-            ? <> Tap a stack, then drag it by its black handle to another building.</>
+            ? <> Tap a stack, then drag it by its name to another building.</>
             : <> Drag a stack to move it to another building.</>)}
         </p>
         <div role="status" className={styles.said}>
@@ -107,7 +107,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
         {problem && <p role="alert" className={styles.problem}>{problem}</p>}
       </div>
       <div className={styles.scene}>
-        <Scene items={shown} groups={groups} rest={block} narrow={narrow} selectedId={chosen?.id} onSelect={setPicked} onLift={others.length ? onLift : undefined} headroom={stacked ? 40 : 140} label={stacked ? undefined : LABEL} title={stacked ? undefined : TITLE} />
+        <Scene counted items={shown} groups={groups} rest={block} narrow={narrow} selectedId={chosen?.id} onSelect={setPicked} onLift={others.length ? onLift : undefined} headroom={stacked ? 40 : 140} label={stacked ? undefined : LABEL} title={stacked ? undefined : TITLE} />
         {query.data && all.length === 0 && (
           <div className={styles.none}><EmptySpot /><p>This building is empty.{others.length > 0 && ' Open another one and move a stack here.'}</p></div>
         )}

@@ -13,6 +13,7 @@ const server = vi.hoisted(() => ({
   loseReply: false,
   reads: 0,
   posts: [] as unknown[],
+  numbers: [] as string[],
   beforeItems: async () => {},
   beforeRead: async () => {},
 }))
@@ -32,9 +33,13 @@ vi.mock('../../api/client', () => ({
       const { type, status } = config?.params ?? {}
       return { data: server.rows[url].filter((row) => (!type || row.type === type) && (!status || row.status === status)) }
     },
-    post: async (url: string, body: unknown) => {
-      server.posts.push(JSON.parse(JSON.stringify(body)))
-      server.rows[url].push(url === '/api/stockmovement' ? movement(2, 'OUT', 'Saved Row') : order(2, 'Pending', 'Saved Row'))
+    post: async (url: string, { requestId, ...body }: { requestId: string }) => {
+      // As the API does: the same number again changes nothing.
+      if (!server.numbers.includes(requestId)) {
+        server.numbers.push(requestId)
+        server.posts.push(JSON.parse(JSON.stringify(body)))
+        server.rows[url].push(url === '/api/stockmovement' ? movement(2, 'OUT', 'Saved Row') : order(2, 'Pending', 'Saved Row'))
+      }
       if (server.loseReply) throw new AxiosError('Network Error', AxiosError.ERR_NETWORK)
       return { data: {} }
     },
@@ -86,6 +91,7 @@ beforeEach(() => {
   server.loseReply = false
   server.reads = 0
   server.posts = []
+  server.numbers = []
   server.beforeItems = async () => {}
   server.beforeRead = async () => {}
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })

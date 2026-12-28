@@ -46,6 +46,14 @@ namespace LogisticsAPI.Controllers
             }
         }
 
+        /// <summary>Undo: puts back what this movement has taken out. The database allows it once.</summary>
+        [HttpPost("{id}/reverse")]
+        public async Task<ActionResult<StockMovementResponse>> ReverseMovement(int id, [FromBody] ReverseStockMovementRequest request)
+        {
+            var movement = await _stockMovementService.ReverseMovementAsync(id, request);
+            return movement == null ? NotFound() : CreatedAtAction(nameof(GetMovements), null, movement);
+        }
+
         [HttpGet("item/{itemId}/history")]
         public async Task<ActionResult<IEnumerable<StockMovementResponse>>> GetItemHistory(int itemId)
         {

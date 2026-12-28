@@ -19,12 +19,11 @@ interface HeaderProps {
   quiet?: boolean;
 }
 
-const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
-  connected: 'Live',
+/** Only what is out of the ordinary. That all is well needs no light. */
+const CONNECTION_LABEL: Partial<Record<ConnectionStatus, string>> = {
   connecting: 'Connecting',
   reconnecting: 'Reconnecting',
   disconnected: 'Offline',
-  local: 'In this browser',
 };
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(
@@ -60,17 +59,11 @@ export default function Header({ title, subtitle, quiet = false }: HeaderProps) 
         <div className={styles.titles}>
           {quiet && <span className={styles.brand} aria-hidden="true">LogisticsPulse</span>}
           <h1 className={styles.title}>{title}</h1>
-          {subtitle && !quiet && <span className={styles.subtitle}>{subtitle}</span>}
+          {subtitle && <span className={styles.subtitle}>{subtitle}</span>}
         </div>
       </div>
       <div className={styles.right}>
-        {connection && (
-          <div className={`${styles.connection} ${styles[connection]}`} title={connection === 'local' ? 'Saved sample data, without the live server' : 'Live updates'}>
-            {connection !== 'local' && <div className={styles.connectionDot} />}
-            {CONNECTION_LABEL[connection]}
-          </div>
-        )}
-        {subtitle && quiet && <span className={styles.subtitle}>{subtitle}</span>}
+        {connection && CONNECTION_LABEL[connection] && <div className={`${styles.connection} ${styles[connection] ?? ''}`} title="Live updates">{CONNECTION_LABEL[connection]}</div>}
         {layout?.onSearchClick && (
           <button className={styles.searchWrap} onClick={layout.onSearchClick} type="button" aria-label="Search">
             <Search size={14} className={styles.searchIcon} />

@@ -1,104 +1,103 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
-import type { InventoryItem } from '../../../types'
-import { COPY, inStock, label, onFloor, part, pause, press, show, stack, stored } from './onTheFloor'
+import { COPY, choose, inStock, label, labels, onFloor, ordered, part, pause, press, queries, show, stack, stored } from './onTheFloor'
 
-describe('Keep every stack out of the yellow', () => {
-  it('goes from taking units to the refilled stack, and counts the same everywhere', async () => {
+describe('The stock on the floor', () => {
+  it('begins with the grip on the scarcest stack, which stands first', async () => {
     show()
     expect(await screen.findByText('4 stacks of 32')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByRole('slider')).toHaveLength(1))
+    expect(screen.getByRole('slider')).toHaveAccessibleName('Units of Neoprene Gasket Sheet')
+    expect(document.querySelector('[data-units]')).not.toBeInTheDocument() // Nobody has chosen anything.
+    const x = (name: string) => parseFloat(/translateX\((.+)px\)/.exec(stack(name).style.transform)![1])
+    const row = ['Neoprene Gasket', 'Solid State Relay', 'N95', 'Copper Wire', 'Shipping Label', 'M8 Hex Nut'].map(x)
+    expect(row).toEqual([...row].sort((a, b) => a - b))
+  })
 
-    await press(/^Take 4 down to the yellow/)
-    expect(await screen.findByText('5 stacks of 32')).toBeInTheDocument()
-    expect(part('Shipping Label Roll')).toHaveAccessibleName('Shipping Label Roll 4x6: 8 in stock, reorder at 8, needs reordering')
-
-    // The slip is filled in: who delivers such goods, and enough for twice the reorder level.
-    const slip = await screen.findByRole('form', { name: 'Order for Shipping Label Roll 4x6' })
-    await waitFor(() => expect(within(slip).getByRole('combobox')).toHaveDisplayValue('PackRight Solutions'))
-    expect(slip).toHaveTextContent('$119.92')
-    expect(label().getByText('Value').nextElementSibling).toHaveTextContent('$119.92')
-    await press(/^Order 8/)
-
+  it('goes from the low stack to the refilled one: order, receive, out of the yellow', async () => {
+    show()
+    await choose('Neoprene Gasket Sheet')
+    expect(screen.getByText('8 below the reorder level.')).toBeInTheDocument()
+    await press(/^Order 18 to reach 20$/) // Enough for twice the reorder level.
     expect(await screen.findByText(/Two have an order on the way/)).toBeInTheDocument()
-    expect(stack('Shipping Label Roll').querySelector('[class*="incoming"]')).toBeInTheDocument()
-    await press(/^Approve the order/)
-    await press(/^Mark as shipped/)
-    await press(/^Receive the delivery/)
-
-    await screen.findByText('4 stacks of 32')
-    // While the pieces land one by one.
-    for (let i = 0; i < 8; i++) {
-      expect(inStock()).toBe(onFloor('Shipping Label Roll'))
-      await new Promise((next) => setTimeout(next, 120))
-    }
-    await waitFor(() => expect(inStock()).toBe('16'))
-    expect(onFloor('Shipping Label Roll')).toBe('16')
-    expect(stack('Shipping Label Roll').querySelector('[class*="incoming"]')).not.toBeInTheDocument()
+    await waitFor(() => expect(label().getAllByRole('button').filter((button) => !button.matches('[data-undo]')).map((button) => button.textContent)).toEqual(['Bring it in']))
+    await press(/^Bring it in$/)
+    await screen.findByText('3 stacks of 32')
+    await waitFor(() => expect(inStock()).toBe('20'))
+    expect(onFloor('Neoprene Gasket')).toBe('20')
+    expect(ordered().at(-1)!.status).toBe('Delivered')
   })
 
   it('places one order for two taps, also while the list of orders is slow', async () => {
     show()
-    await press(/^Take 4 down to the yellow/)
-    const order = await screen.findByRole('button', { name: 'Order 8' })
-    await waitFor(() => expect(label().getByRole('combobox')).toHaveDisplayValue('PackRight Solutions'))
-    const orders = () => stored(true).orders.length as number
-    const before = orders()
+    await choose('Neoprene Gasket Sheet')
+    const order = await screen.findByRole('button', { name: 'Order 18 to reach 20' })
+    const before = ordered().length
     client.defaults.adapter = async (config) => {
       if (config.method === 'get') await pause(2_000)
       return sampleAdapter(config)
     }
     order.click()
     order.click() // Before the page is drawn again.
-    await waitFor(() => expect(orders()).toBe(before + 1))
-    // The next step is there without waiting for the list, and has the focus of the button before it.
-    order.click()
-    expect(await screen.findByRole('button', { name: 'Approve the order' })).toBeInTheDocument()
+    await waitFor(() => expect(ordered()).toHaveLength(before + 1))
+    // The next step is there without waiting for the list.
+    expect(await screen.findByRole('button', { name: 'Bring it in' })).toBeInTheDocument()
     await pause(300)
-    expect(orders()).toBe(before + 1)
+    expect(ordered()).toHaveLength(before + 1)
   })
 
-  it('keeps the focus on the next step, from taking units to the delivery', async () => {
+  it('keeps the focus on the next step, up to the delivery', async () => {
     show()
-    const go = async (name: RegExp) => { const button = await screen.findByRole('button', { name }); button.focus(); fireEvent.click(button) }
-    await go(/^Take 4 down to the yellow/)
-    expect(document.activeElement).toHaveTextContent('Order 8')
+    await choose('Neoprene Gasket Sheet')
+    ;(await screen.findByRole('button', { name: 'Order 18 to reach 20' })).focus()
+    fireEvent.click(document.activeElement!)
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Bring it in'))
     await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-disabled', 'false'))
     fireEvent.click(document.activeElement!)
-    for (const next of ['Approve the order', 'Mark as shipped', 'Receive the delivery']) {
-      await waitFor(() => expect(document.activeElement).toHaveTextContent(next))
-      fireEvent.click(document.activeElement!)
-    }
-    expect(await screen.findByText('+8 delivered', { selector: 'p b' })).toBeInTheDocument()
-    await waitFor(() => expect(document.activeElement).toHaveTextContent('+8 delivered'))
+    expect(await screen.findByText('18 delivered.')).toBeInTheDocument()
+    expect(document.activeElement).toHaveTextContent('Neoprene Gasket Sheet') // Where another Enter does nothing.
   })
 
-  it('reads again once after many presses, because the API counts every request', async () => {
+  it('reads again once after many changes, because the API counts every request', async () => {
     const reads: string[] = []
     client.defaults.adapter = (config) => { if (config.method === 'get') reads.push(config.url!); return sampleAdapter(config) }
-    show()
-    await screen.findByText('4 stacks of 32')
-    await waitFor(() => expect(part('Take 1')).toBeInTheDocument())
+    const { pull } = await labels()
     reads.length = 0
-    for (let i = 0; i < 8; i++) fireEvent.click(part('Take 1'))
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(COPY)!).items.find((i: InventoryItem) => i.sku === 'LBL-SHP-024').quantity).toBe(4))
+    for (let i = 0; i < 8; i++) {
+      pull.start()
+      pull.by(-1)
+      pull.end()
+      await waitFor(() => expect(part('Units of Shipping')).toHaveAttribute('aria-disabled', 'false'))
+    }
+    expect(stored().quantity).toBe(4)
     await waitFor(() => expect(reads).toContain('/api/inventory'))
     await pause(1_000)
     expect(reads.filter((url) => url === '/api/inventory')).toHaveLength(1)
   })
 
-  it('puts the units back when the server refuses to take them', async () => {
+  it('says why a stack could not be loaded, and tries again', async () => {
+    client.defaults.adapter = async (config) => { if (/inventory/.test(config.url!)) throw new Error('Down'); return sampleAdapter(config) }
     show()
-    await screen.findByText('4 stacks of 32')
-    // Someone else took most of them.
-    const copy = JSON.parse(localStorage.getItem(COPY)!)
-    copy.items.find((i: InventoryItem) => i.sku === 'LBL-SHP-024').quantity = 1
-    localStorage.setItem(COPY, JSON.stringify(copy))
-    await press(/^Take 4 down to the yellow/)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Insufficient stock. Available: 1, Requested: 4')
-    await waitFor(() => expect(inStock()).toBe('1'))
+    expect(await screen.findByText(/The stock could not be loaded/)).toBeInTheDocument()
+    client.defaults.adapter = sampleAdapter
+    await press(/^Try again$/)
+    expect(await screen.findByText('4 stacks of 32')).toBeInTheDocument()
   })
+})
+
+it('says that the counts may be old when they cannot be read again, and stops saying so', async () => {
+  show()
+  await screen.findByText('4 stacks of 32')
+  expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
+  client.defaults.adapter = async () => { throw new Error('Down') }
+  await act(() => queries.invalidateQueries())
+  expect(await screen.findByText('These counts may be out of date.')).toBeInTheDocument()
+  expect(screen.getByText('4 stacks of 32')).toBeInTheDocument()
+  client.defaults.adapter = sampleAdapter
+  await act(() => queries.invalidateQueries())
+  await waitFor(() => expect(screen.queryByText(/out of date/)).not.toBeInTheDocument())
 })
 
 describe('A floor with 300 products', () => {

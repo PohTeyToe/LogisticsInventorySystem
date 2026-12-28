@@ -43,6 +43,7 @@ Only runs when these paths change:
 #### 2. sqlite-upgrade (pull requests only)
 Builds both API images. The base version creates an account and a category.
 The candidate signs in, reads and updates the category in the same file.
+It also records a numbered movement, which needs the table that the upgrade adds.
 The check compares schemas and verifies the saved change and database integrity after shutdown.
 
 #### 3. deploy (main branch only, started by hand)

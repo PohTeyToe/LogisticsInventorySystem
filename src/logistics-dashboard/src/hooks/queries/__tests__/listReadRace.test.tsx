@@ -15,6 +15,7 @@ const server = vi.hoisted(() => ({
   reads: 0,
   replies: [] as (() => void)[],
   posts: [] as string[],
+  numbers: [] as string[],
 }))
 
 vi.mock('../../../api/client', () => ({
@@ -34,9 +35,13 @@ vi.mock('../../../api/client', () => ({
       if (failed) throw new AxiosError('Network Error', AxiosError.ERR_NETWORK)
       return { data }
     },
-    post: async (url: string) => {
-      server.posts.push(url)
-      server.rows[url].push(row(2, 'Saved Row'))
+    post: async (url: string, { requestId }: { requestId: string }) => {
+      // As the API does: the same number again changes nothing.
+      if (!server.numbers.includes(requestId)) {
+        server.numbers.push(requestId)
+        server.posts.push(url)
+        server.rows[url].push(row(2, 'Saved Row'))
+      }
       throw new AxiosError('Network Error', AxiosError.ERR_NETWORK)
     },
   },
@@ -108,6 +113,7 @@ beforeEach(() => {
   server.reads = 0
   server.replies = []
   server.posts = []
+  server.numbers = []
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
   // jsdom may not implement modal dialogs.
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.open = true }

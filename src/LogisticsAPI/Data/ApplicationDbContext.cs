@@ -33,6 +33,7 @@ namespace LogisticsAPI.Data
         public DbSet<PurchaseOrder> PurchaseOrders { get; set; }
         public DbSet<PurchaseOrderItem> PurchaseOrderItems { get; set; }
         public DbSet<StockMovement> StockMovements { get; set; }
+        public DbSet<RequestRecord> RequestRecords { get; set; }
         public DbSet<Tenant> Tenants { get; set; }
         public DbSet<Property> Properties { get; set; }
         public DbSet<PropertyOwner> PropertyOwners { get; set; }
@@ -133,6 +134,14 @@ namespace LogisticsAPI.Data
                 entity.HasQueryFilter(e => e.TenantId == _tenantId);
             });
 
+            // Numbered writes. The database itself refuses to do one twice, or to take the same movement back twice.
+            modelBuilder.Entity<RequestRecord>(entity =>
+            {
+                entity.HasIndex(e => new { e.TenantId, e.Key }).IsUnique();
+                entity.HasIndex(e => new { e.TenantId, e.ReversesId }).IsUnique();
+                entity.HasQueryFilter(e => e.TenantId == _tenantId);
+            });
+
             // Property configuration
             modelBuilder.Entity<Property>(entity =>
             {
@@ -222,8 +231,8 @@ namespace LogisticsAPI.Data
         private (List<AuditLog> Audits, List<EntityEntry> Created) PrepareAudits()
         {
             SetTenantIdOnEntities();
-            // Skip the audit rows themselves, and never copy account data into them.
-            var entries = ChangeTracker.Entries().Where(e => e.Entity is not AuditLog && !IsAccountData(e.Entity)).ToList();
+            // Skip the audit rows themselves and the numbers of the requests, and never copy account data into them.
+            var entries = ChangeTracker.Entries().Where(e => e.Entity is not (AuditLog or RequestRecord) && !IsAccountData(e.Entity)).ToList();
             var audits = new List<AuditLog>();
             AddAudits(audits, entries.Where(e => e.State == EntityState.Modified), "Update");
             AddAudits(audits, entries.Where(e => e.State == EntityState.Deleted), "Delete");

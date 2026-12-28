@@ -44,7 +44,7 @@ test.describe('Navigation', () => {
     await page.goto('/nonexistent-route');
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('link', { name: 'Back to Dashboard' }).click();
-    await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '4 of 32 products are running low.' })).toBeVisible({ timeout: 20_000 }); // After the story.
   });
 
   test('the sign-in pages fit on a phone', async ({ browser }) => {
@@ -60,7 +60,7 @@ test.describe('Navigation', () => {
   test('the menu does not run into the controls beside it at any width', async ({ page }) => {
     await page.goto('/');
     const more = page.locator('summary', { hasText: 'More' });
-    const controls = page.getByTitle('Live updates').locator('..');
+    const controls = page.getByRole('button', { name: 'Settings' }).locator('..');
     for (const width of [1025, 1100, 1180, 1181, 1240, 1280, 1360, 1361, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const [menu, bar] = [(await more.boundingBox())!, (await controls.boundingBox())!];

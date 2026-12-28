@@ -74,11 +74,6 @@ export default function NotificationCenter({
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
       >
         <Bell size={18} />
-        {unreadCount > 0 && (
-          <span className={`${styles.badge} ${styles.badgePulsing}`}>
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
       </button>
 
       {open && (

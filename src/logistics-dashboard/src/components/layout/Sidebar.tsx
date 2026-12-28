@@ -49,19 +49,17 @@ const IN_BAR = ['/', '/inventory', '/stock-movements', '/purchase-orders', '/sup
 const allItems = navGroups.flatMap((group) => group.items);
 
 interface SidebarProps {
-  lowStockCount?: number;
   mobileOpen?: boolean;
   onClose?: () => void;
 }
 
-export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarProps) {
+export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const { status } = useSignalRContext();
   const navigate = useNavigate();
   const { key: locationKey } = useLocation();
   const moreRef = useRef<HTMLDetailsElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
-  const badgeCount = lowStockCount && lowStockCount > 0 ? lowStockCount : undefined;
 
   // For closes where the menu button is going away and can't take focus back: a new page or a wide screen.
   const leaveDrawer = useCallback(() => {
@@ -100,16 +98,12 @@ export default function Sidebar({ lowStockCount, mobileOpen, onClose }: SidebarP
     navigate('/login');
   }
 
-  const navLink = (item: (typeof allItems)[number]) => {
-    const itemBadge = item.to === '/inventory' ? badgeCount : undefined;
-    return (
+  const navLink = (item: (typeof allItems)[number]) => (
       <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `${styles.navItem} ${isActive ? styles.active : ''}`} onClick={leaveDrawer}>
         <item.icon size={18} className={styles.navIcon} />
         {item.label}
-        {itemBadge !== undefined && <span className={styles.navBadge} aria-label={`${itemBadge} low stock items`}>{itemBadge}</span>}
       </NavLink>
-    );
-  };
+  );
   const live = status === 'local' ? 'Saved in this browser' : status === 'connected' ? 'Live updates on' : status === 'disconnected' ? 'Live updates off' : 'Connecting...';
 
   const bar = (

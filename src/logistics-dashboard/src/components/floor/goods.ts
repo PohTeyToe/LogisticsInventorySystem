@@ -162,6 +162,17 @@ const DRAWINGS: Record<string, Draw> = {
 /** What a visitor adds has no drawing, so it comes in a plain carton. */
 const plain = carton((x, y, r) => flat(x - r * 1.6, y - r * 0.6, r * 3.2, r * 1.2, WHITE));
 
+/**
+ * The same drawing in another place. Written into the shapes instead of around them: a browser sorts everything that has
+ * a place of its own again for each picture, and on a full floor that is several hundred pieces.
+ */
+export function moved(svg: string, dx: number, dy: number) {
+  return svg
+    .replace(/ (c?)([xy])="(-?[\d.]+)"/g, (_, c: string, axis: string, at: string) => ` ${c}${axis}="${n1(Number(at) + (axis === 'x' ? dx : dy))}"`)
+    .replace(/ d="([^"]+)"/g, (_, d: string) => ` d="${d.replace(/([MLCQHV])([^A-Za-z]+)/g, (_all, letter: string, numbers: string) => letter
+      + (numbers.match(/-?[\d.]+/g) ?? []).map((at, i) => n1(Number(at) + (letter === 'H' || (letter !== 'V' && i % 2 === 0) ? dx : dy))).join(' '))}"`);
+}
+
 export const drawingOf = (sku: string): Draw => DRAWINGS[sku] ?? plain;
 
 /** The height that a single piece has when it is shown alone, as a share of its width. */

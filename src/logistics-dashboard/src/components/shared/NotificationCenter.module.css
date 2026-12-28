@@ -1,9 +1,6 @@
 .wrapper { position: relative; }
 .bellButton { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 3px; background: none; color: var(--text-primary); cursor: pointer; }
 .bellButton:hover { background: var(--accent-teal-dim); }
-.badge { position: absolute; top: -2px; right: -5px; display: grid; place-items: center; min-width: 19px; height: 17px; padding: 0 4px; border-radius: 3px; background: var(--text-primary); color: var(--bg-card); font-size: 12px; font-weight: 750; pointer-events: none; }
-.badgePulsing { animation: bump 0.5s; }
-@keyframes bump { 40% { transform: scale(1.25); } }
 
 .dropdown { position: absolute; z-index: 100; right: 0; top: calc(100% + 9px); display: flex; flex-direction: column; width: 410px; max-width: calc(100vw - 20px); max-height: min(560px, 76vh); border: 2px solid var(--border-subtle); border-radius: 4px; background: var(--bg-card); color: var(--text-primary); }
 .header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 4px 10px 4px 16px; border-bottom: 2px solid var(--border-subtle); }
@@ -27,4 +24,4 @@
 .timestamp { padding-top: 2px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
 .dismissBtn { display: grid; place-items: center; width: 30px; height: 30px; margin-top: -4px; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
 .dismissBtn:hover { background: var(--accent-teal-dim); }
-@media (max-width: 640px) { .bellButton { width: 42px; height: 42px; } .badge { top: 2px; right: 0; } .dropdown { position: fixed; top: 106px; left: 10px; right: 10px; width: auto; } }
+@media (max-width: 640px) { .bellButton { width: 42px; height: 42px; } .dropdown { position: fixed; top: 106px; left: 10px; right: 10px; width: auto; } }

@@ -5,9 +5,10 @@ import client from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { DEMO, NEEDS_SERVER, SAMPLE, TOO_MANY_VISITS, startInBrowser } from '../../lib/demo';
-import Piece from '../floor/Piece';
 import Scene from '../floor/Scene';
-import { arrange, type SceneItem } from '../floor/plan';
+import { wasPlayed } from '../floor/past';
+import { BEGINS, TITLE, lowestFirst, type SceneItem } from '../floor/plan';
+import { isLow, wantsStillness } from '../floor/stack';
 import firstStock from '../floor/firstStock.json';
 import styles from './DemoGate.module.css';
 
@@ -70,15 +71,11 @@ function Gate({ children }: { children: ReactNode }) {
     : <Waking key={attempt} mayStart={mayStart} />;
 }
 
-/** One product a second and a half, so that the floor is full after about as long as the server usually needs. */
-const PRODUCT_MS = 1_500;
 /** By now it is clear that the server was asleep, so there is something to do meanwhile. */
 const OFFER_MS = 5_000;
-const STOCK: SceneItem[] = firstStock.map((item) => ({ ...item, incoming: 0, warehouse: item.warehouseName, category: '' }));
-// Not in the order of the floor, so that it fills all over.
-const ARRIVALS = [...firstStock].sort((a, b) => ((a.id * 7) % 32) - ((b.id * 7) % 32) || a.id - b.id);
+const STOCK: SceneItem[] = firstStock.map((item) => ({ ...item, incoming: 0, ordered: 0, warehouse: item.warehouseName, category: '' }));
 
-/** The wait for the server: every new copy starts with the same stock, so it can already be brought in. */
+/** The wait for the server. Every new copy starts with the same stock, so the floor can already stand there. */
 function Waking({ mayStart }: { mayStart: boolean }) {
   const [passed, setPassed] = useState(0);
   useEffect(() => {
@@ -87,33 +84,19 @@ function Waking({ mayStart }: { mayStart: boolean }) {
     return () => clearInterval(timer);
   }, []);
   const slow = passed >= SLOW_MS;
-  const seconds = Math.floor(passed / 1000);
-  const here = slow ? Math.min(ARRIVALS.length, 1 + Math.floor((passed - SLOW_MS) / PRODUCT_MS)) : 0;
-  const latest = ARRIVALS[here - 1];
-
   const stacked = useMediaQuery('(max-width: 1100px)');
   const narrow = useMediaQuery('(max-width: 719px)');
-  const arrived = useMemo(() => new Set(ARRIVALS.slice(0, here).map((item) => item.id)), [here]);
-  const groups = useMemo(() => arrange(STOCK, 'warehouse', narrow), [narrow]);
+  const groups = useMemo(() => lowestFirst(STOCK).map((group) => ({ ...group, plain: true })), []); // In the order of today.
+  const named = useMemo(() => new Set(STOCK.filter(isLow).map((i) => i.id)), []);
+  const [stock] = useState(() => (wasPlayed() || wantsStillness() ? STOCK : STOCK.map((i) => ({ ...i, quantity: BEGINS[i.sku] ?? i.quantity }))));
 
   return (
-    <Screen scene={<Scene items={STOCK} groups={groups} present={arrived} selectedId={latest?.id} narrow={narrow} headroom={narrow ? 350 : stacked ? 300 : 230} />}>
+    <Screen scene={<Scene items={stock} groups={groups} named={named} narrow={narrow} belt title={stacked ? undefined : TITLE} />}>
       <div role="status">
         <h1 className={styles.title}>{slow ? 'Waking up the demo server' : 'Opening the dashboard'}</h1>
-        {slow && (
-          <p className={styles.text}>
-            It sleeps when nobody is using it. This usually takes under a minute, and the dashboard then opens by itself.
-          </p>
-        )}
+        {slow && <p className={styles.text}>This usually takes under a minute. The dashboard then opens by itself.</p>}
       </div>
-      {slow && <p className={styles.seconds}><b>{seconds} s</b> {here < ARRIVALS.length ? `${here} of ${ARRIVALS.length} products brought in` : 'Everything is in place. The server needs a little longer.'}</p>}
       {mayStart && passed >= OFFER_MS && <StartHere />}
-      {latest && !stacked && (
-        <div className={styles.arrival} aria-hidden="true">
-          <Piece key={latest.sku} sku={latest.sku} width={104} className={styles.piece} />
-          <p><b>{latest.name}</b>{latest.description}</p>
-        </div>
-      )}
     </Screen>
   );
 }
@@ -148,7 +131,7 @@ function Screen({ scene, children }: { scene?: ReactNode; children: ReactNode })
       <p className={styles.strip}>Sample data. No account needed.</p>
       <div className={styles.brand}>LogisticsPulse</div>
       <div className={styles.floor}>
-        {scene ?? <Scene items={[]} groups={[]} />}
+        <div className={styles.scene}>{scene ?? <Scene items={[]} groups={[]} />}</div>
         <div className={styles.words}>{children}</div>
       </div>
     </main>

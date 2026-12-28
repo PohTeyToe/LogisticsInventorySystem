@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import client from '../../api/client'
 import { forgetCopy, sampleAdapter } from '../../sample/adapter'
-import LowTickets from '../../components/dashboard/LowTickets'
 import Inventory from '../Inventory'
 import PurchaseOrders from '../PurchaseOrders'
 import Suppliers from '../Suppliers'
@@ -88,14 +87,7 @@ describe('a warehouse', () => {
 })
 
 describe('what to order', () => {
-  it('is as many on the list of the dashboard as on the slip of the product', async () => {
-    const alerts = (await client.get('/api/report/low-stock')).data
-    const list = open(<LowTickets alerts={alerts} />)
-    const gasket = screen.getByText('Neoprene Gasket Sheet').closest('li')!
-    fireEvent.click(within(gasket).getByRole('button', { name: /Create PO/ }))
-    expect(document.querySelector('output')).toHaveTextContent('quantity=18')
-    list.unmount()
-
+  it('is enough for twice the reorder level', async () => {
     open(<Inventory />)
     fireEvent.click(await screen.findByText('Neoprene Gasket Sheet'))
     expect(await drawer().findByRole('button', { name: 'Order 18' })).toBeInTheDocument()

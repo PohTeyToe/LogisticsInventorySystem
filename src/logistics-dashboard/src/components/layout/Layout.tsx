@@ -66,7 +66,6 @@ export default function Layout() {
       <a href="#main-content" className={styles.skipNav}>Skip to content</a>
       {user?.guest && <Notes replacesCopy={replacesCopy} />}
       <Sidebar
-        lowStockCount={lowStock.length}
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
       />

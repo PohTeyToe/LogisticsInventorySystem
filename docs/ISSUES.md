@@ -15,50 +15,15 @@
 - `SkeletonTable` rendered bare `<tbody>` inside Card's `<div>` — invalid HTML. **Fix:** Wrapped in `<table>` element.
 - Unmemoized computed values in Analytics.tsx (`turnoverRate`, `carryingCost`) caused unnecessary effect re-triggers. **Fix:** Wrapped in useMemo.
 
-### 1.3 Frontend Bugs (Not yet fixed)
-- Settings preferences saved to localStorage but never consumed by any page. Affected keys: `logistics-refresh-interval` (Dashboard hardcodes 30s), `logistics-page-size` (Inventory hardcodes 20, Dashboard/Analytics hardcode 100), `logistics-currency` (never used anywhere).
-- No 404 catch-all route in App.tsx — navigating to unknown paths renders blank page.
-- No React error boundaries — lazy-loaded page failures or runtime errors crash the entire app.
-- Inventory detail drawer (Inventory.tsx:87) fetches ALL stock movements with `getStockMovements({})` then filters client-side by SKU. Should use `getItemMovementHistory(item.id)` which is already available in the API layer.
-- Toast positioning inconsistent: Dashboard uses context-based toast (top-right), all CRUD pages use useToastSimple + ToastContainer (bottom-right).
-- PurchaseOrderItem TypeScript type missing `itemSKU` and `lineTotal` fields that the API returns.
-- `location` field typed as `string` but API returns null for all items — should be `string | null`.
-
 ## 2. Code Quality Issues
 
-### 2.1 Deprecated APIs
-- Header.tsx:15 uses `navigator.platform` (deprecated). Should use `navigator.userAgentData?.platform` with fallback.
+### 2.1 Cross-module coupling
+- `ReportNotice` takes its styles from `pages/CrudPage.module.css`. They could have a module of their own.
 
-### 2.2 Cross-module coupling
-- Reports.tsx imports Dashboard.module.css for layout classes.
-- PurchaseOrders.tsx imports Dashboard.module.css for pipeline styles.
-- Should extract shared styles into a dedicated CSS module.
-
-### 2.3 Hardcoded values
-- Hardcoded hex colors in TSX files: Dashboard.tsx (lines 202, 211, 220, 229, 316-320), Reports.tsx (90), Analytics.tsx (332, 337, 354, 375, 428, 436), Settings.tsx (118-120). Should use CSS variables from theme.css.
-- Dashboard.tsx hardcodes POLL_INTERVAL = 30_000 instead of reading settings.
-- Analytics.tsx hardcodes getInventory(1, 100) — incomplete if >100 items exist.
-- Settings about section (Settings.tsx:278) says "React 18" but project uses React 19.
-
-### 2.4 Unused dependencies
-- `@tanstack/react-table` in package.json but never imported by any file.
-
-### 2.5 Duplicate systems
-- Two separate toast implementations: useToast.tsx (context-based) and useToastSimple.ts (local hook). Should consolidate into one system.
-
-### 2.6 API layer
+### 2.2 API layer
 - camelCase response interceptor is effectively a no-op since the API already returns camelCase (not PascalCase as documented). Harmless but misleading.
 
 ## 3. Missing Features
-
-### 3.1 Critical (blocks core logistics workflows)
-
-| Feature | Description | Impact |
-|-|-|-|
-| Purchase Order creation UI | API supports createPurchaseOrder but no UI exists. Users can only advance status, not create POs. | Cannot complete end-to-end ordering workflow |
-| Stock movement creation form | No UI to manually record stock IN/OUT/ADJUSTMENT | Cannot do inventory adjustments |
-| Stock transfer between warehouses | No inter-warehouse transfer functionality | Cannot rebalance inventory |
-| Reorder alert actions | Dashboard shows low stock but users can't act on it (e.g., auto-create PO) | Alerts are informational only |
 
 ### 3.2 High Priority (significant UX improvement)
 
@@ -67,8 +32,6 @@
 | Table sorting | No click-to-sort headers on any table |
 | Search on CRUD pages | Only Inventory has search. Categories, Warehouses, Suppliers, PurchaseOrders, StockMovements lack it |
 | Pagination on non-Inventory pages | Categories, Warehouses, Suppliers, StockMovements fetch full lists |
-| Settings consumption | Wire refresh interval, page size, currency to consuming pages |
-| Error boundary + 404 page | App crashes on errors, shows blank on unknown routes |
 
 ### 3.3 Medium Priority (polish and completeness)
 
@@ -134,11 +97,9 @@
 |-|-|
 | Runtime bugs (backend) | 3 |
 | Runtime bugs (frontend, fixed) | 3 |
-| Runtime bugs (frontend, open) | 7 |
-| Code quality issues | 10 |
-| Missing features (critical) | 4 |
-| Missing features (high) | 5 |
+| Code quality issues | 9 |
+| Missing features (high) | 3 |
 | Missing features (medium) | 6 |
 | Missing features (low) | 6 |
 | Architecture concerns | 12 |
-| **Total items** | **56** |
+| **Total items** | **42** |

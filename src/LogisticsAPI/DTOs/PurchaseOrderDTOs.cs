@@ -15,6 +15,11 @@ namespace LogisticsAPI.DTOs
         [MinLength(1)]
         [DataMember]
         public List<PurchaseOrderItemRequest> Items { get; set; } = new();
+
+        /// <summary>The client's own number for this request. The same number again gets the first answer, and nothing is done twice.</summary>
+        [StringLength(64, MinimumLength = 8)]
+        [DataMember]
+        public string? RequestId { get; set; }
     }
 
     [DataContract]
@@ -83,5 +88,10 @@ namespace LogisticsAPI.DTOs
         [Required]
         [DataMember]
         public PurchaseOrderStatus Status { get; set; }
+
+        /// <summary>The client's own number for this request. The same number again gets the first answer, and nothing is done twice.</summary>
+        [StringLength(64, MinimumLength = 8)]
+        [DataMember]
+        public string? RequestId { get; set; }
     }
 }

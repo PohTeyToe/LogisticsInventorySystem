@@ -1,4 +1,5 @@
 import client from './client';
+import { sendOnce } from './sendOnce';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../types';
 
 export async function getPurchaseOrders(status?: PurchaseOrderStatus) {
@@ -12,15 +13,15 @@ export async function getPurchaseOrder(id: number) {
   return data;
 }
 
-export async function createPurchaseOrder(order: { supplierId: number; items: { inventoryItemId: number; quantity: number; unitPrice: number }[] }) {
-  const { data } = await client.post<PurchaseOrder>('/api/purchaseorder', order);
+export const createPurchaseOrder = (order: { supplierId: number; items: { inventoryItemId: number; quantity: number; unitPrice: number }[] }) => sendOnce(async (requestId) => {
+  const { data } = await client.post<PurchaseOrder>('/api/purchaseorder', { ...order, requestId });
   return data;
-}
+});
 
-export async function updatePurchaseOrderStatus(id: number, status: PurchaseOrderStatus) {
-  const { data } = await client.put<PurchaseOrder>(`/api/purchaseorder/${id}/status`, { status });
+export const updatePurchaseOrderStatus = (id: number, status: PurchaseOrderStatus) => sendOnce(async (requestId) => {
+  const { data } = await client.put<PurchaseOrder>(`/api/purchaseorder/${id}/status`, { status, requestId });
   return data;
-}
+});
 
 export async function deletePurchaseOrder(id: number) {
   await client.delete(`/api/purchaseorder/${id}`);

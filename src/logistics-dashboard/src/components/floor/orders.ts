@@ -4,6 +4,13 @@ export const STEPS: PurchaseOrderStatus[] = ['Pending', 'Approved', 'Shipped', '
 /** Where an order goes next, and what the button does that sends it there. */
 export const NEXT_STATUS: Partial<Record<PurchaseOrderStatus, PurchaseOrderStatus>> = { Pending: 'Approved', Approved: 'Shipped', Shipped: 'Delivered' };
 export const STEP: Partial<Record<PurchaseOrderStatus, string>> = { Pending: 'Approve', Approved: 'Ship', Shipped: 'Deliver' };
+/** The same step where there is room for the whole of it. */
+export const NEXT: Partial<Record<PurchaseOrderStatus, { status: PurchaseOrderStatus; label: string; sending: string }>> = {
+  Pending: { status: 'Approved', label: 'Approve the order', sending: 'Approving' },
+  Approved: { status: 'Shipped', label: 'Mark as shipped', sending: 'Shipping' },
+  Shipped: { status: 'Delivered', label: 'Receive the delivery', sending: 'Receiving' },
+};
+export const UNCONFIRMED = 'No answer from the server. Check the purchase orders before you try again.';
 /** Not delivered yet, and still coming. */
 export const isOpen = (order: PurchaseOrder) => order.status !== 'Delivered' && order.status !== 'Cancelled';
 

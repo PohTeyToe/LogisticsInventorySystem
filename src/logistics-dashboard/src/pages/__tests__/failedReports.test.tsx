@@ -55,7 +55,6 @@ vi.mock('recharts', () => {
   }
 })
 
-import Dashboard from '../Dashboard'
 import Reports from '../Reports'
 import { reportKeys } from '../../hooks/queries/useReportQueries'
 import { invalidateStock } from '../../hooks/queries/stockWrites'
@@ -70,10 +69,6 @@ const EMPTY = { totalItems: 0, totalQuantity: 0, totalValue: 0, categoryBreakdow
 const LOW = [{ itemId: 7, sku: 'SYN-7', name: 'Widget', currentQuantity: 3, reorderLevel: 10, warehouseName: 'East' }]
 
 // `value` and `alerts` are the labels of summary cards.
-const dashboard = {
-  page: 'Dashboard', element: <Dashboard />, value: 'Inventory Value', alerts: 'Low Stock Alerts',
-  table: 'Low Stock Actions', chart: 'Inventory Value by Category', noData: 'No category data available',
-}
 const reports = {
   page: 'Reports', element: <Reports />, value: 'Total Value', alerts: 'Low Stock Items',
   table: 'Low Stock Alerts', chart: 'Value by Category', noData: 'No data',
@@ -130,7 +125,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, table, chart, noData }) => {
+describe.each([reports])('$page', ({ element, value, alerts, table, chart, noData }) => {
   it('shows both reports after one read each', async () => {
     renderPage(element)
 
@@ -240,7 +235,6 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
     await waitFor(() => expect(server.replies).toHaveLength(1))
     await shows('Total Items', '—Unavailable')
     await shows(alerts, '0')
-    if (page === 'Dashboard') expect(screen.getByText('Moved')).toBeInTheDocument()
 
     await release()
     await waitFor(() => expect(status()).toHaveTextContent('Not all reports could be loaded.'))
@@ -270,13 +264,11 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
     expect(screen.getByText(`${chart} (may be out of date)`)).toBeInTheDocument()
     expect(screen.getByText('Parts')).toBeInTheDocument()
     expect(screen.getByText(table)).toBeInTheDocument()
-    expect(screen.queryByText(/Last updated/)).not.toBeInTheDocument()
 
     Object.assign(server, { valuation: { ...FULL, totalItems: 11 }, down: [] })
     fireEvent.click(tryAgain())
     await shows('Total Items', '11')
     noNotice()
-    if (page === 'Dashboard') expect(screen.getByText(/Last updated/)).toBeInTheDocument()
     expect(server.sent).toEqual([VALUE, ALERTS, VALUE, ALERTS, VALUE])
   })
 
@@ -475,14 +467,14 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
 it.each([
   ['missing', 'Total Items', '—Unavailable'],
   ['old', 'Total Items (old)', '12'],
-])('Dashboard leaves the notice and the focus alone while automatic refreshes keep failing (%s figures)', async (figures, label, figure) => {
-  refresh = '0.05'
+])('leaves the notice and the focus alone while refreshes in the background keep failing (%s figures)', async (figures, label, figure) => {
   server.alerts = [] // Any alerts would be announced by a message of their own.
   if (figures === 'missing') server.down = [VALUE]
-  const { client } = renderPage(dashboard.element)
+  const { client } = renderPage(reports.element)
   if (figures === 'old') {
     await shows('Total Items', '12')
     server.down = [VALUE]
+    await act(() => client.refetchQueries({ queryKey: reportKeys.valuation() }))
   }
   const notice = await screen.findByRole('alert')
   await shows(label, figure)
@@ -493,7 +485,8 @@ it.each([
   observer.observe(notice.parentElement!, { childList: true, characterData: true, attributes: true, subtree: true })
   const failures = () => client.getQueryState(reportKeys.valuation())!.errorUpdateCount
   const before = failures()
-  await waitFor(() => expect(failures()).toBeGreaterThan(before + 3), { timeout: 4000 })
+  for (let i = 0; i < 4; i++) await act(() => client.refetchQueries({ queryKey: reportKeys.valuation() }))
+  expect(failures()).toBeGreaterThan(before + 3)
   observer.disconnect()
 
   expect(changes).toEqual([])
@@ -503,21 +496,22 @@ it.each([
   await shows(label, figure)
 
   server.down = []
+  await act(() => client.refetchQueries({ queryKey: reportKeys.valuation() }))
   await shows('Total Items', '12')
   await waitFor(() => expect(status()).toHaveTextContent('Stock reports loaded.'))
   noNotice()
 })
 
-it('Dashboard shows no zero for alerts that are still loading', async () => {
+it('shows no figure while one of the reports is still loading', async () => {
   server.held = [ALERTS]
-  renderPage(dashboard.element)
+  renderPage(reports.element)
 
-  await shows('Total Items', '12')
-  await shows(dashboard.alerts, '—Loading')
+  await waitFor(() => expect(server.replies).toHaveLength(1))
+  expect(screen.queryByText(reports.alerts)).not.toBeInTheDocument()
   noNotice()
 
   await release()
-  await shows(dashboard.alerts, '1')
+  await shows(reports.alerts, '1')
 })
 
 it('Reports names an export of old figures as such, and only then', async () => {

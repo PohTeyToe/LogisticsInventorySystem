@@ -1,0 +1,44 @@
+.main { background: var(--ink); color: var(--paper); }
+.main:hover { background: var(--ink-soft); }
+.problem { padding: 8px 14px; font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--paper-alarm); }
+
+/* Comes out of the label like paper out of a printer. */
+.slip { position: relative; margin: 0 14px; padding: 9px 12px 11px; background: var(--paper); border-inline: 1px solid var(--ink); font-size: 13.5px; animation: print 0.75s steps(9) backwards; }
+.slip::after {
+  content: '';
+  position: absolute;
+  inset: 100% -1px auto;
+  height: 7px;
+  background: linear-gradient(135deg, var(--paper) 5px, transparent 5px) 0 0 / 10px 7px repeat-x, linear-gradient(225deg, var(--paper) 5px, transparent 5px) 0 0 / 10px 7px repeat-x;
+  filter: drop-shadow(0 1px 0 var(--ink));
+}
+@keyframes print { from { transform: translateY(-100%); } }
+
+.slipHead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; padding-bottom: 4px; border-bottom: 1px dashed var(--ink); }
+.slipHead b { font-size: 15px; font-weight: 760; }
+.slipHead a { color: inherit; }
+.slipRow { display: grid; grid-template-columns: 42px 1fr; align-items: center; margin-bottom: 6px; }
+.slipRow select, .slipOrder input { min-width: 0; height: 32px; padding: 0 6px; border: 1px solid var(--ink); border-radius: 2px; background: var(--paper); color: inherit; font: 600 14px var(--font-ui); }
+.slipOrder { display: grid; grid-template-columns: 68px 1fr auto; align-items: center; gap: 8px; }
+.slipOrder input { height: 38px; font-size: 16px; }
+.slipOrder span { font-size: 13px; line-height: 1.25; white-space: nowrap; }
+.slipOrder b { display: block; font-size: 15px; font-weight: 760; }
+.slipText { margin-bottom: 8px; line-height: 1.3; }
+.slip .main { min-height: 40px; padding: 0 16px; border: 0; border-radius: 2px; background: var(--press); color: var(--on-press); font: 760 15.5px var(--font-ui); cursor: pointer; }
+.slip .main:hover { background: var(--press-hover); }
+.slip > .main { width: 100%; }
+.slip .main[aria-disabled="true"] { background: var(--ink-faint); color: var(--paper); cursor: default; }
+.slip .main[aria-busy="true"] { cursor: progress; }
+.brought { padding-bottom: 3px; line-height: 1.3; }
+.brought b { display: block; font-size: 25px; line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; }
+.slip .problem { padding: 6px 0 0; }
+
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 7px; list-style: none; font-size: 12.5px; color: var(--ink-faint); }
+.steps li { padding-top: 3px; border-top: 5px solid var(--paper-line); }
+.steps .done { border-color: var(--ink); color: var(--ink); font-weight: 650; }
+
+@media (max-width: 1100px) {
+  .slip { margin-bottom: 18px; scroll-margin-bottom: 20px; }
+  .slipRow select, .slipOrder input { height: 44px; font-size: 16px; }
+  .slip .main { min-height: 46px; }
+}

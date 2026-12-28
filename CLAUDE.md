@@ -40,8 +40,8 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - `make docker-up` / `make docker-down` — Docker Compose (SQL Server + API + Frontend)
 
 ## Testing
-- **API:** `dotnet test` — 271 xUnit cases
-- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (465 tests)
+- **API:** `dotnet test` — 281 xUnit cases
+- **Frontend:** `cd src/logistics-dashboard && npm test` — Vitest + React Testing Library (576 tests)
 - Tests must pass before committing
 
 ## Docker
@@ -60,6 +60,7 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - All endpoints but `/api/auth` and `/api/health` need a Bearer token, which names the tenant. `X-Tenant-Id` is optional
 - camelCase JSON responses
 - Rate limit: 100 req/min (fixed window)
+- Writes that change stock or orders carry a `requestId` (`src/api/sendOnce.ts`, `Services/OnlyOnce.cs`). Repeating one is safe. Never look for a record that "must be" ours
 - Endpoints: `/api/Category`, `/api/Inventory`, `/api/Warehouse`, `/api/Supplier`, `/api/PurchaseOrder`, `/api/StockMovement`, `/api/Report`, `/api/health`
 
 ## Frontend constraints

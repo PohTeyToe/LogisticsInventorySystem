@@ -17,12 +17,9 @@ export function refreshSuppliers(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey });
 }
 
-export function useSuppliersList() {
-  return useQuery({
-    queryKey: supplierKeys.list(),
-    queryFn: getSuppliers,
-  });
-}
+export const suppliersQuery = { queryKey: supplierKeys.list(), queryFn: getSuppliers };
+
+export const useSuppliersList = () => useQuery(suppliersQuery);
 
 export function useCreateSupplier() {
   const queryClient = useQueryClient();

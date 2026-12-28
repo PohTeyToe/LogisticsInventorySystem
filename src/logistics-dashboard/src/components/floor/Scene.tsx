@@ -1,371 +1,123 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { ArrowUpDown, ChevronRight, ChevronsLeft, Move } from 'lucide-react';
-import { drawingOf } from './goods';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { createBelt, type BeltYard } from './belt';
+import { createCrane, type Crane } from './crane';
 import type { FloorGroup, SceneItem } from './plan';
 import RackBlock from './RackBlock';
-import { drawStack, isLow, landed, levels, unitsPerPiece, wantsStillness } from './stack';
+import Stack, { COUNT, type Acts, type Hands, type Player } from './Stack';
+import { isLow, levels, wantsStillness } from './stack';
+import type { Told } from './usePast';
 import styles from './Scene.module.css';
+
+/** For a run through what has been. It only changes what is drawn. */
+export interface Stage {
+  /** From the first stack on. */
+  begin: () => void;
+  show: (id: number, quantity: number) => void;
+  /** The same count, brought by the crane. */
+  crane: (id: number, quantity: number) => void;
+  /** The same count, after the rest has left on the belt. Tells how long that takes. */
+  take: (id: number, quantity: number) => number;
+  /** The next stacks. */
+  more: () => void;
+  /** Today again. */
+  clear: () => void;
+}
 
 interface SceneProps {
   items: SceneItem[];
   /** The groups from left to right. */
-  groups: (FloorGroup & { note?: ReactNode; warning?: string; title?: string })[];
-  /** Which of them are here already. All of them when it is left out. */
-  present?: Set<number>;
+  groups: (FloorGroup & { /** The yellow already says it. */ plain?: boolean })[];
   selectedId?: number;
-  /** The stack that is being pulled, and the units it had without that. */
-  pulled?: { id: number; stock: number };
-  /** Units that a delivery has just put on a stack. */
-  arrived?: { id: number; units: number };
+  /** Something about these is on its way to the server, so nobody can pull them. */
+  locked?: Set<number>;
+  /** Nobody has chosen that one. It only shows where to begin. */
+  cue?: boolean;
   onSelect?: (id: number) => void;
-  /** The stack is being pulled, so far by this many units. */
-  onPull?: (id: number, by: number) => void;
-  /** Let go after this many units. None when it was given up. */
-  onRelease?: (id: number, by: number) => void;
-  /** What to say beside the handle to someone with a finger who has not pulled one yet. */
-  hint?: string;
-  /** Someone swiped over the handle, or did not hold it first. */
-  onMiss?: () => void;
-  /** Tells how many units a stack shows while its pieces come and go one by one. */
-  onCount?: (id: number, quantity: number) => void;
+  /** A hand takes a stack and pulls it down (-1) or up (1), or lets go of it (0). */
+  onHold?: (id: number, way: number, keyed: boolean) => void;
+  /** Let go this many units away from the stock that the hand had in it. With this, the stacks can be pulled. Tells whether it counts. */
+  onRelease?: (id: number, by: number, stock: number) => boolean;
+  /** The units that a stack shows at this moment. Nothing when it is not on the floor any more. */
+  onCount?: (id: number, quantity: number | undefined) => void;
+  /** Goods are in the air, and this many are still there without them. Nothing when they have landed. */
+  onAir?: (id: number, quantity: number | undefined) => void;
+  /** Whether what comes to this stack now was only just taken off. */
+  comesBack?: (id: number) => boolean;
   /** The whole stack is picked up to be carried away, instead of pulled up and down. */
   onLift?: (id: number, e: PointerEvent) => void;
   /** Products that are not drawn, because they are far from the yellow. */
   rest?: { count: number; onOpen: () => void };
-  /** Room to leave above the tallest stack, under the heading on the left and under the label on the right. */
+  /** Room to leave above the tallest stack, for its grip and the hook of the crane. */
   headroom?: number;
-  title?: { share: number; height: number };
+  /** Shows the belt already, before anything can be pulled. */
+  belt?: boolean;
+  /** The numbers under all stacks, and not only where they matter for pulling them. */
+  counted?: boolean;
+  /** What the heading on the left takes. */
+  title?: { share: number; height: number; /** So far to the right it reaches at rest, when a card can be there. */ words?: number };
+  /** What a label on the right takes. */
   label?: { width: number; height: number };
+  /** The card about the chosen stack. It stands beside it. */
+  cardRef?: RefObject<HTMLElement | null>;
+  stageRef?: RefObject<Stage | null>;
+  /** The run is on. Nothing asks for a hand meanwhile. */
+  playing?: boolean;
+  /** What it tells, beside the stack that it is about. */
+  told?: Told;
+  /** Written over the grip, until somebody has chosen a stack. */
+  invite?: string;
+  /** The names stand under these, which are the first ones. */
+  named?: Set<number>;
+  /** How many stacks are farther to the right than the window. */
+  onBeyond?: (stacks: number) => void;
   /** A phone: wide stacks with upright names, in a row that is swiped. */
   narrow?: boolean;
 }
 
 const GAP = 24;
-const COUNT = 26;
 const REST = 148;
-/** A finger has to rest on the handle this long before it pulls, and stay within this many pixels. */
-const HOLD_MS = 350;
-const SLIP = 9;
-/** A pull starts when it has gone this far, and more up or down than aside. */
-const CLEAR = 4;
 
-type Sizes = { names: number; caption: number; map: number; pad: number; tail: number; least: number };
-/** `least` is the width at which a count can still be read. A floor that is too small for it is moved sideways, with a map. */
-const WIDE: Sizes = { names: 118, caption: 26, map: 44, pad: 28, tail: 116, least: 31 };
-const MIDDLE: Sizes = { names: 124, caption: 28, map: 44, pad: 20, tail: 104, least: 42 };
-const NARROW: Sizes = { names: 46, caption: 24, map: 44, pad: 14, tail: 70, least: 58 };
+type Sizes = { caption: number; pad: number; least: number };
+/** `least` is the width at which a count can still be read. A floor that is too small for it is moved sideways. */
+const WIDE: Sizes = { caption: 26, pad: 28, least: 27 };
+const MIDDLE: Sizes = { caption: 28, pad: 20, least: 42 };
+const NARROW: Sizes = { caption: 24, pad: 12, least: 58 };
+/** The words "Reorder level" stand before the first stack, where nothing can be in front of them. */
+const LANE = 62;
+/** The belt under the numbers, with room for what lies on it. */
+const BELT = { lane: 58, height: 22 };
+/** The card beside a stack. This high at least, so that it does not have to move when it says more. */
+const CARD = { height: 184, away: 16 };
+/** The names under the lowest stacks, and how wide those are for that. */
+const NAME = { height: 58, least: 70, most: 88 };
+/** On a phone, the reorder level is as high as this part of the floor. What the run shows still fits, and the crane above it. */
+const THIRD = 0.28;
+/** What is told beside a stack. */
+const TOLD = { width: 250, narrow: 150, height: 118, away: 14 };
 
 /** How much wider the name of a group is than its stacks and the gap after them. Nothing follows the last one. */
 function shortage(groups: SceneProps['groups'], width: number) {
-  const letters = (group: SceneProps['groups'][number]) => (group.name.length + (typeof group.note === 'string' ? group.note.length + 1 : 0)) * 6.7;
-  return groups.map((group, i) => (i === groups.length - 1 || !group.ids.length ? 0 : Math.max(0, letters(group) + 8 - group.ids.length * width - GAP)));
+  const letters = (group: SceneProps['groups'][number]) => group.name.length * 6.9;
+  return groups.map((group, i) => (i === groups.length - 1 || group.plain || !group.ids.length ? 0 : Math.max(0, letters(group) + 8 - group.ids.length * width - GAP)));
 }
 
-/** Pieces in the air. They live outside React: each is there for a moment and nothing depends on it. */
-function toss(layer: HTMLElement | null, piece: { sku: string; x: number; y: number; width: number; height: number; index: number }, falling: boolean) {
-  if (!layer?.animate) return;
-  const outer = document.createElement('div');
-  outer.className = styles.piece;
-  outer.style.cssText = `left:${piece.x}px;top:${piece.y}px`;
-  outer.innerHTML = `<svg width="${piece.width}" height="${piece.height}" overflow="visible">${drawingOf(piece.sku)(piece.width, piece.height, piece.index)}</svg>`;
-  layer.append(outer);
-  const inner = outer.firstElementChild!;
-  const spread = Math.sin(piece.index * 7.3);
-  if (falling) {
-    const from = -piece.y - piece.height - 40;
-    inner.animate([{ transform: `translateY(${from}px) rotate(${spread * 5}deg)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.5,0,1,.7)' })
-      .finished.then(() => outer.remove(), () => outer.remove());
-    return;
-  }
-  const time = 820;
-  outer.animate([{ transform: 'none' }, { transform: `translateX(${110 + spread * 50 + (piece.index % 3) * 26}px)` }], { duration: time, fill: 'forwards', easing: 'linear' });
-  inner.animate(
-    [
-      { transform: 'none', easing: 'cubic-bezier(.2,.6,.4,1)' },
-      { transform: `translateY(${-64 - spread * 18}px) rotate(${70 + spread * 40}deg)`, offset: 0.36, easing: 'cubic-bezier(.6,0,.9,.6)' },
-      { transform: `translateY(${layer.clientHeight - piece.y + 60}px) rotate(${240 + spread * 90}deg)` },
-    ],
-    { duration: time, fill: 'forwards' },
-  ).finished.then(() => outer.remove(), () => outer.remove());
-}
-
-/** The edge of the yellow. It is struck like a string where a stack goes through it. */
-function useEdge(width: number) {
-  const ref = useRef<SVGPathElement>(null);
-  const frame = useRef(0);
-  const strike = useCallback((at: number, force: number) => {
-    const path = ref.current;
-    if (!path || wantsStillness()) return;
-    cancelAnimationFrame(frame.current);
-    const started = performance.now();
-    const draw = (now: number) => {
-      const t = (now - started) / 1000;
-      if (t > 1.3) { path.setAttribute('d', `M0 40H${width}V80H0Z`); return; }
-      let d = '';
-      for (let x = 0; x <= width + 16; x += 16) {
-        const away = Math.abs(x - at);
-        const reach = Math.exp(-((away / (90 + t * 700)) ** 2));
-        d += `${d ? 'L' : 'M'}${x} ${(40 + force * reach * Math.exp(-3.4 * t) * Math.cos(t * 34 - away / 60)).toFixed(1)}`;
-      }
-      path.setAttribute('d', `${d}V80H0Z`);
-      frame.current = requestAnimationFrame(draw);
-    };
-    frame.current = requestAnimationFrame(draw);
-  }, [width]);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  return { ref, strike };
-}
-
-interface StackProps extends Pick<SceneProps, 'onSelect' | 'onPull' | 'onRelease' | 'onMiss' | 'onCount' | 'onLift'> {
-  item: SceneItem;
-  x: number;
-  width: number;
-  line: number;
-  floor: number;
-  order: number;
-  narrow: boolean;
-  nameTop: number;
-  selected: boolean;
-  dragging: boolean;
-  /** Its units without the pull. */
-  stock: number;
-  arrived?: number;
-  hint?: string;
-  /** One stack takes the Tab key. The arrows go on from there. */
-  reachable: boolean;
-  onStep: (from: number, by: number) => void;
-  layer: RefObject<HTMLDivElement | null>;
-  strike: (at: number, force: number) => void;
-}
-
-const Stack = memo(function Stack({
-  item, x, width, line, floor, order, narrow, nameTop, selected, dragging, stock, arrived, hint, reachable, onStep, layer, strike, onSelect, onPull, onRelease, onMiss, onCount, onLift,
-}: StackProps) {
-  const [shown, setShown] = useState(item.quantity);
-  const [falls] = useState(() => !landed.has(item.sku));
-  // What was on order from the start waits until its stack has landed. A new order shows at once.
-  const [firstIncoming] = useState(item.incoming);
-  useEffect(() => { landed.add(item.sku); }, [item.sku]);
-  const shownNow = useRef(item.quantity);
-  const place = useRef({ x, width, line, floor });
-  useLayoutEffect(() => { place.current = { x, width, line, floor }; });
-
-  // Pieces leave and arrive one after another, whoever moved them: this page, another tab or a delivery.
-  useEffect(() => {
-    const from = shownNow.current;
-    const to = item.quantity;
-    if (from === to) return;
-    const show = (quantity: number) => {
-      const wasLow = isLow({ quantity: shownNow.current, reorderLevel: item.reorderLevel });
-      shownNow.current = quantity;
-      setShown(quantity);
-      onCount?.(item.id, quantity);
-      const low = isLow({ quantity, reorderLevel: item.reorderLevel });
-      if (low !== wasLow) strike(place.current.x + place.current.width / 2, low ? 34 : -16);
-    };
-    if (wantsStillness()) { show(to); return; }
-
-    const out = to < from;
-    const units = unitsPerPiece(item.sku, item.reorderLevel, place.current.width, place.current.line);
-    const count = Math.max(1, Math.min(dragging ? 2 : 14, Math.ceil(Math.abs(to - from) / units)));
-    const throwPiece = (at: number, index: number) => {
-      const { x: left, width: w, line: l, floor: f } = place.current;
-      const top = f - Math.min(levels(at, item.reorderLevel) * l, f);
-      const height = Math.max(5, Math.min(units * (l / Math.max(item.reorderLevel, 1)), 60));
-      toss(layer.current, { sku: item.sku, x: left + 1.5, y: out ? top : top - height, width: w - 3, height, index }, !out);
-    };
-    if (dragging) {
-      if (out) for (let i = 0; i < count; i++) throwPiece(from, to * 3 + i);
-      show(to);
-      return;
-    }
-    const timers: number[] = [];
-    for (let i = 1; i <= count; i++) {
-      const next = Math.round(from + ((to - from) * i) / count);
-      const before = Math.round(from + ((to - from) * (i - 1)) / count);
-      timers.push(window.setTimeout(() => { throwPiece(before, i); if (out) show(next); }, (i - 1) * 80));
-      if (!out) timers.push(window.setTimeout(() => show(next), (i - 1) * 80 + 290));
-    }
-    return () => timers.forEach(clearTimeout);
-  }, [item.id, item.quantity, item.reorderLevel, item.sku, dragging, layer, strike, onCount]);
-
-  const drawn = useMemo(() => drawStack(item.sku, shown, item.reorderLevel, width, line, item.id, floor + 12), [item.sku, item.id, item.reorderLevel, shown, width, line, floor]);
-  const low = isLow({ quantity: shown, reorderLevel: item.reorderLevel });
-  const incoming = levels(item.incoming, item.reorderLevel) * line;
-
-  // A pull is counted in units from where it began, not to a count, because the count can change under it: somewhere else
-  // someone takes a unit too, and then both have to stand. Keys can repeat faster than the page is drawn.
-  const pull = useRef<{ by: number; x: number; y: number; live: boolean } | null>(null);
-  const [held, setHeld] = useState(false);
-  const [touched, setTouched] = useState(false); // It grows while the finger rests on it, until it is held.
-  const typed = useRef(0);
-  const hold = useRef(0);
-  const now = useRef({ stock, onRelease, onPull });
-  useLayoutEffect(() => { now.current = { stock, onRelease, onPull }; });
-  const pullBy = (by: number) => {
-    if (!pull.current) return;
-    pull.current.by = Math.max(-now.current.stock, by);
-    now.current.onPull?.(item.id, pull.current.by);
-  };
-  const end = useCallback((keep: boolean) => {
-    clearTimeout(typed.current);
-    clearTimeout(hold.current);
-    const last = pull.current;
-    pull.current = null;
-    setHeld(false);
-    setTouched(false);
-    if (last?.live) now.current.onRelease?.(item.id, keep ? last.by : 0);
-  }, [item.id]);
-
-  const grab = (e: PointerEvent) => {
-    if (e.button !== 0) return;
-    if (onLift) { onLift(item.id, e); return; }
-    end(true); // What the keys had asked for until now.
-    e.currentTarget.setPointerCapture(e.pointerId);
-    pull.current = { by: 0, x: e.clientX, y: e.clientY, live: false };
-    if (e.pointerType === 'touch') {
-      setTouched(true);
-      hold.current = window.setTimeout(() => setHeld(true), HOLD_MS);
-    } else setHeld(true);
-  };
-  const drag = (e: PointerEvent) => {
-    const start = pull.current;
-    if (!start) return;
-    const down = e.clientY - start.y;
-    const aside = Math.abs(e.clientX - start.x);
-    if (!start.live) {
-      if (!held) { if (Math.hypot(down, aside) > SLIP) { end(false); onMiss?.(); } return; }
-      if (Math.abs(down) < CLEAR || Math.abs(down) < aside) return;
-      start.live = true;
-    }
-    pullBy(Math.round((-down * Math.max(item.reorderLevel, 1)) / line));
-  };
-  const press = (e: KeyboardEvent) => {
-    const step = unitsPerPiece(item.sku, item.reorderLevel, width, line);
-    const by = { ArrowDown: -1, ArrowLeft: -1, ArrowUp: 1, ArrowRight: 1, PageDown: -step * 3, PageUp: step * 3, Home: -Infinity }[e.key];
-    if (by === undefined) return;
-    e.preventDefault();
-    pull.current ??= { by: 0, x: 0, y: 0, live: true };
-    pullBy(pull.current.by + by);
-    clearTimeout(typed.current);
-    typed.current = window.setTimeout(() => end(true), 700);
-  };
-  // Escape gives a pull up, wherever the focus is.
-  useEffect(() => {
-    if (!dragging) return;
-    const leave = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
-    window.addEventListener('keydown', leave, true);
-    return () => window.removeEventListener('keydown', leave, true);
-  }, [dragging, end]);
-  // A finger that is held on the handle pulls it. One that goes over it scrolls the page, as anywhere else. The browser
-  // decides at the first touch whether the page may stop it from scrolling, so this listens before that.
-  const grip = useRef<HTMLSpanElement>(null);
-  const isHeld = useRef(false);
-  useLayoutEffect(() => { isHeld.current = held; }, [held]);
-  useEffect(() => {
-    const element = grip.current;
-    if (!element) return;
-    const stay = (e: TouchEvent) => { if (isHeld.current && e.cancelable) e.preventDefault(); };
-    element.addEventListener('touchmove', stay, { passive: false });
-    return () => element.removeEventListener('touchmove', stay);
-  }, [selected]);
-
-  const gripTop = Math.max(floor - drawn.height, 44);
-  return (
-    <div
-      className={`${styles.stack} ${selected ? styles.selected : ''} ${low ? styles.low : ''} ${narrow ? styles.upright : ''}`}
-      style={{ transform: `translateX(${x}px)`, width, zIndex: dragging ? 6 : selected ? 3 : undefined }}
-      data-stack={item.id}
-    >
-      <button
-        type="button"
-        className={styles.hit}
-        style={{ top: Math.max(0, floor - Math.max(drawn.height, line) - 10) }}
-        disabled={!onSelect}
-        aria-pressed={selected}
-        tabIndex={reachable ? 0 : -1}
-        aria-label={`${item.name}: ${item.quantity.toLocaleString()} in stock, reorder at ${item.reorderLevel.toLocaleString()}${isLow(item) ? ', needs reordering' : ''}${item.incoming ? `, ${item.incoming.toLocaleString()} on order` : ''}`}
-        onClick={() => onSelect?.(item.id)}
-        onPointerDown={onLift && ((e) => { if (e.pointerType === 'mouse' && e.button === 0) onLift(item.id, e); })}
-        onKeyDown={(e) => {
-          const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-          if (by) { e.preventDefault(); onStep(item.id, by); }
-        }}
-      />
-      {incoming > 0 && (
-        <span
-          className={`${styles.incoming} ${falls && item.incoming === firstIncoming ? styles.later : ''}`}
-          style={{ bottom: `calc(100% - ${floor - drawn.height}px)`, height: incoming }}
-        />
-      )}
-      <svg
-        className={`${styles.goods} ${falls ? styles.falls : ''}`}
-        style={{ top: floor - drawn.height, animationDelay: `${order * 22}ms` }}
-        width={width}
-        height={drawn.height}
-        overflow="visible"
-        aria-hidden="true"
-        dangerouslySetInnerHTML={{ __html: drawn.svg }}
-      />
-      <span className={styles.count} style={{ top: floor + 5 }} aria-hidden="true">{shown.toLocaleString()}</span>
-      <span className={styles.name} style={{ top: nameTop }} aria-hidden="true">{item.name}</span>
-      {arrived !== undefined && <span className={styles.arrived} style={{ top: gripTop }} aria-hidden="true">+{arrived.toLocaleString()} delivered</span>}
-      {hint && !dragging && arrived === undefined && gripTop > 74 && <span className={styles.hint} style={{ top: gripTop }} aria-hidden="true">{held ? 'Now pull' : hint}</span>}
-      {selected && onLift && (
-        <span className={styles.grip} style={{ top: gripTop }} onPointerDown={grab} aria-hidden="true"><i><Move size={16} strokeWidth={2.6} /></i></span>
-      )}
-      {selected && onPull && (
-        <span
-          ref={grip}
-          className={`${styles.grip} ${styles.pull} ${held ? styles.held : touched ? styles.touched : ''}`}
-          style={{ top: gripTop }}
-          role="slider"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-label={`Units of ${item.name}`}
-          aria-valuemin={0}
-          aria-valuemax={Math.max(item.quantity, item.reorderLevel * 6)}
-          aria-valuenow={item.quantity}
-          onPointerDown={grab}
-          onPointerMove={drag}
-          onPointerUp={() => end(true)}
-          onPointerCancel={() => end(false)}
-          onContextMenu={(e) => e.preventDefault()}
-          onKeyDown={press}
-        >
-          <i>{dragging ? item.quantity.toLocaleString() : <ArrowUpDown size={16} strokeWidth={2.6} aria-hidden="true" />}</i>
-        </span>
-      )}
-    </div>
-  );
-});
-
-/** Where the window stands on a floor that is wider than it, with every stack in small. */
-function FloorMap({ items, places, full, view, scroller }: {
-  items: SceneItem[]; places: Map<number, number>; full: number; view: { left: number; width: number }; scroller: RefObject<HTMLDivElement | null>;
-}) {
-  const go = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.type === 'pointermove' && !e.buttons) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    scroller.current?.scrollTo({ left: ((e.clientX - box.left) / box.width) * full - view.width / 2 });
-  };
-  return (
-    <svg className={styles.map} viewBox={`0 0 ${full} 24`} preserveAspectRatio="none" onPointerDown={go} onPointerMove={go} aria-hidden="true">
-      {items.map((item) => {
-        const height = Math.max(2, Math.min(levels(item.quantity, item.reorderLevel), 6) * 3.6);
-        return <rect key={item.id} x={(places.get(item.id) ?? 0) + 8} y={23 - height} width={full / items.length / 2} height={height} />;
-      })}
-      <rect className={styles.view} x={view.left} y="0" width={view.width} height="24" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
+/** With what is outlined on them. A floor of low stacks does not make them look tall. */
+const highest = (list: SceneItem[]) => Math.max(3.4, ...list.map((i) => levels(i.quantity + i.ordered, i.reorderLevel)));
 
 /** Products as stacks on one floor. All stacks share one scale: how often the stock covers the reorder level. */
-export default function Scene({
-  items, groups, present, selectedId, pulled, arrived, hint, onSelect, onPull, onRelease, onMiss, onCount, onLift, rest, headroom = 150, title, label, narrow = false,
+const Scene = memo(function Scene({
+  items, groups, selectedId, locked, cue = false, onSelect, onHold, onRelease, onCount, onAir, comesBack, onLift, rest, belt: withBelt = false, counted = false, headroom = 110, title, label, cardRef, stageRef, playing = false, told, invite, named, onBeyond, narrow = false,
 }: SceneProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
+  const crane = useRef<Crane>(null);
+  const belt = useRef<BeltYard>(null);
+  const rolling = useRef<SVGSVGElement>(null);
+  const voice = useRef<HTMLParagraphElement>(null);
+  const hands = useRef<Hands>({});
+  const players = useRef(new Map<number, Player>());
+  const names = useRef(new Map<number, () => void>());
   const [size, setSize] = useState({ width: 1440, height: 720 });
   const [left, setLeft] = useState(0);
   useLayoutEffect(() => {
@@ -379,57 +131,64 @@ export default function Scene({
   }, []);
 
   const middle = !narrow && size.width <= 1100;
-  const { names, caption: captionHeight, map: mapHeight, pad, tail, least } = narrow ? NARROW : middle ? MIDDLE : WIDE;
-  const caption = captionHeight + (groups.some((group) => group.warning) ? 17 : 0);
+  const { caption: captionHeight, pad, least } = narrow ? NARROW : middle ? MIDDLE : WIDE;
+  const caption = groups.every((group) => group.plain) ? 0 : captionHeight;
   const blocks = groups.length + (rest ? 1 : 0);
-  const free = size.width - pad - tail - GAP * Math.max(blocks - 1, 0) - (rest ? REST : 0);
-  const each = (room: number) => Math.min(66, Math.max(least, room / Math.max(items.length, 1)));
+  const nameCount = named?.size ?? 0;
+  const wideName = narrow ? 0 : Math.min(NAME.most, Math.max(NAME.least, size.width * 0.06)); // On a phone all of them are wide enough.
+  const free = size.width - pad * 2 - LANE - GAP * Math.max(blocks - 1, 0) - (rest ? REST : 0) - nameCount * wideName;
+  const each = (room: number) => Math.min(66, Math.max(least, room / Math.max(items.length - (narrow ? 0 : nameCount), 1)));
   // Narrower stacks leave some captions more to ask for. Twice is close enough.
   const asks = (at: number) => shortage(groups, at).reduce((sum, more) => sum + more, 0);
-  const width = each(free - asks(each(free - asks(each(free)))));
-  const map = narrow || free - asks(width) < items.length * width - 1 ? mapHeight : 0;
-  const floor = size.height - (COUNT + names + caption + map + 8);
-  const nameTop = floor + COUNT + (narrow ? 2 : caption + 4);
-  const captionTop = floor + COUNT + (narrow ? names + 2 : 2);
-
+  // On a phone the last stack at the edge is cut in half, so that everybody sees that there are more.
+  const across = size.width - pad - LANE;
+  const whole = Math.max(2, Math.floor(across / least - 0.5));
+  const width = narrow && items.length > whole ? Math.max(least / 2, across / (whole + 0.5)) : each(free - asks(each(free - asks(each(free)))));
   const { places, spans, restAt, total } = useMemo(() => {
     const short = shortage(groups, width);
     const at = new Map<number, number>();
-    let x = pad;
-    const block = rest && !narrow ? x : undefined;
-    if (block !== undefined) x += REST + GAP;
+    let x = pad + LANE;
     const ranges: { x: number; width: number }[] = [];
     for (const group of groups) {
       const from = x;
-      for (const id of group.ids) { at.set(id, x); x += width; }
+      for (const id of group.ids) { at.set(id, x); x += wideName && named?.has(id) ? wideName : width; }
       x += short[ranges.length];
       ranges.push({ x: from, width: x - from });
       if (group.ids.length) x += GAP;
     }
-    const last = rest && narrow ? x : undefined;
+    const last = rest ? x : undefined;
     if (last !== undefined) x += REST + GAP;
-    return { places: at, spans: ranges, restAt: block ?? last, total: x - GAP + tail };
-  }, [groups, width, pad, tail, narrow, rest]);
+    return { places: at, spans: ranges, restAt: last, total: x - GAP + pad };
+  }, [groups, width, wideName, named, pad, rest]);
+  const widthOf = useCallback((id: number) => (wideName && named?.has(id) ? wideName : width), [named, wideName, width]);
 
-  // The scale is measured from the stock that was there when these stacks were put here, so that it stays put while
-  // they shrink and grow. On a phone the low ones matter, and the tall ones go out at the top.
-  const [scale, setScale] = useState<{ groups: typeof groups; items: SceneItem[] }>({ groups, items });
-  if (scale.groups !== groups || scale.items.length !== items.length) setScale({ groups, items });
+  const full = Math.max(total, size.width);
+  const wide = full > size.width + 1;
+  const works = !!onRelease;
+  const belted = works || withBelt;
+  const beltTop = size.height - 4 - BELT.height - (wide && !narrow ? 50 : 0); // The button to the next stacks is below it.
+  const floor = belted ? beltTop + BELT.height - BELT.lane - COUNT - caption - (nameCount ? NAME.height : 0) : size.height - (COUNT + caption + (wide && !narrow ? 58 : 14));
+  const captionTop = floor + COUNT + 2;
+
+  // The scale is measured from the stock that was there when these stacks were put here, so that it stays put while they
+  // shrink and grow. Only a stack that would not fit any more makes a new one.
+  const [scale, setScale] = useState<{ order: string; items: SceneItem[] }>({ order: '', items });
+  const order = groups.map((group) => group.ids.join()).join('|');
+  if (scale.order !== order || scale.items.length !== items.length) setScale({ order, items });
+  const phone = narrow && belted;
   const line = useMemo(() => {
-    const highest = (list: SceneItem[], orders: number) => Math.max(3.4, ...list.map((i) => levels(i.quantity + i.incoming * orders, i.reorderLevel)));
-    // While the stock is brought in there is text above it. Later, only the low stacks matter on a phone.
-    if (narrow) return Math.max(24, Math.min(84, present ? (floor - headroom) / highest(scale.items, 0) : floor / 3.3));
+    if (phone) return Math.max(28, floor * THIRD); // The low stacks matter there. The tall ones run out of it at the top.
     const at = (i: SceneItem) => places.get(i.id) ?? 0;
-    const left = title ? scale.items.filter((i) => at(i) + width / 2 < size.width * title.share) : [];
-    const under = label ? scale.items.filter((i) => at(i) + width > size.width - label.width - 40) : [];
-    return Math.max(24, Math.min(
+    const left = title ? scale.items.filter((i) => at(i) + widthOf(i.id) / 2 < size.width * title.share) : [];
+    const under = label ? scale.items.filter((i) => at(i) + widthOf(i.id) > size.width - label.width - 40) : [];
+    return Math.max(28, Math.min(
       84,
-      (floor - headroom) / highest(scale.items, 0),
-      (floor - 12) / highest(scale.items, 1),
-      title && left.length ? (floor - title.height) / highest(left, 1) : Infinity,
-      label && under.length ? (floor - label.height) / highest(under, 1) : Infinity,
+      (floor - headroom) / highest(scale.items),
+      title && left.length ? (floor - title.height) / highest(left) : Infinity,
+      label && under.length ? (floor - label.height) / highest(under) : Infinity,
     ));
-  }, [narrow, present, floor, headroom, title, label, scale, places, width, size.width]);
+  }, [phone, floor, headroom, title, label, scale, places, widthOf, size.width]);
+  if (!phone && scale.items !== items && highest(items) > highest(scale.items) && highest(items) * line > floor - headroom + 1) setScale({ order, items });
 
   const neighbours = useRef({ places, onSelect });
   useLayoutEffect(() => { neighbours.current = { places, onSelect }; });
@@ -441,83 +200,185 @@ export default function Scene({
     scroller.current?.querySelector<HTMLElement>(`[data-stack="${to}"] button`)?.focus({ preventScroll: true });
   }, []);
 
-  const full = Math.max(total, size.width);
-  const wide = full > size.width + 1;
-  // On a short screen the yellow is too thin for the label's two lines.
-  const thin = !narrow && line < 40;
   const atEnd = left >= full - size.width - 8;
-  const { ref: edge, strike } = useEdge(full);
+  const view = useRef({ left: 0, width: size.width });
+  useLayoutEffect(() => { view.current.width = size.width; names.current.forEach((fit) => fit()); }, [size.width]);
+  const saying = useRef(0);
+  const say = useCallback((text: string) => {
+    clearTimeout(saying.current);
+    saying.current = window.setTimeout(() => { if (voice.current) voice.current.textContent = text; }, 120);
+  }, []);
+  const acts = useRef<Acts>({ onSelect, onHold, onRelease, onCount, onAir, onLift, comesBack, say });
+  useLayoutEffect(() => { acts.current = { onSelect, onHold, onRelease, onCount, onAir, onLift, comesBack, say }; });
+  useLayoutEffect(() => {
+    if (!layer.current || !works) return;
+    const now = createCrane(layer.current);
+    const under = createBelt(layer.current);
+    crane.current = now;
+    belt.current = under;
+    return () => { now.end(); under.clear(); crane.current = null; belt.current = null; };
+  }, [works]);
+
+  useLayoutEffect(() => {
+    const whole = rolling.current;
+    belt.current?.place(beltTop, () => view.current.left + view.current.width, { whole, seams: whole?.querySelector('[data-seams]') ?? null, rollers: whole?.querySelector('[data-rollers]') ?? null });
+  }, [beltTop, full, works]);
+
+  useLayoutEffect(() => {
+    if (!stageRef) return;
+    stageRef.current = {
+      begin: () => { belt.current?.clear(); scroller.current?.scrollTo?.({ left: 0, behavior: 'instant' }); },
+      show: (id, quantity) => players.current.get(id)?.show(quantity),
+      crane: (id, quantity) => players.current.get(id)?.crane(quantity),
+      take: (id, quantity) => players.current.get(id)?.take(quantity) ?? 0,
+      more: () => scroller.current?.scrollBy?.({ left: size.width * 0.7, behavior: wantsStillness() ? 'instant' : 'smooth' }),
+      clear: () => players.current.forEach((player) => player.show(undefined)), // What lies on the belt rides out.
+    };
+  });
+
+  // Beside its stack and over the ones next to it, which stand still meanwhile.
+  const toldAt = told && places.get(told.id);
+  const saysAt = useMemo(() => {
+    if (toldAt === undefined) return undefined;
+    const from = toldAt + widthOf(told!.id) + TOLD.away;
+    const wide = narrow ? Math.min(TOLD.narrow, size.width - from - 8) : TOLD.width;
+    const covered = items.filter((i) => { const x = places.get(i.id) ?? 0; return x + widthOf(i.id) > from && x < from + wide; }).map((i) => levels(i.quantity, i.reorderLevel) * line);
+    return { left: from, width: wide, top: Math.max(0, floor - Math.max(line, ...covered) - 10 - TOLD.height), minHeight: TOLD.height };
+  }, [toldAt, told, widthOf, narrow, size.width, items, places, floor, line]);
+  const beyond = [...places].filter(([id, x]) => x + widthOf(id) > left + size.width + 1).length;
+  useEffect(() => { onBeyond?.(beyond); }, [onBeyond, beyond]);
+
+  // The card stands over the neighbours of the chosen stack, as close to its top as they allow, and never in its own lane,
+  // where it is pulled up and the crane comes down. It stays put while the stack goes up and down.
+  const settled = useRef(items);
+  useLayoutEffect(() => { settled.current = items; });
+  useLayoutEffect(() => {
+    const element = cardRef?.current;
+    const lane = selectedId === undefined ? undefined : places.get(selectedId);
+    if (!element || lane === undefined) return;
+    if (!title) { element.removeAttribute('style'); return; }
+    const x = lane - view.current.left;
+    const wide = widthOf(selectedId!);
+    const tops = settled.current.map((i) => ({ width: widthOf(i.id), x: (places.get(i.id) ?? 0) - view.current.left, top: floor - levels(i.quantity + i.ordered, i.reorderLevel) * line }));
+    const wideCard = element.offsetWidth || 344;
+    const height = Math.max(CARD.height, element.offsetHeight);
+    const free = (left: number) => {
+      const covered = tops.filter((stack) => stack.x + stack.width > left - 4 && stack.x < left + wideCard + 4).map((stack) => stack.top);
+      return { left, top: Math.min(floor - line, ...covered) - 12 - height, least: left < size.width * (title.words ?? title.share) ? title.height : 14 };
+    };
+    const [after, before] = [x + wide + CARD.away, x - CARD.away - wideCard];
+    const inside = (left: number) => left >= 8 && left + wideCard <= size.width - 8;
+    // Beside the stack. In a low window its neighbours reach up to the heading, and then it goes just as far away as it takes
+    // to cover none of them.
+    const beside = [after, before].filter(inside).map(free).sort((a, b) => b.top - a.top);
+    const farther = Array.from({ length: Math.ceil(size.width / 20) }, (_, i) => 12 + i * 20)
+      .filter((left) => inside(left) && (left >= after || left <= before)).map(free)
+      .sort((a, b) => Math.abs(a.left - x) - Math.abs(b.left - x));
+    const spots = [...beside, ...farther];
+    const room = (spot: { top: number; least: number }) => spot.top - spot.least;
+    // Where there is no such place, the one that comes closest to it, up beside the heading. It then hides a little of a few
+    // tops, and no whole stack.
+    const high = spots.filter((spot) => spot.least < title.height);
+    const best = spots.find((spot) => room(spot) >= 0) ?? (high.length ? high : spots).reduce((a, b) => (room(b) > room(a) ? b : a), { left: 12, top: -Infinity, least: title.height });
+    element.style.setProperty('left', `${best.left}px`);
+    element.style.setProperty('top', `${Math.max(best.top, best.least)}px`);
+  }, [cardRef, selectedId, cue, places, widthOf, floor, line, title, size.width]);
 
   // Brings the chosen stack into view, unless it already is.
   const chosenAt = selectedId === undefined ? undefined : places.get(selectedId);
+  const chosenWidth = selectedId === undefined ? width : widthOf(selectedId);
   useEffect(() => {
     const element = scroller.current;
-    if (chosenAt === undefined || !element?.scrollTo || full <= size.width + 1) return;
+    if (chosenAt === undefined || cue || !element?.scrollTo || full <= size.width + 1) return;
     const { scrollLeft, clientWidth } = element;
-    if (chosenAt >= scrollLeft + 4 && chosenAt + width <= scrollLeft + clientWidth - 4) return;
-    element.scrollTo({ left: chosenAt - clientWidth * 0.42, behavior: wantsStillness() ? 'instant' : 'smooth' });
-  }, [chosenAt, full, size.width, width]);
+    // Just as far as it takes, so that things keep their place.
+    const [first, last] = [chosenAt + chosenWidth + 14 - clientWidth, chosenAt - 14];
+    if (scrollLeft >= first && scrollLeft <= last) return;
+    element.scrollTo({ left: scrollLeft < first ? first : last, behavior: wantsStillness() ? 'instant' : 'smooth' });
+  }, [chosenAt, chosenWidth, cue, full, size.width]);
 
   return (
-    <div className={`${styles.frame} ${middle ? styles.middle : ''}`}>
+    <div className={`${styles.frame} ${middle ? styles.middle : ''} ${narrow ? styles.narrow : ''} ${playing ? styles.playing : ''}`}>
       <div
         className={styles.scroller}
         ref={scroller}
         role="group"
-        aria-label="Stock floor. The left and right arrows go from stack to stack."
-        onScroll={wide ? (e) => setLeft(e.currentTarget.scrollLeft) : undefined}
+        aria-label={onRelease ? 'Stock floor. The left and right arrows go from stack to stack. Up and down pull one, and Enter saves it.' : 'Stock floor. The left and right arrows go from stack to stack.'}
+        onScroll={(e) => {
+          view.current.left = e.currentTarget.scrollLeft;
+          names.current.forEach((fit) => fit());
+          if (wide) setLeft(e.currentTarget.scrollLeft);
+        }}
       >
         <div className={styles.floor} style={{ width: full }}>
-          <div className={styles.zone} style={{ top: floor - line }} />
-          <svg className={styles.edge} style={{ top: floor - line - 40 }} width={full} height={80} aria-hidden="true"><path ref={edge} d={`M0 40H${full}V80H0Z`} /></svg>
+          <div className={styles.zone} style={{ top: floor - line, height: narrow ? line : undefined }} />
+          {narrow && <div className={styles.apron} style={{ top: floor }} />}
           <div className={styles.ground} style={{ top: floor }} />
-          <div className={`${styles.level} ${thin ? styles.oneLine : ''}`} style={{ top: floor - line + (thin ? (line - 13) / 2 : 6) }}>Reorder level</div>
+          <div className={`${styles.level} ${left > 6 ? styles.gone : ''}`} style={{ left: pad, width: LANE - 8, top: floor - line + 2 }}>Reorder level</div>
           {rest && restAt !== undefined && <RackBlock count={rest.count} onOpen={rest.onOpen} style={{ left: restAt, width: REST, bottom: size.height - floor }} />}
-          {items.map((item) => (!present || present.has(item.id)) && places.has(item.id) && (
+          {items.map((item) => places.has(item.id) && (
             <Stack
               key={item.id}
               item={item}
               x={places.get(item.id)!}
-              width={width}
+              width={widthOf(item.id)}
               line={line}
               floor={floor}
-              order={present ? 0 : Math.min(places.get(item.id)! / width, 40)}
-              narrow={narrow}
-              nameTop={nameTop}
               selected={item.id === selectedId}
-              dragging={item.id === pulled?.id}
-              stock={item.id === pulled?.id ? pulled.stock : item.quantity}
-              arrived={item.id === arrived?.id ? arrived.units : undefined}
-              hint={item.id === selectedId ? hint : undefined}
+              cue={cue && item.id === selectedId}
               reachable={selectedId === undefined || !places.has(selectedId) || item.id === selectedId}
+              selects={!!onSelect}
+              pulls={!!onRelease}
+              lifts={!!onLift}
+              locked={!!locked?.has(item.id)}
+              actsRef={acts}
+              handsRef={hands}
+              view={view}
+              names={names}
+              players={players}
               onStep={step}
-              layer={layer}
-              strike={strike}
-              onSelect={onSelect}
-              onPull={onPull}
-              onRelease={onRelease}
-              onMiss={onMiss}
-              onCount={onCount}
-              onLift={onLift}
+              craneRef={crane}
+              belt={belt}
+              roof={title && places.get(item.id)! < size.width * title.share ? title.height : 0}
+              counted={counted}
+              named={!!named?.has(item.id)}
+              invite={!playing && item.id === selectedId ? invite : undefined}
+              lit={told?.id === item.id && told.left !== undefined && isLow({ ...item, quantity: told.to })}
             />
           ))}
-          {groups.map((group, i) => spans[i]?.width > 0 && (
-            <div key={group.name} className={styles.group} style={{ left: spans[i].x, width: spans[i].width - 4, top: captionTop }} title={group.title}>
-              <span><b>{group.name}</b> {group.note}</span>
-              {group.warning && <strong>{group.warning}</strong>}
-            </div>
+          {groups.map((group, i) => !group.plain && spans[i]?.width > 0 && (
+            <div key={group.name} className={styles.group} style={{ left: spans[i].x, width: spans[i].width - 4, top: captionTop }}><span>{group.name}</span></div>
           ))}
+          {belted && (
+            <svg ref={rolling} className={styles.belt} style={{ top: beltTop }} width={full} height={BELT.height} aria-hidden="true">
+              <defs>
+                <pattern id="rollers" width="40" height="22" patternUnits="userSpaceOnUse">
+                  <g data-rollers><circle cx="20" cy="15" r="5" /><path d="M20 10.5V19.5M15.5 15H24.5" /></g>
+                </pattern>
+              </defs>
+              <path d={`M0 7H${full}V22H0Z`} fill="url(#rollers)" />
+              <path d={`M0 0H${full}V6H0Z`} className={styles.band} />
+              <path d={`M0 3H${full}`} className={styles.seams} strokeDasharray="3 57" data-seams />
+            </svg>
+          )}
+          {told && saysAt && (
+            <p className={styles.told} style={saysAt} aria-hidden="true">
+              <time>{new Date(told.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</time>
+              <b>{told.text}</b>
+              {told.left && <b className={styles.left}>{told.left}</b>}
+            </p>
+          )}
           <div className={styles.air} ref={layer} aria-hidden="true" />
         </div>
       </div>
-      {wide && (
-        <div className={styles.more}>
-          <FloorMap items={items} places={places} full={full} view={{ left, width: size.width }} scroller={scroller} />
-          <button type="button" aria-label={atEnd ? 'Back to the first stacks' : 'Show the next stacks'} onClick={() => scroller.current?.scrollTo({ left: atEnd ? 0 : left + size.width * 0.8, behavior: wantsStillness() ? 'instant' : 'smooth' })}>
-            {atEnd ? <ChevronsLeft size={22} strokeWidth={2.4} /> : <ChevronRight size={24} strokeWidth={2.6} />}
-          </button>
-        </div>
+      <p ref={voice} aria-live="polite" className={styles.voice} />
+      {wide && !narrow && (
+        <button type="button" className={styles.next} aria-label={atEnd ? 'Back to the first stacks' : 'Show the next stacks'} onClick={() => scroller.current?.scrollTo({ left: atEnd ? 0 : left + size.width * 0.8, behavior: wantsStillness() ? 'instant' : 'smooth' })}>
+          {atEnd ? <ChevronLeft size={24} strokeWidth={2.6} /> : <ChevronRight size={24} strokeWidth={2.6} />}
+        </button>
       )}
     </div>
   );
-}
+});
+
+export default Scene;
