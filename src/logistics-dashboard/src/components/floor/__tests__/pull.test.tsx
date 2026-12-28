@@ -254,14 +254,14 @@ describe('Pulling a stack', () => {
     })
 
     it('says how far it came when a step is not done, and goes on from there', async () => {
-      const steps = await order((step) => (step === 2 ? 'refused' : 'saved'))
+      const steps = await order((step) => (step === 2 || step === 3 ? 'refused' : 'saved'))
       await press(/^Bring it in$/)
       expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: The order is approved so far. The next step did not go through.`)
       expect(inStock()).toBe('12')
       expect(outlined(ROLL)).toBeInTheDocument()
       await press(/^Try again$/)
       await waitFor(() => expect(status()).toBe('Delivered'))
-      expect(steps.map((step) => step.status)).toEqual(['Approved', 'Shipped', 'Shipped', 'Delivered'])
+      expect(steps.map((step) => step.status)).toEqual(['Approved', 'Shipped', 'Shipped', 'Shipped', 'Delivered'])
       await waitFor(() => expect(inStock()).toBe('22'))
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
@@ -349,11 +349,11 @@ describe('Pulling a stack', () => {
 
     it('keeps a failure until somebody has seen it, whatever is pulled after it', async () => {
       const { pull, of } = await labels()
-      server(async (post) => (post === 1 ? 'refused' : 'saved'))
+      server(async (post) => (post <= 2 ? 'refused' : 'saved'))
       pull.start()
       pull.by(20)
       pull.end()
-      expect(await screen.findByRole('alert')).toHaveTextContent(`20 ${ROLL}: The server did not answer, and nothing was ordered.`)
+      expect(await screen.findByRole('alert')).toHaveTextContent(`20 ${ROLL}: No answer from the server.`)
       await waitFor(() => expect(part(ROLL)).toHaveAccessibleName(/12 in stock, reorder at 8$/))
       expect(ordered()).toHaveLength(ORDERS)
       const kit = of('First Aid Kit', 3)
@@ -361,7 +361,7 @@ describe('Pulling a stack', () => {
       kit.by(-2)
       kit.end()
       await waitFor(() => expect(movements('SAF-KIT-044')).toHaveLength(1))
-      expect(screen.getByRole('alert')).toHaveTextContent('nothing was ordered')
+      expect(screen.getByRole('alert')).toHaveTextContent('No answer from the server.')
       await press(/^OK$/)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(line()).toBe('Took 2.')
@@ -409,61 +409,66 @@ describe('Pulling a stack', () => {
       const { posts, answer } = await undoEarly()
       await answer('saved')
       await waitFor(() => expect(stored().quantity).toBe(12))
-      expect(posts).toMatchObject([{ type: 'OUT', quantity: 3 }, { type: 'IN', quantity: 3 }])
+      expect(posts).toHaveLength(2)
+      expect(taken()).toMatchObject([{ type: 'OUT', quantity: 3 }, { type: 'IN', quantity: 3 }])
       await waitFor(() => expect(inStock()).toBe('12'))
     })
 
-    it('brings in nothing when nothing has left', async () => {
+    it('brings back what the second try has saved', async () => {
       const { posts, answer } = await undoEarly()
       await answer('refused')
-      expect(await screen.findByText(/^Nothing to undo\. .*nothing was taken\. 12 in stock\.$/)).toBeInTheDocument()
-      expect(posts).toHaveLength(1)
+      await waitFor(() => expect(posts).toHaveLength(3)) // Twice the pull, with one number, and then the way back.
+      expect(posts[1]).toEqual(posts[0])
+      await waitFor(() => expect(stored().quantity).toBe(12))
+      expect(taken()).toMatchObject([{ type: 'OUT', quantity: 3 }, { type: 'IN', quantity: 3 }])
       expect(stored().quantity).toBe(12)
-      await waitFor(() => expect(inStock()).toBe('12'))
     })
 
-    it('asks the server when the answer is lost, and brings back what did leave', async () => {
+    it('takes them once when the answer is lost, and brings them back', async () => {
       const { posts, answer } = await undoEarly()
       await answer('lost')
-      await waitFor(() => expect(posts).toHaveLength(2))
-      expect(stored().quantity).toBe(12)
+      await waitFor(() => expect(posts).toHaveLength(3))
+      await waitFor(() => expect(stored().quantity).toBe(12))
       await waitFor(() => expect(inStock()).toBe('12'))
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })
 
-  describe('when the answer to Undo never comes', () => {
-    /** Takes three of twelve and presses Undo. The server puts them back, or does not, and says nothing. */
-    async function undone(how: 'lost' | 'refused') {
+  describe('when the answer to Undo does not come', () => {
+    /** Takes three of twelve and presses Undo. The server puts them back, or does not, and says nothing `times` times. */
+    async function undone(how: 'lost' | 'refused', times: number) {
       const { pull } = await labels()
-      const posts = server(async (post) => (post === 2 ? how : 'saved'))
+      const posts = server(async (post) => (post > 1 && post <= 1 + times ? how : 'saved'))
       pull.start()
       pull.by(-3)
       pull.end()
       await waitFor(() => expect(line()).toBe('Took 3.'))
       await press(/^Undo$/)
-      await waitFor(() => expect(posts).toHaveLength(2))
       return posts
     }
 
-    it('asks the server, and offers nothing that could put them back twice', async () => {
-      const posts = await undone('lost')
+    it.each(['lost', 'refused'] as const)('sends it again with the same number, and they are back once: %s', async (how) => {
+      const posts = await undone(how, 1)
+      await waitFor(() => expect(posts).toHaveLength(3))
+      expect(posts[2]).toEqual(posts[1])
+      await waitFor(() => expect(taken()).toHaveLength(2))
       await waitFor(() => expect(inStock()).toBe('12'))
-      await act(() => pause(600))
-      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument() // It is as it was asked for.
-      expect(posts).toHaveLength(2)
+      await waitFor(() => expect(document.querySelector('[data-undo]')).toBeNull())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(stored().quantity).toBe(12)
+      expect(taken()).toHaveLength(2)
     })
 
-    it('says so when nothing was put back, with the true count', async () => {
-      await undone('refused') // With a 503, which can come after the save as well.
-      expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: The server did not answer, and nothing was put back. 9 in stock.`)
-      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    it.each(['lost', 'refused'] as const)('says so when it never comes, and Undo can be pressed again without doing it twice: %s', async (how) => {
+      await undone(how, 2)
+      expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: No answer from the server. Undo can be pressed again: nothing is put back twice.`)
       await press(/^OK$/)
-      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
-      expect(inStock()).toBe('9')
-      expect(stored().quantity).toBe(9)
+      await press(/^Undo$/)
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+      await waitFor(() => expect(inStock()).toBe('12'))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(stored().quantity).toBe(12)
+      expect(taken()).toHaveLength(2)
     })
   })
 
@@ -558,7 +563,7 @@ describe('Pulling a stack', () => {
     pull.end()
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
-    expect(screen.getByRole('alert')).toHaveTextContent('Insufficient stock. Available: 2, Requested: 4')
+    expect(screen.getByRole('alert')).toHaveTextContent('The stock has changed to 2 meanwhile, so nothing was saved.')
     expect(stored().quantity).toBe(2)
   })
 

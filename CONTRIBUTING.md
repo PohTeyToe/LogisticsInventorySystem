@@ -15,6 +15,7 @@
 The API creates a missing SQLite database on startup and reuses an existing file.
 Leave the file in place when upgrading from .NET 8. Startup uses `EnsureCreatedAsync`,
 so it doesn't run migrations or add a migration history table to an existing database.
+The one table that came later, `RequestRecords`, is added on startup when it is missing.
 
 ## Upgrading the API from .NET 8
 

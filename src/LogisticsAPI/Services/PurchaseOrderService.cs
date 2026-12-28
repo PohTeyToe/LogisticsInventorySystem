@@ -36,16 +36,19 @@ namespace LogisticsAPI.Services
 
         public async Task<PurchaseOrderResponse?> GetOrderByIdAsync(int id)
         {
-            var order = await _context.PurchaseOrders
-                .Include(po => po.Supplier)
-                .Include(po => po.Items)
-                    .ThenInclude(i => i.InventoryItem)
-                .FirstOrDefaultAsync(po => po.Id == id);
-
+            var order = await FindAsync(id);
             return order != null ? MapToResponse(order) : null;
         }
 
         public async Task<PurchaseOrderResponse> CreateOrderAsync(CreatePurchaseOrderRequest request)
+        {
+            var (id, repeated) = await _context.DoOnceAsync(request.RequestId, $"order from supplier {request.SupplierId}", () => SaveNewOrderAsync(request));
+            var order = (await GetOrderByIdAsync(id))!;
+            if (!repeated) await _notificationService.NotifyPurchaseOrderUpdatedAsync(order.Id, order.Status.ToString());
+            return order;
+        }
+
+        private async Task<int> SaveNewOrderAsync(CreatePurchaseOrderRequest request)
         {
             var supplier = await _context.Suppliers.FindAsync(request.SupplierId);
             if (supplier == null)
@@ -76,28 +79,43 @@ namespace LogisticsAPI.Services
 
             _context.PurchaseOrders.Add(order);
             await _context.SaveChangesAsync();
-
-            // Reload with navigation properties
-            await _context.Entry(order).Reference(o => o.Supplier).LoadAsync();
-            foreach (var item in order.Items)
-                await _context.Entry(item).Reference(i => i.InventoryItem).LoadAsync();
-
-            await _notificationService.NotifyPurchaseOrderUpdatedAsync(order.Id, order.Status.ToString());
-
-            return MapToResponse(order);
+            return order.Id;
         }
 
         public async Task<PurchaseOrderResponse?> UpdateOrderStatusAsync(int id, UpdatePurchaseOrderStatusRequest request)
         {
-            var order = await _context.PurchaseOrders
-                .Include(po => po.Supplier)
-                .Include(po => po.Items)
-                    .ThenInclude(i => i.InventoryItem)
-                .FirstOrDefaultAsync(po => po.Id == id);
-
+            var order = await FindAsync(id);
             if (order == null)
                 return null;
 
+            var (_, repeated) = await _context.DoOnceAsync(request.RequestId, $"order {id} {request.Status}", () => SaveStatusAsync(order, request));
+            if (repeated) return await GetOrderByIdAsync(id);
+
+            await _notificationService.NotifyPurchaseOrderUpdatedAsync(order.Id, order.Status.ToString());
+
+            // If delivered, inventory quantities changed — notify for each item
+            if (request.Status == PurchaseOrderStatus.Delivered)
+            {
+                foreach (var item in order.Items)
+                {
+                    if (item.InventoryItem != null)
+                    {
+                        await _notificationService.NotifyInventoryChangedAsync(item.InventoryItemId, "PurchaseOrderDelivered");
+                    }
+                }
+            }
+
+            return MapToResponse(order);
+        }
+
+        private Task<PurchaseOrder?> FindAsync(int id) => _context.PurchaseOrders
+            .Include(po => po.Supplier)
+            .Include(po => po.Items)
+                .ThenInclude(i => i.InventoryItem)
+            .FirstOrDefaultAsync(po => po.Id == id);
+
+        private async Task<int> SaveStatusAsync(PurchaseOrder order, UpdatePurchaseOrderStatusRequest request)
+        {
             var validTransitions = new Dictionary<PurchaseOrderStatus, PurchaseOrderStatus[]>
             {
                 [PurchaseOrderStatus.Pending] = new[] { PurchaseOrderStatus.Approved, PurchaseOrderStatus.Cancelled },
@@ -140,22 +158,7 @@ namespace LogisticsAPI.Services
             }
 
             await _context.SaveChangesAsync();
-
-            await _notificationService.NotifyPurchaseOrderUpdatedAsync(order.Id, order.Status.ToString());
-
-            // If delivered, inventory quantities changed — notify for each item
-            if (request.Status == PurchaseOrderStatus.Delivered)
-            {
-                foreach (var item in order.Items)
-                {
-                    if (item.InventoryItem != null)
-                    {
-                        await _notificationService.NotifyInventoryChangedAsync(item.InventoryItemId, "PurchaseOrderDelivered");
-                    }
-                }
-            }
-
-            return MapToResponse(order);
+            return order.Id;
         }
 
         internal static string ReceivedReason(int orderId) => $"PO-{orderId:D4} received";

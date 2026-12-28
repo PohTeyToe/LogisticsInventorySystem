@@ -28,14 +28,30 @@ export function usePast(stageRef: RefObject<Stage | null>, floorRef: RefObject<H
   const story = useMemo(() => (movements && !wantsStillness() ? storyOf(movements, items) : []), [movements, items]);
   const timer = useRef(0);
   const running = useRef(false);
+  /** What comes next, while somebody has paused it. */
+  const held = useRef<(() => void) | null>(null);
+  const [paused, setPaused] = useState(false);
+  const pausedNow = useRef(false);
 
   const stop = useCallback(() => {
     clearTimeout(timer.current);
     running.current = false;
+    held.current = null;
+    pausedNow.current = false;
+    setPaused(false);
     stageRef.current?.clear();
     setPlaying(false);
     setTold(undefined);
   }, [stageRef]);
+  /** What is moving comes to its end first, and then it stands still. */
+  const pause = useCallback(() => {
+    pausedNow.current = !pausedNow.current;
+    setPaused(pausedNow.current);
+    const next = held.current;
+    if (pausedNow.current || !next) return;
+    held.current = null;
+    next();
+  }, []);
   const play = useCallback(() => {
     const on = stageRef.current;
     setFirst(false);
@@ -45,7 +61,7 @@ export function usePast(stageRef: RefObject<Stage | null>, floorRef: RefObject<H
     on.begin();
     beginning(story).forEach((quantity, id) => on.show(id, quantity));
     setPlaying(true);
-    const then = (ms: number, next: () => void) => { timer.current = window.setTimeout(next, ms); };
+    const then = (ms: number, next: () => void) => { timer.current = window.setTimeout(() => { if (pausedNow.current) held.current = next; else next(); }, ms); };
     /** Each one is over before the next begins. */
     const tell = (i: number) => {
       const chapter = story[i];
@@ -96,5 +112,5 @@ export function usePast(stageRef: RefObject<Stage | null>, floorRef: RefObject<H
   }, [playing, stop, floorRef]);
   useEffect(() => () => { clearTimeout(timer.current); running.current = false; }, []);
 
-  return { playing, told, play, stop, first, known: story.length > 0 };
+  return { playing, told, play, stop, paused, pause, first, known: story.length > 0 };
 }

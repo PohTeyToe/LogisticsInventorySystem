@@ -26,6 +26,25 @@ namespace LogisticsAPI.DTOs
         [StringLength(50)]
         [DataMember]
         public string? MovementReasonCode { get; set; }
+
+        /// <summary>The stock that the user saw. When it is another one by now, nothing is saved.</summary>
+        [Range(0, int.MaxValue)]
+        [DataMember]
+        public int? ExpectedStock { get; set; }
+
+        /// <summary>The client's own number for this request. The same number again gets the first answer, and nothing is done twice.</summary>
+        [StringLength(64, MinimumLength = 8)]
+        [DataMember]
+        public string? RequestId { get; set; }
+    }
+
+    [DataContract]
+    public class ReverseStockMovementRequest
+    {
+        /// <summary>The client's own number for this request. The same number again gets the first answer, and nothing is done twice.</summary>
+        [StringLength(64, MinimumLength = 8)]
+        [DataMember]
+        public string? RequestId { get; set; }
     }
 
     [DataContract]

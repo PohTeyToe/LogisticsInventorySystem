@@ -55,7 +55,7 @@ interface SceneProps {
   /** The numbers under all stacks, and not only where they matter for pulling them. */
   counted?: boolean;
   /** What the heading on the left takes. */
-  title?: { share: number; height: number };
+  title?: { share: number; height: number; /** So far to the right it reaches at rest, when a card can be there. */ words?: number };
   /** What a label on the right takes. */
   label?: { width: number; height: number };
   /** The card about the chosen stack. It stands beside it. */
@@ -87,8 +87,8 @@ const NARROW: Sizes = { caption: 24, pad: 12, least: 58 };
 const LANE = 62;
 /** The belt under the numbers, with room for what lies on it. */
 const BELT = { lane: 58, height: 22 };
-/** The card beside a stack, with everything that it can say. */
-const CARD = { width: 344, height: 184, away: 16 };
+/** The card beside a stack. This high at least, so that it does not have to move when it says more. */
+const CARD = { height: 184, away: 16 };
 /** The names under the lowest stacks, and how wide those are for that. */
 const NAME = { height: 58, least: 70, most: 88 };
 /** On a phone, the reorder level is as high as this part of the floor. What the run shows still fits, and the crane above it. */
@@ -143,7 +143,7 @@ const Scene = memo(function Scene({
   // On a phone the last stack at the edge is cut in half, so that everybody sees that there are more.
   const across = size.width - pad - LANE;
   const whole = Math.max(2, Math.floor(across / least - 0.5));
-  const width = narrow && items.length > whole ? across / (whole + 0.5) : each(free - asks(each(free - asks(each(free)))));
+  const width = narrow && items.length > whole ? Math.max(least / 2, across / (whole + 0.5)) : each(free - asks(each(free - asks(each(free)))));
   const { places, spans, restAt, total } = useMemo(() => {
     const short = shortage(groups, width);
     const at = new Map<number, number>();
@@ -260,15 +260,28 @@ const Scene = memo(function Scene({
     const x = lane - view.current.left;
     const wide = widthOf(selectedId!);
     const tops = settled.current.map((i) => ({ width: widthOf(i.id), x: (places.get(i.id) ?? 0) - view.current.left, top: floor - levels(i.quantity + i.ordered, i.reorderLevel) * line }));
-    const spots = [x + wide + CARD.away, x - CARD.away - CARD.width].map((left) => {
-      const covered = tops.filter((stack) => stack.x + stack.width > left - 4 && stack.x < left + CARD.width + 4).map((stack) => stack.top);
-      const top = Math.min(floor - line, ...covered) - 12 - CARD.height;
-      // In a low window it rather stands in front of some neighbours than in front of the heading or far away.
-      return { left, top: Math.max(left < size.width * title.share ? title.height : 14, top), fits: left >= 12 && left + CARD.width <= size.width - 12 };
-    });
-    const best = spots.filter((spot) => spot.fits).sort((a, b) => b.top - a.top)[0] ?? { left: 12, top: title.height };
+    const wideCard = element.offsetWidth || 344;
+    const height = Math.max(CARD.height, element.offsetHeight);
+    const free = (left: number) => {
+      const covered = tops.filter((stack) => stack.x + stack.width > left - 4 && stack.x < left + wideCard + 4).map((stack) => stack.top);
+      return { left, top: Math.min(floor - line, ...covered) - 12 - height, least: left < size.width * (title.words ?? title.share) ? title.height : 14 };
+    };
+    const [after, before] = [x + wide + CARD.away, x - CARD.away - wideCard];
+    const inside = (left: number) => left >= 8 && left + wideCard <= size.width - 8;
+    // Beside the stack. In a low window its neighbours reach up to the heading, and then it goes just as far away as it takes
+    // to cover none of them.
+    const beside = [after, before].filter(inside).map(free).sort((a, b) => b.top - a.top);
+    const farther = Array.from({ length: Math.ceil(size.width / 20) }, (_, i) => 12 + i * 20)
+      .filter((left) => inside(left) && (left >= after || left <= before)).map(free)
+      .sort((a, b) => Math.abs(a.left - x) - Math.abs(b.left - x));
+    const spots = [...beside, ...farther];
+    const room = (spot: { top: number; least: number }) => spot.top - spot.least;
+    // Where there is no such place, the one that comes closest to it, up beside the heading. It then hides a little of a few
+    // tops, and no whole stack.
+    const high = spots.filter((spot) => spot.least < title.height);
+    const best = spots.find((spot) => room(spot) >= 0) ?? (high.length ? high : spots).reduce((a, b) => (room(b) > room(a) ? b : a), { left: 12, top: -Infinity, least: title.height });
     element.style.setProperty('left', `${best.left}px`);
-    element.style.setProperty('top', `${best.top}px`);
+    element.style.setProperty('top', `${Math.max(best.top, best.least)}px`);
   }, [cardRef, selectedId, cue, places, widthOf, floor, line, title, size.width]);
 
   // Brings the chosen stack into view, unless it already is.

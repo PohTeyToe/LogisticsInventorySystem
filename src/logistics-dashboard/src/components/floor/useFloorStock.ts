@@ -1,11 +1,11 @@
 import { useCallback, useRef } from 'react';
 import { notifyManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { inventoryKeys, useAllInventoryItems } from '../../hooks/queries/useInventoryQueries';
-import { stockMovementKeys } from '../../hooks/queries/useStockMovementQueries';
+import { createStockMovement, reverseStockMovement } from '../../api/stockMovements';
 import { STOCK_VIEWS, markPlaces, refreshSoon, showItems, showMovement, writeAhead } from '../../hooks/queries/stockWrites';
-import { movementQuantity } from '../../utils/movement';
-import type { InventoryItem } from '../../types';
-import { moveStock, newest } from './server';
+import { describeWriteError } from '../../utils/writeError';
+import { isAxiosError } from 'axios';
+import type { InventoryItem, StockMovement } from '../../types';
 
 type Rows = { rows: InventoryItem[]; complete: boolean };
 type Unsaved = Record<number, number>;
@@ -16,6 +16,8 @@ const ALL = [...inventoryKeys.all, 'all-items'];
  */
 const UNSAVED = ['unsaved-stock'];
 const NOTHING: Unsaved = {};
+/** It was undone before, which is all that was wanted. */
+const isDone = (e: unknown) => isAxiosError(e) && e.response?.status === 409 && !!e.config?.url?.endsWith('/reverse');
 
 /** The stock on the floor, with changes shown at once and saved as stock movements. A refused one goes back by itself. */
 export function useFloorStock(refreshMs: number) {
@@ -31,34 +33,42 @@ export function useFloorStock(refreshMs: number) {
   const back = useRef(new Set<number>());
   const comesBack = useCallback((id: number) => back.current.delete(id), []);
 
-  /** Resolves to the movement, or to what went wrong. When it was not `refused`, nobody should do it again without a look. */
-  const change = useCallback(async (item: InventoryItem, by: number, reason: string): Promise<{ problem: string; lost?: boolean; id?: number }> => {
-    const type = by < 0 ? 'OUT' as const : 'IN' as const;
-    const quantity = Math.abs(by);
+  /** Resolves to the movement that `send` saves, or to what went wrong. */
+  const change = useCallback(async (item: InventoryItem, by: number, send: () => Promise<StockMovement>, words: { refused: string; unknown: string }): Promise<{ problem: string; id?: number }> => {
     const add = (n: number) => queryClient.setQueryData<Unsaved>(UNSAVED, (all = NOTHING) => ({ ...all, [item.id]: (all[item.id] ?? 0) + n }));
     if (by > 0) back.current.add(item.id);
-    const after = newest(queryClient, stockMovementKeys.lists());
     add(by);
-    // No count is read from here until the server has said how it is, so nothing is counted twice.
-    const result = await writeAhead(queryClient, async () => {
-      const answer = await moveStock({ inventoryItemId: item.id, type, quantity, reason }, after, { refused: `Not saved: ${movementQuantity({ type, quantity })}.`, not: by < 0 ? 'nothing was taken' : 'nothing was put back' });
-      const saved = 'movement' in answer;
-      if (!saved) { if (by < 0) back.current.add(item.id); else back.current.delete(item.id); }
-      notifyManager.batch(() => {
-        const now = answer.stock;
-        if (saved || now !== undefined) showItems(queryClient, (row) => (row.id === item.id ? { ...row, quantity: now ?? row.quantity + by } : row));
-        if (saved) showMovement(queryClient, answer.movement);
-        add(-by);
+    try {
+      const id = await writeAhead(queryClient, async () => {
+        const movement = await send();
+        notifyManager.batch(() => {
+          showItems(queryClient, (row) => (row.id === item.id ? { ...row, quantity: row.quantity + by } : row));
+          showMovement(queryClient, movement);
+          add(-by);
+        });
+        return movement.id;
       });
-      return answer;
-    });
-    const saved = 'movement' in result;
-    if (saved && result.stock === undefined) refreshSoon(queryClient, ['inventory', 'reports'], { own: true });
-    else refreshSoon(queryClient, STOCK_VIEWS); // Someone else may have changed the stock.
-    markPlaces(queryClient);
-    return saved ? { problem: '', id: result.movement.id } : { problem: result.problem, lost: !result.refused };
+      refreshSoon(queryClient, ['inventory', 'reports'], { own: true });
+      return { problem: '', id };
+    } catch (e) {
+      if (by < 0) back.current.add(item.id); else back.current.delete(item.id);
+      add(-by);
+      refreshSoon(queryClient, STOCK_VIEWS); // Someone else may have changed the stock, or nobody knows.
+      return { problem: isDone(e) ? '' : describeWriteError(e, words.refused, words.unknown) };
+    } finally {
+      markPlaces(queryClient);
+    }
   }, [queryClient]);
+  /** Out of the stock that the visitor saw. When it is another one by now, the server refuses it. */
+  const take = useCallback((item: InventoryItem, units: number) => change(
+    item, -units, () => createStockMovement({ inventoryItemId: item.id, type: 'OUT', quantity: units, reason: 'Taken from the stack', expectedStock: item.quantity }),
+    { refused: 'Nothing was taken.', unknown: `No answer from the server, so nobody knows whether ${units.toLocaleString()} were taken. Check the stock movements.` },
+  ), [change]);
+  /** What exactly this movement has taken. Once, so it can be tried again. */
+  const putBack = useCallback((item: InventoryItem, units: number, movement: number) => change(
+    item, units, () => reverseStockMovement(movement), { refused: 'Nothing was put back.', unknown: 'No answer from the server. Undo can be pressed again: nothing is put back twice.' },
+  ), [change]);
 
   const items = query.data?.rows.map((row) => (unsaved[row.id] ? { ...row, quantity: Math.max(0, row.quantity + unsaved[row.id]) } : row));
-  return { query, items, countNow, change, comesBack };
+  return { query, items, countNow, take, putBack, comesBack };
 }

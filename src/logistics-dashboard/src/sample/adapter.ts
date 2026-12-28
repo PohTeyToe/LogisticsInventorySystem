@@ -23,11 +23,14 @@ interface Copy {
   suppliers: Omit<Supplier, 'activeOrderCount'>[];
   orders: Order[];
   movements: Movement[];
+  /** Numbered writes that were done, with their answers' ids, and which movements were taken back. */
+  requests: { key: string; what: string; id: number }[];
+  undone: number[];
 }
 
 const KEY = 'logistics-sample-copy';
 /** Raised when a saved copy of the last version could not be read any more. */
-const VERSION = 2;
+const VERSION = 3;
 const EVENTS_KEY = 'logistics-sample-events';
 const LASTS_MS = 4 * 60 * 60 * 1000;
 const NEXT: Record<string, string[]> = {
@@ -60,6 +63,8 @@ function newCopy(): Copy {
     movements: from.movements.map(({ id, type, quantity, reason, timestamp, itemSKU }) => ({
       id, quantity, reason, timestamp, type: type as StockMovement['type'], movementReasonCode: null, itemId: withSku(itemSKU),
     })),
+    requests: [],
+    undone: [],
   };
 }
 
@@ -209,11 +214,31 @@ function record(copy: Copy, item: Item, type: StockMovement['type'], quantity: n
   return movement;
 }
 
+/** As OnlyOnce in the API: a number that is known gets what came of it the first time. */
+function once<T extends { id: number }>(copy: Copy, body: Body, what: string, known: (id: number) => T, work: () => T): T {
+  const done = copy.requests.find((r) => r.key === body.requestId);
+  if (done) return done.what === what ? known(done.id) : refuse('This request number was already used for something else.');
+  const answer = work();
+  if (body.requestId) copy.requests.push({ key: String(body.requestId), what, id: answer.id });
+  return answer;
+}
+
+/** Only stock that was taken out can be put back, and only once. */
+function reverse(copy: Copy, movement: Movement, body: Body, emit: Emit) {
+  if (movement.type !== 'OUT' || copy.movements.some((m) => m.itemId === movement.itemId && m.timestamp === movement.timestamp && m.type === 'IN')) refuse('Only stock that was taken out can be put back.');
+  return once(copy, body, `undo of movement ${movement.id}`, (id) => movementView(copy, byId(copy.movements, id)!), () => {
+    if (copy.undone.includes(movement.id)) throw new Refused(409, 'This was already undone.');
+    copy.undone.push(movement.id);
+    return moveStock(copy, { inventoryItemId: movement.itemId, type: 'IN', quantity: movement.quantity, reason: `Undone: movement ${movement.id}` }, emit);
+  });
+}
+
 /** The rules of StockMovementService, in the same order. */
 function moveStock(copy: Copy, body: Body, emit: Emit) {
   check(body, MOVEMENT);
-  const { inventoryItemId, type, quantity, reason, movementReasonCode } = body as { inventoryItemId: number; type: StockMovement['type']; quantity: number; reason?: string; movementReasonCode?: string };
+  const { inventoryItemId, type, quantity, reason, movementReasonCode, expectedStock } = body as { expectedStock?: number; inventoryItemId: number; type: StockMovement['type']; quantity: number; reason?: string; movementReasonCode?: string };
   const item = byId(copy.items, inventoryItemId) ?? refuse('Inventory item not found.');
+  if (!missing(expectedStock) && item.quantity !== expectedStock) refuse(`The stock has changed to ${item.quantity} meanwhile, so nothing was saved.`);
   if (type === 'OUT' && item.quantity < quantity) refuse(`Insufficient stock. Available: ${item.quantity}, Requested: ${quantity}`);
   if (type === 'IN' && item.quantity + quantity > MOST) refuse('Receipt exceeds the maximum stock quantity.');
   item.quantity = type === 'IN' ? item.quantity + quantity : type === 'OUT' ? item.quantity - quantity : quantity;
@@ -351,18 +376,24 @@ function answer(copy: Copy, method: string, url: string, params: Body, body: Bod
     }
 
     case 'stockmovement': {
-      if (method === 'post') return key === 'transfer' ? transfer(copy, body, emit) : moveStock(copy, body, emit);
+      if (method === 'post' && part === 'reverse') return reverse(copy, find(copy.movements), body, emit);
+      if (method === 'post') {
+        return key === 'transfer' ? transfer(copy, body, emit)
+          : once(copy, body, `${body.type} ${body.quantity} of item ${body.inventoryItemId}`, (id) => movementView(copy, byId(copy.movements, id)!), () => moveStock(copy, body, emit));
+      }
       const itemId = key === 'item' ? part : params.itemId;
       const rows = byDate(copy.movements, (m) => m.timestamp).filter((m) => (missing(itemId) || m.itemId === Number(itemId)) && (!params.type || m.type === params.type));
       return (key === 'item' ? rows : rows.slice(0, Number(params.limit ?? 50))).map((m) => movementView(copy, m));
     }
 
     case 'purchaseorder': {
-      if (method === 'post') return createOrder(copy, body, emit);
+      if (method === 'post') return once(copy, body, `order from supplier ${body.supplierId}`, (id) => orderView(copy, byId(copy.orders, id)!), () => createOrder(copy, body, emit));
       if (!key) return byDate(copy.orders, (o) => o.orderDate).filter((o) => !params.status || o.status === params.status).map((o) => orderView(copy, o));
       const order = find(copy.orders);
       if (method === 'delete') return order.status === 'Delivered' ? refuse('Cannot delete a delivered order.') : remove(copy.orders, order);
-      return part === 'status' && !read ? advanceOrder(copy, order, body.status as PurchaseOrder['status'], emit) : orderView(copy, order);
+      return part === 'status' && !read
+        ? once(copy, body, `order ${order.id} ${body.status}`, () => orderView(copy, order), () => advanceOrder(copy, order, body.status as PurchaseOrder['status'], emit))
+        : orderView(copy, order);
     }
 
     case 'report': return report(copy, key);

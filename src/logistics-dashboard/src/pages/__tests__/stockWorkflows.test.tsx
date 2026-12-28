@@ -11,6 +11,7 @@ const server = vi.hoisted(() => ({
   suppliers: [] as { id: number; name: string }[],
   order: {} as Record<string, unknown>,
   posts: [] as unknown[],
+  numbers: [] as string[],
   statuses: [] as string[],
   postError: undefined as unknown,
   putError: undefined as unknown,
@@ -43,14 +44,17 @@ vi.mock('../../api/client', () => ({
         default: return { data: [] }
       }
     },
-    post: async (_url: string, body: unknown) => {
-      server.posts.push(JSON.parse(JSON.stringify(body)))
+    // As the API does: the same number again changes nothing.
+    post: async (_url: string, { requestId, ...body }: { requestId: string }) => {
+      if (!server.numbers.includes(requestId)) server.posts.push(JSON.parse(JSON.stringify(body)))
+      server.numbers.push(requestId)
       await server.reply
       if (server.postError) throw server.postError
       return { data: {} }
     },
-    put: async (_url: string, { status }: { status: string }) => {
-      server.statuses.push(status)
+    put: async (_url: string, { status, requestId }: { status: string; requestId: string }) => {
+      if (!server.numbers.includes(requestId)) server.statuses.push(status)
+      server.numbers.push(requestId)
       if (!['Pending', 'Approved', 'Shipped', 'Delivered', 'Cancelled'].includes(status)) throw refusal(400, {})
       server.order.status = status
       await server.reply
@@ -92,6 +96,7 @@ beforeEach(() => {
   server.suppliers = [{ id: 8, name: 'First Listed' }, { id: 3, name: 'Acme' }]
   server.order = { id: 9, supplierName: 'Acme', orderDate: '2026-12-01T00:00:00Z', status: 'Shipped', totalAmount: 10, items: [] }
   server.posts = []
+  server.numbers = []
   server.statuses = []
   server.gets = []
   server.postError = undefined

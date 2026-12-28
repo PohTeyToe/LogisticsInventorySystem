@@ -25,15 +25,6 @@
 
 ## 3. Missing Features
 
-### 3.1 Critical (blocks core logistics workflows)
-
-| Feature | Description | Impact |
-|-|-|-|
-| Purchase Order creation UI | API supports createPurchaseOrder but no UI exists. Users can only advance status, not create POs. | Cannot complete end-to-end ordering workflow |
-| Stock movement creation form | No UI to manually record stock IN/OUT/ADJUSTMENT | Cannot do inventory adjustments |
-| Stock transfer between warehouses | No inter-warehouse transfer functionality | Cannot rebalance inventory |
-| Reorder alert actions | Dashboard shows low stock but users can't act on it (e.g., auto-create PO) | Alerts are informational only |
-
 ### 3.2 High Priority (significant UX improvement)
 
 | Feature | Description |
@@ -107,9 +98,8 @@
 | Runtime bugs (backend) | 3 |
 | Runtime bugs (frontend, fixed) | 3 |
 | Code quality issues | 9 |
-| Missing features (critical) | 4 |
 | Missing features (high) | 3 |
 | Missing features (medium) | 6 |
 | Missing features (low) | 6 |
 | Architecture concerns | 12 |
-| **Total items** | **46** |
+| **Total items** | **42** |

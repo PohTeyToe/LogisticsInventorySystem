@@ -24,7 +24,8 @@
 .head .spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .head .what { margin-top: 14px; font-size: 18px; }
 /* The run through the last days: to leave it, and later to see it again. */
-.head .past { margin-top: 2px; }
+.head .past { display: flex; gap: 18px; margin-top: 2px; }
+.past button:disabled { opacity: 0.45; cursor: default; }
 .past button { padding: 6px 0; border: 0; background: none; color: inherit; font: 600 15px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .head b { font-weight: 720; }
 .head a, .retry { color: inherit; font: inherit; font-weight: 650; text-decoration: underline; background: none; border: 0; cursor: pointer; }

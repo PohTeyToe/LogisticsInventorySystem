@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { AxiosError } from 'axios'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
 import { ORDERS, choose, crane, inStock, label, labels, onFloor, ordered, pause, press, queries, server, stored, taken } from './onTheFloor'
@@ -200,32 +201,113 @@ describe('The server is asked before anything is said', () => {
   })
 
   it.each([
-    ['lost', 'Ordered 10.', 1],
-    ['refused', null, 0],
-  ] as const)('when the answer to an order is %s', async (how, words, more) => {
+    ['lost', 'Ordered 10.', 2],
+    ['refused', 'Ordered 10.', 2],
+  ] as const)('sends an order again with the same number when it is %s, and has one order', async (how, words, sent) => {
     const { pull } = await labels()
-    const posts = server(async () => how)
+    const posts = server(async (post) => (post === 1 ? how : 'saved'))
     pull.start()
     pull.by(10)
     pull.end()
-    if (words) await waitFor(() => expect(line()).toBe(words))
-    else expect(await screen.findByRole('alert')).toHaveTextContent(`10 ${ROLL}: The server did not answer, and nothing was ordered.`)
-    expect(posts).toHaveLength(1)
-    expect(ordered()).toHaveLength(ORDERS + more)
+    await waitFor(() => expect(line()).toBe(words))
+    expect(posts).toHaveLength(sent)
+    expect(new Set(posts.map((post) => post.requestId)).size).toBe(1)
+    expect(ordered()).toHaveLength(ORDERS + 1)
   })
 
-  it.each([['lost', 9], ['refused', 12]] as const)('when the answer to a pull is %s', async (how, left) => {
+  it.each(['lost', 'refused'] as const)('sends a pull again with the same number when it is %s, and takes it once', async (how) => {
     const { pull } = await labels()
-    server(async (post) => (post === 1 ? how : 'saved'))
+    const posts = server(async (post) => (post === 1 ? how : 'saved'))
     pull.start()
     pull.by(-3)
     pull.end()
-    if (how === 'lost') {
-      await waitFor(() => expect(line()).toBe('Took 3.'))
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    } else expect(await screen.findByRole('alert')).toHaveTextContent('The server did not answer, and nothing was taken. 12 in stock.')
-    await waitFor(() => expect(inStock()).toBe(String(left)))
-    expect(stored().quantity).toBe(left)
+    await waitFor(() => expect(line()).toBe('Took 3.'))
+    expect(posts).toHaveLength(2)
+    expect(posts[1]).toEqual(posts[0])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(inStock()).toBe('9'))
+    expect(stored().quantity).toBe(9)
+    expect(taken()).toHaveLength(1)
+  })
+
+  it('and claims nothing when there is no answer the second time either', async () => {
+    const { pull } = await labels()
+    server(async () => 'lost')
+    pull.start()
+    pull.by(-3)
+    pull.end()
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: No answer from the server, so nobody knows whether 3 were taken. Check the stock movements.`)
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    await waitFor(() => expect(inStock()).toBe('9')) // Read again.
+  })
+
+  it('refuses a pull at a count that this page has not heard of', async () => {
+    const { pull } = await labels()
+    await sampleAdapter({ method: 'post', url: '/api/stockmovement', data: JSON.stringify({ inventoryItemId: stored().id, type: 'OUT', quantity: 1 }) } as never) // Unheard.
+    pull.start()
+    pull.by(-3)
+    pull.end()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The stock has changed to 11 meanwhile, so nothing was saved.')
+    await waitFor(() => expect(inStock()).toBe('11'))
+    expect(taken()).toHaveLength(1)
+  })
+})
+
+describe('Two tabs that do the same', () => {
+  const api = (method: string, url: string, body: object) => sampleAdapter({ method, url, data: JSON.stringify(body) } as never).then((r) => r.data as { id: number })
+
+  it('each undo their own pull, when the first request of one never arrived', async () => {
+    const { pull } = await labels()
+    const id = stored().id
+    let other = 0
+    let sent = 0
+    client.defaults.adapter = async (config) => {
+      if (config.method === 'post' && ++sent === 1) {
+        // Broken off on the way. Meanwhile the other tab takes three.
+        other = (await api('post', '/api/stockmovement', { inventoryItemId: id, type: 'OUT', quantity: 3, reason: 'Taken from the stack', requestId: 'the-other-tab' })).id
+        throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config)
+      }
+      return sampleAdapter(config)
+    }
+    pull.start()
+    pull.by(-3)
+    pull.end()
+    // This tab saw twelve. There are nine now, so the server refuses it instead of taking three more unseen.
+    expect(await screen.findByRole('alert')).toHaveTextContent('The stock has changed to 9 meanwhile, so nothing was saved.')
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    await press(/^OK$/)
+    await waitFor(() => expect(inStock()).toBe('9'))
+    pull.start()
+    pull.by(-3)
+    pull.end()
+    await waitFor(() => expect(line()).toBe('Took 3.'))
+    await press(/^Undo$/)
+    await waitFor(() => expect(stored().quantity).toBe(9))
+    await api('post', `/api/stockmovement/${other}/reverse`, { requestId: 'undo-of-the-other' })
+    await expect(api('post', `/api/stockmovement/${other}/reverse`, { requestId: 'and-again-please' })).rejects.toMatchObject({ response: { status: 409 } })
+    expect(stored().quantity).toBe(12)
+  })
+
+  it('each cancel their own order', async () => {
+    const { pull } = await labels()
+    const id = stored().id
+    let other = 0
+    let sent = 0
+    client.defaults.adapter = async (config) => {
+      if (config.method === 'post' && ++sent === 1) {
+        other = (await api('post', '/api/purchaseorder', { supplierId: JSON.parse(config.data).supplierId, items: [{ inventoryItemId: id, quantity: 7, unitPrice: 1 }], requestId: 'the-other-tab' })).id
+        throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config)
+      }
+      return sampleAdapter(config)
+    }
+    pull.start()
+    pull.by(7)
+    pull.end()
+    await waitFor(() => expect(line()).toBe('Ordered 7.'))
+    expect(ordered()).toHaveLength(ORDERS + 2)
+    await press(/^Undo$/)
+    await waitFor(() => expect(ordered().filter((o) => o.id !== other).at(-1)!.status).toBe('Cancelled'))
+    expect(ordered().find((o) => o.id === other)!.status).toBe('Pending')
   })
 })
 

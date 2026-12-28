@@ -3,8 +3,8 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { PurchaseOrder } from '../../types';
 
 /**
- * What a pull has done, and how it is taken back. `saved` and `back` resolve to what went wrong, or to nothing. When the
- * way back is `lost`, nobody knows whether it was saved, and a second one could do it twice.
+ * What a pull has done, and how it is taken back. `saved` and `back` resolve to what went wrong, or to nothing. The way back
+ * can be tried again: it is about this one movement or order, and the server does it once.
  */
 export interface Change {
   key: number;
@@ -15,7 +15,7 @@ export interface Change {
   undoing: string;
   state: 'saving' | 'saved' | 'undoing';
   saved: Promise<string>;
-  back: () => Promise<{ problem: string; lost?: boolean }>;
+  back: () => Promise<string>;
   /** Units that it orders. Nothing when it took some. */
   ordering?: number;
   /** By a hand on the stack, and not by a button that has another one in its place now. */
@@ -127,8 +127,8 @@ export function useChanges() {
     update(key, { state: 'undoing' });
     if (await change.saved) return;
     begin(change);
-    const { problem, lost } = await change.back();
-    if (problem && !lost) update(key, { state: 'saved' }); else forget((c) => c.key === key);
+    const problem = await change.back();
+    if (problem) update(key, { state: 'saved' }); else forget((c) => c.key === key);
     if (problem) fail(problem);
   }, [queryClient, update, forget, fail]);
 

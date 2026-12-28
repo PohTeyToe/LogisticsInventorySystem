@@ -68,6 +68,7 @@ namespace LogisticsAPI.Data
         private static async Task DeleteAsync(ApplicationDbContext context, int tenantId)
         {
             context.SetTenantId(tenantId);
+            await context.RequestRecords.ExecuteDeleteAsync();
             await context.StockMovements.ExecuteDeleteAsync();
             await context.PurchaseOrders.ExecuteDeleteAsync(); // Its lines go with it.
             await context.InventoryItems.ExecuteDeleteAsync();

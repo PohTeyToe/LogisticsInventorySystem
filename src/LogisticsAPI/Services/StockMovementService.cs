@@ -1,3 +1,4 @@
+using System.Net;
 using LogisticsAPI.Data;
 using LogisticsAPI.DTOs;
 using LogisticsAPI.Models;
@@ -51,54 +52,117 @@ namespace LogisticsAPI.Services
 
         public async Task<StockMovementResponse> RecordMovementAsync(CreateStockMovementRequest request)
         {
-            var item = await _context.InventoryItems.FindAsync(request.InventoryItemId);
-            if (item == null)
-                throw new RefusedException("Inventory item not found.");
-
-            // Validate sufficient stock for OUT movements
-            if (request.Type == "OUT" && item.Quantity < request.Quantity)
-                throw new RefusedException($"Insufficient stock. Available: {item.Quantity}, Requested: {request.Quantity}");
-
-            // Update inventory quantity
-            switch (request.Type)
+            var (id, repeated) = await _context.DoOnceAsync(request.RequestId, $"{request.Type} {request.Quantity} of item {request.InventoryItemId}", async () =>
             {
-                case "IN":
-                    if ((long)item.Quantity + request.Quantity > int.MaxValue)
-                        throw new RefusedException("Receipt exceeds the maximum stock quantity.");
-                    item.Quantity += request.Quantity;
-                    break;
-                case "OUT":
-                    item.Quantity -= request.Quantity;
-                    break;
-                case "ADJUSTMENT":
-                    item.Quantity = request.Quantity;
-                    break;
+                var item = await _context.InventoryItems.FindAsync(request.InventoryItemId);
+                if (item == null)
+                    throw new RefusedException("Inventory item not found.");
+
+                if (request.ExpectedStock is { } expected && item.Quantity != expected)
+                    throw new RefusedException($"The stock has changed to {item.Quantity} meanwhile, so nothing was saved.");
+
+                // Validate sufficient stock for OUT movements
+                if (request.Type == "OUT" && item.Quantity < request.Quantity)
+                    throw new RefusedException($"Insufficient stock. Available: {item.Quantity}, Requested: {request.Quantity}");
+
+                // Update inventory quantity
+                switch (request.Type)
+                {
+                    case "IN":
+                        AddStock(item, request.Quantity);
+                        break;
+                    case "OUT":
+                        item.Quantity -= request.Quantity;
+                        break;
+                    case "ADJUSTMENT":
+                        item.Quantity = request.Quantity;
+                        break;
+                }
+                return await SaveMovementAsync(item, request.Type, request.Quantity, request.Reason, request.MovementReasonCode);
+            });
+            return await AnswerAsync(id, repeated);
+        }
+
+        public async Task<StockMovementResponse?> ReverseMovementAsync(int id, ReverseStockMovementRequest request)
+        {
+            var movement = await _context.StockMovements.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+            if (movement == null)
+                return null;
+
+            // A transfer is saved as out and in at the same moment, and has left nothing to put back.
+            if (movement.Type != "OUT" || await _context.StockMovements.AnyAsync(m =>
+                    m.InventoryItemId == movement.InventoryItemId && m.Timestamp == movement.Timestamp && m.Type == "IN"))
+                throw new RefusedException("Only stock that was taken out can be put back.");
+
+            try
+            {
+                var (reversal, repeated) = await _context.DoOnceAsync(request.RequestId, $"undo of movement {id}", async () =>
+                {
+                    await RefuseSecondReversalAsync(id);
+                    var item = await _context.InventoryItems.FindAsync(movement.InventoryItemId);
+                    if (item == null)
+                        throw new RefusedException("Inventory item not found.");
+
+                    AddStock(item, movement.Quantity);
+                    return await SaveMovementAsync(item, "IN", movement.Quantity, $"Undone: movement {id}", null);
+                }, reverses: id);
+                return await AnswerAsync(reversal, repeated);
             }
+            catch (DbUpdateException)
+            {
+                await RefuseSecondReversalAsync(id); // Somebody else was faster.
+                throw;
+            }
+        }
 
+        private async Task RefuseSecondReversalAsync(int id)
+        {
+            if (await _context.RequestRecords.AnyAsync(r => r.ReversesId == id))
+                throw new RefusedException("This was already undone.", HttpStatusCode.Conflict);
+        }
+
+        private static void AddStock(InventoryItem item, int quantity)
+        {
+            if ((long)item.Quantity + quantity > int.MaxValue)
+                throw new RefusedException("Receipt exceeds the maximum stock quantity.");
+            item.Quantity += quantity;
+        }
+
+        private async Task<int> SaveMovementAsync(InventoryItem item, string type, int quantity, string? reason, string? code)
+        {
             item.UpdatedAt = DateTime.UtcNow;
-
             var movement = new StockMovement
             {
-                InventoryItemId = request.InventoryItemId,
-                Type = request.Type,
-                Quantity = request.Quantity,
-                Reason = request.Reason,
-                MovementReasonCode = request.MovementReasonCode,
+                InventoryItemId = item.Id,
+                Type = type,
+                Quantity = quantity,
+                Reason = reason,
+                MovementReasonCode = code,
                 Timestamp = DateTime.UtcNow
             };
-
             _context.StockMovements.Add(movement);
             await _context.SaveChangesAsync();
+            return movement.Id;
+        }
+
+        /// <summary>What was saved, now or by the first request with this number. Only the first one is news for the others.</summary>
+        private async Task<StockMovementResponse> AnswerAsync(int id, bool repeated)
+        {
+            var movement = await _context.StockMovements.Include(m => m.InventoryItem).SingleAsync(m => m.Id == id);
+            var item = movement.InventoryItem!;
 
             // A failed notification must not invite a second receipt after the stock has committed.
             try
             {
-                await _notificationService.NotifyStockMovementAsync(movement.Id, item.Name, movement.Type, movement.Quantity);
-                await _notificationService.NotifyInventoryChangedAsync(item.Id, "StockMovement");
-                if (item.Quantity <= item.ReorderLevel)
+                if (!repeated)
                 {
-                    await _notificationService.NotifyLowStockAsync(
-                        item.Id, item.Name, item.SKU, item.Quantity, item.ReorderLevel);
+                    await _notificationService.NotifyStockMovementAsync(movement.Id, item.Name, movement.Type, movement.Quantity);
+                    await _notificationService.NotifyInventoryChangedAsync(item.Id, "StockMovement");
+                    if (item.Quantity <= item.ReorderLevel)
+                    {
+                        await _notificationService.NotifyLowStockAsync(
+                            item.Id, item.Name, item.SKU, item.Quantity, item.ReorderLevel);
+                    }
                 }
             }
             catch (Exception ex)

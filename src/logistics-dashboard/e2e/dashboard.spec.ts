@@ -111,10 +111,11 @@ test.describe('Dashboard Page', () => {
     const stack = page.getByRole('button', { name: /^First Aid Kit/ });
     await pull(page, /^First Aid Kit/, 60);
     await expect(page.getByText(/^Took \d+\./)).toBeVisible();
-    let sent = 0;
-    await page.route('**/api/stockmovement', async (route) => {
+    const numbers: string[] = [];
+    await page.route('**/api/stockmovement/*/reverse', async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
-      sent += 1;
+      numbers.push(route.request().postDataJSON().requestId);
+      if (numbers.length > 1) return route.continue();
       await route.fetch(); // The server does it,
       await route.abort(); // and nobody hears of it.
     });
@@ -123,7 +124,54 @@ test.describe('Dashboard Page', () => {
     await expect(stack).toHaveAccessibleName(/: 7 in stock/);
     await page.reload();
     await expect(stack).toHaveAccessibleName(/: 7 in stock/, { timeout: 15_000 });
-    expect(sent).toBe(1);
+    expect(numbers).toHaveLength(2);
+    expect(numbers[0]).toBe(numbers[1]);
+  });
+
+  test('two tabs that take from the same stack never undo for each other', async ({ page, context }) => {
+    const NAME = /^Hard Hat/;
+    const stock = async (tab: Page) => Number(/: (\d+) in stock/.exec((await tab.getByRole('button', { name: NAME }).getAttribute('aria-label'))!)![1]);
+    const other = await context.newPage();
+    await played(other);
+    await other.goto('/');
+    await expect(other.getByRole('button', { name: NAME })).toBeAttached({ timeout: 15_000 });
+    const before = await stock(page);
+
+    // The first request of this tab never arrives. Before it is sent again, the other tab takes the same number.
+    let broken = false;
+    await page.route('**/api/stockmovement', async (route) => {
+      if (route.request().method() !== 'POST' || broken) return route.continue();
+      broken = true;
+      await pull(other, NAME, 40);
+      await expect(other.getByText(/^Took \d+\./)).toBeVisible();
+      await route.abort();
+    });
+    await pull(page, NAME, 40);
+    await expect(page.getByRole('alert')).toContainText('so nothing was saved');
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    const left = await stock(other);
+    expect(left).toBeLessThan(before);
+    await expect.poll(() => stock(page)).toBe(left);
+    await other.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => stock(other)).toBe(before);
+    await other.reload();
+    await expect.poll(() => stock(other).catch(() => 0), { timeout: 15_000 }).toBe(before);
+    await other.close();
+  });
+
+  test('the card hides no stack in a low window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    for (const name of [/^Copper Wire/, /^First Aid/, /^Wooden Pallet/, /^M8 Hex Nut/]) {
+      await page.getByRole('button', { name }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('region', { name: 'Chosen product' })).toBeVisible();
+      const hidden = await page.evaluate(() => {
+        const card = document.querySelector('[aria-label="Chosen product"]')!.getBoundingClientRect();
+        return [...document.querySelectorAll('[data-stack] svg[class*="goods"]')].map((e) => e.getBoundingClientRect())
+          .filter((g) => g.left < card.right - 3 && g.right > card.left + 3 && g.top < card.bottom && g.bottom - card.bottom < 24).length;
+      });
+      expect(hidden, String(name)).toBe(0);
+    }
   });
 
   test('pulls a stack up to order, and cancels the order', async ({ page }) => {
@@ -204,6 +252,18 @@ test.describe('The floor under a finger', () => {
   test('a thumb that goes sideways moves the floor and saves nothing', async ({ page }) => {
     await finger(page, await onStack(page), -140, 8);
     expect((await scrolled(page)).floor).toBeGreaterThan(80);
+    expect(saves).toEqual([]);
+  });
+
+  test('plays again from the first stack on, also when the floor was moved far away', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { document.querySelector('[class*="scroller"]')!.scrollLeft = 860; });
+    await page.getByRole('button', { name: 'Play again' }).tap();
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    expect((await scrolled(page)).floor).toBe(0);
+    await expect(page.locator('[data-crane]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Skip' }).tap();
+    await expect(page.getByRole('heading', { name: /running low/ })).toBeVisible();
     expect(saves).toEqual([]);
   });
 

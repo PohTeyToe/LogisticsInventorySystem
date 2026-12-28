@@ -6,7 +6,7 @@ import type { StockMovement } from '../../../types'
 import guest from '../../../sample/guest.json'
 import { beginning, provenChanges, storyOf } from '../past'
 import { BEGINS } from '../plan'
-import { COPY, ORDERS, choose, crane, inStock, onFloor, ordered, part, pause, press, show } from './onTheFloor'
+import { COPY, ORDERS, choose, crane, inStock, onFloor, ordered, part, pause, press, queries, show } from './onTheFloor'
 
 const DAY = 86_400_000
 const moved = (id: number, day: number, itemSku: string, type: StockMovement['type'], quantity: number) => ({ id, itemSku, itemName: itemSku, type, quantity, reason: '', movementReasonCode: null, timestamp: new Date(day * DAY).toISOString() }) as StockMovement
@@ -65,13 +65,15 @@ describe('The story', () => {
 describe('Opening the dashboard', () => {
   const GASKET = 'Neoprene Gasket Sheet'
   const line = () => document.querySelector('[data-past]')?.textContent ?? ''
+  /** By hand: a search by role takes seconds here, and the run goes on meanwhile. */
+  const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[data-past] button')].find((e) => e.textContent === name)!
   const writes: string[] = []
   const open = () => {
     sessionStorage.removeItem('logistics-floor-played')
     writes.length = 0
     client.defaults.adapter = (config) => { if (config.method !== 'get') writes.push(config.url!); return sampleAdapter(config) }
     show()
-    return waitFor(() => expect(line()).toBe('Skip'))
+    return waitFor(() => expect(line()).toBe('PauseSkip'))
   }
   const low = () => document.querySelectorAll('[data-low]').length
   const says = () => document.querySelector('#floor-title')!.textContent
@@ -101,9 +103,9 @@ describe('Opening the dashboard', () => {
     show(true)
     await waitFor(() => expect(line()).toBe('Play again'))
     expect(onFloor(GASKET)).toBe('2')
-    fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
+    fireEvent.click(button('Play again'))
     expect(onFloor(GASKET)).toBe('7')
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    fireEvent.click(button('Skip'))
     expect(onFloor(GASKET)).toBe('2')
   })
 
@@ -158,7 +160,7 @@ describe('Opening the dashboard', () => {
     await open()
     fireEvent.keyDown(document.body, { key: 'a' })
     expect([line(), onFloor(GASKET)]).toEqual(['Play again', '2'])
-    fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
+    fireEvent.click(button('Play again'))
     expect(onFloor(GASKET)).toBe('7')
     act(() => part(GASKET).focus())
     expect([line(), onFloor(GASKET)]).toEqual(['Play again', '2'])
@@ -166,6 +168,41 @@ describe('Opening the dashboard', () => {
     expect(crane()).toBeNull() // Nothing of it goes on.
     await choose(GASKET)
     expect(inStock()).toBe('2')
+  })
+
+  it('stands still while it is paused, after what was moving has come to its end', async () => {
+    await open()
+    fireEvent.click(button('Pause'))
+    await act(() => pause(3_500))
+    expect(told()).toBe('')
+    expect(onFloor(GASKET)).toBe('7')
+    fireEvent.click(button('Go on'))
+    await waitFor(() => expect(told()).toBe('40 arrive.'))
+    fireEvent.click(button('Skip'))
+    expect(onFloor(GASKET)).toBe('2')
+  })
+
+  it('has no part in a real delivery: nobody can play it meanwhile, and leaving it shows what is in stock', async () => {
+    show()
+    await choose(GASKET)
+    await press(/^Order 18 to reach 20$/)
+    await press(/^Bring it in$/)
+    await waitFor(() => expect(crane()).toBeInTheDocument())
+    const again = button('Play again')
+    expect(again).toBeDisabled()
+    fireEvent.click(again)
+    expect(line()).toBe('Play again')
+    await waitFor(() => expect(onFloor(GASKET)).toBe('20'))
+    await waitFor(() => expect(button('Play again')).toBeEnabled())
+    // Another tab brings something while it plays.
+    fireEvent.click(button('Play again'))
+    expect(line()).toBe('PauseSkip')
+    const relay = JSON.parse(localStorage.getItem(COPY)!).items.find((i: { sku: string }) => i.sku === 'RLY-SSR-005')
+    await sampleAdapter({ method: 'post', url: '/api/stockmovement', data: JSON.stringify({ inventoryItemId: relay.id, type: 'IN', quantity: 6 }) } as never)
+    await act(() => queries.invalidateQueries())
+    await act(() => pause(400))
+    fireEvent.click(button('Skip'))
+    expect(onFloor('Solid State Relay')).toBe('9')
   })
 
   it('shows today to someone who wants less motion', async () => {

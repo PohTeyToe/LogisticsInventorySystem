@@ -116,6 +116,8 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
   const place = useRef({ x, width, line, floor, roof, selected });
   useLayoutEffect(() => { place.current = { x, width, line, floor, roof, selected }; });
   const shownNow = useRef(item.quantity);
+  const latest = useRef(item.quantity);
+  useLayoutEffect(() => { latest.current = item.quantity; });
   const show = useCallback((quantity: number) => {
     shownNow.current = quantity;
     setShown(quantity);
@@ -142,18 +144,25 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     const gauge = measure(sku, to, reorderLevel, w, l);
     const seen = Math.min(to, Math.max(1, Math.floor((f - r - 40) / gauge.perUnit)));
     const low = Math.max(0, Math.min(from, seen - 2 * Math.max(1, Math.round(gauge.units))));
-    callOff.current = craneRef.current!.deliver({ x: left, y: f - seen * gauge.perUnit, width: w, roof: r, ...drawLoad(sku, low, seen, gauge, w, id) }, first, onLand, () => { callOff.current = null; onGone(); });
+    return craneRef.current!.deliver({ x: left, y: f - seen * gauge.perUnit, width: w, roof: r, ...drawLoad(sku, low, seen, gauge, w, id) }, first, onLand, onGone);
   }, [id, sku, reorderLevel, craneRef]);
 
-  // What was there once is only drawn. The real count stays beside it, and every hand and every save goes by that one.
+  // What was there once is only drawn, with a crane and timers of its own. The real count stays beside it, and every hand and
+  // every save goes by that one. Leaving the run always ends on what is in stock now.
+  const pastOff = useRef<(() => void) | null>(null);
   const [past, setPast] = useState<number>();
   const pastNow = useRef<number>(undefined);
   useLayoutEffect(() => {
     const all = players.current;
     const draw = (quantity: number | undefined) => { pastNow.current = quantity; setPast(quantity); };
     all.set(id, {
-      show: (quantity) => { if (quantity === undefined) { callOff.current?.(); callOff.current = null; } draw(quantity); },
-      crane: (quantity) => lower(pastNow.current ?? shownNow.current, quantity, () => draw(quantity), () => {}),
+      show: (quantity) => {
+        pastOff.current?.();
+        pastOff.current = null;
+        draw(quantity);
+        if (quantity === undefined && !callOff.current && shownNow.current !== latest.current) show(latest.current);
+      },
+      crane: (quantity) => { pastOff.current = lower(pastNow.current ?? shownNow.current, quantity, () => draw(quantity), () => { pastOff.current = null; }); },
       take: (quantity) => {
         const from = pastNow.current ?? shownNow.current;
         const { x: left, width: w, line: l, floor: f } = place.current;
@@ -169,16 +178,14 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
           if (i + 1 < bundles) timer = window.setTimeout(() => go(i + 1), BUNDLE_MS);
         };
         let timer = 0;
-        callOff.current = () => clearTimeout(timer);
+        pastOff.current = () => clearTimeout(timer);
         go(0);
         return (bundles - 1) * BUNDLE_MS + SINK_MS;
       },
     });
     return () => { all.delete(id); };
-  }, [id, sku, reorderLevel, players, belt, lower]);
+  }, [id, sku, reorderLevel, players, belt, lower, show]);
   const [again, setAgain] = useState(0);
-  const latest = useRef(item.quantity);
-  useLayoutEffect(() => { latest.current = item.quantity; });
   useLayoutEffect(() => { // Before the page says anywhere that the goods are there.
     const from = shownNow.current;
     const to = item.quantity;
@@ -222,7 +229,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     if (to < from || wantsStillness() || pastNow.current !== undefined || !craneRef.current) { show(to); return; }
     setLanding({ units: to - from, down: false });
     actsRef.current.onAir?.(id, from);
-    lower(from, to, () => { show(to); actsRef.current.onAir?.(id, undefined); setLanding((now) => now && { ...now, down: true }); }, () => setLanding(undefined));
+    callOff.current = lower(from, to, () => { show(to); actsRef.current.onAir?.(id, undefined); setLanding((now) => now && { ...now, down: true }); }, () => { callOff.current = null; setLanding(undefined); });
     return arriveNow;
   }, [id, sku, item.quantity, again, reorderLevel, craneRef, belt, actsRef, show, arriveNow, lower]);
   // What the hand left there and what the page knows must end up the same, also when nothing was saved.

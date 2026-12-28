@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Search } from 'lucide-react';
 import { useDashboardMovements, useDashboardOrders } from '../../hooks/queries/useDashboardQueries';
-import { purchaseOrderKeys, refreshOrders, useCreatePurchaseOrder, useUpdatePurchaseOrderStatus } from '../../hooks/queries/usePurchaseOrderQueries';
+import { refreshOrders, useCreatePurchaseOrder, useUpdatePurchaseOrderStatus } from '../../hooks/queries/usePurchaseOrderQueries';
 import { suppliersQuery } from '../../hooks/queries/useSupplierQueries';
 import { invalidateStock } from '../../hooks/queries/stockWrites';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -11,12 +11,13 @@ import { getRefreshInterval } from '../../hooks/useSettings';
 import type { InventoryItem, PurchaseOrder } from '../../types';
 import { useReportState } from '../../utils/reportState';
 import { wholeProblem } from '../../utils/numbers';
+import { describeWriteError } from '../../utils/writeError';
 import RestList from './RestList';
 import Scene, { type Stage } from './Scene';
 import StackCard from './StackCard';
-import { isOpen, likelySupplier, openOrdersFor, unitsOf, unitsOnOrder } from './orders';
+import { UNCONFIRMED, isOpen, likelySupplier, openOrdersFor, unitsOf, unitsOnOrder } from './orders';
 import { MOST_STACKS, TITLE, lowestFirst, standsOnFloor, toSceneItem, type SceneItem } from './plan';
-import { bringOrder, cancelOrder, newest, placeOrder } from './server';
+import { bringOrder, cancelOrder } from './server';
 import { isLow } from './stack';
 import { useChanges, type Change } from './useChanges';
 import { useFloorStock } from './useFloorStock';
@@ -38,7 +39,7 @@ const inWords = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', '
 
 /** The first screen: the stock on one floor, with the yellow up to the reorder level. */
 export default function Floor() {
-  const { query, items, countNow, change, comesBack } = useFloorStock(getRefreshInterval() * 1000);
+  const { query, items, countNow, take, putBack, comesBack } = useFloorStock(getRefreshInterval() * 1000);
   const { changes: made, failures, receiving, arrived, add, undo, update, forget, seen, isOwn, own, receive, settle } = useChanges();
   const { data: orders } = useDashboardOrders();
   const { data: movements } = useDashboardMovements();
@@ -153,26 +154,21 @@ export default function Floor() {
     const order = await sent;
     const problem = order ? await cancelOrder(order.id, moveOrder) : '';
     if (problem) refreshOrders(queryClient);
-    return { problem: problem && `${item.name}: ${problem}`, lost: true }; // The card goes on with the order, if it is still there.
-  };
-  const putBack = async (item: InventoryItem, units: number, movement: number | undefined) => {
-    const { problem, lost } = await change(item, units, `Undone: movement ${movement}`); // By its number, so that this one can be told from any other.
-    return { lost, problem: problem && `${item.name}: ${problem}` };
+    return problem && `${item.name}: ${problem}`;
   };
   const order = (item: InventoryItem, units: number, pulled = false) => {
     if (wholeProblem(units, 1) || placing.current.has(item.id)) return;
     placing.current.add(item.id);
-    const after = newest(queryClient, purchaseOrderKeys.lists());
     const send = async () => {
       const suppliers = await queryClient.ensureQueryData(suppliersQuery).catch(() => []);
       const supplier = chosenSupplier[item.id] || likelySupplier(item, orders ?? [], items ?? [], suppliers)?.id;
       if (!supplier) return undefined;
-      return placeOrder(() => createOrder({ supplierId: supplier, items: [{ inventoryItemId: item.id, quantity: units, unitPrice: item.unitPrice }] }), after, item.sku, units);
+      return createOrder({ supplierId: supplier, items: [{ inventoryItemId: item.id, quantity: units, unitPrice: item.unitPrice }] });
     };
     const sent = send();
     const key = add({
       itemId: item.id, ordering: units, pulled, doing: `Ordering ${units.toLocaleString()}.`, done: `Ordered ${units.toLocaleString()}.`, undoing: 'Cancelling the order.',
-      saved: sent.then(() => '', (e: Error) => `${units.toLocaleString()} ${item.name}: ${e.message}`),
+      saved: sent.then(() => '', (e) => `${units.toLocaleString()} ${item.name}: ${describeWriteError(e, 'Not ordered.', UNCONFIRMED)}`),
       back: () => cancel(item, sent),
     });
     void sent.then((made) => {
@@ -190,10 +186,14 @@ export default function Floor() {
     try { sessionStorage.setItem(PULLED_KEY, 'yes'); } catch { /* Then it is said again after a reload. */ }
     if (by > 0) { order(item, by, true); return true; }
     const what = (-by).toLocaleString();
-    const taking = change(item, by, 'Taken from the stack');
+    const taking = take(item, -by);
     add({
       itemId: id, doing: `Taking ${what}.`, done: `Took ${what}.`, undoing: `Putting ${what} back.`,
-      saved: taking.then(({ problem }) => problem && `${item.name}: ${problem}`), back: () => taking.then(({ id: movement }) => putBack(item, -by, movement)),
+      saved: taking.then(({ problem }) => problem && `${item.name}: ${problem}`), back: async () => {
+        const { id: movement } = await taking;
+        const { problem } = await putBack(item, -by, movement!); // Only what was saved can be undone.
+        return problem && `${item.name}: ${problem}`;
+      },
     });
     return true;
   };
@@ -281,9 +281,11 @@ export default function Floor() {
         )}
         {all.length > 0 && matching.length === 0 && <p>Nothing here has that name. <button type="button" className={styles.retry} onClick={() => setFilters(EVERYTHING)}>Show all products</button></p>}
         {all.length > 0 && !stacked && <p className={styles.what}>Every stack is a product.</p>}
-        {past.known && (
+        {(past.known || past.playing) && (
           <p className={styles.past} data-past>
-            <button type="button" onClick={past.playing ? past.stop : () => { setPicked(undefined); past.play(); }} disabled={locked.size > 0}>{past.playing ? 'Skip' : 'Play again'}</button>
+            {past.playing && <button type="button" onClick={past.pause}>{past.paused ? 'Go on' : 'Pause'}</button>}
+            {/* Not while something real is on its way. */}
+            <button type="button" onClick={past.playing ? past.stop : () => { setPicked(undefined); past.play(); }} disabled={!past.playing && (locked.size > 0 || inAir.size > 0)}>{past.playing ? 'Skip' : 'Play again'}</button>
           </p>
         )}
       </div>

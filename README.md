@@ -13,7 +13,7 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 
 Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering, and the lowest ones stand first. When the dashboard opens, it first tells why: the last delivery and the last goods out of the lowest stacks, one after the other, from the recorded stock movements. That is only a picture, so nothing is saved, and the first touch or key ends it.
 
-Pull a stack up, and that many are ordered: their outline stays on it until the delivery comes, and a crane sets it down. Pull it down to use some, and the boxes fall on the belt and ride out, which is a stock movement. Both can be undone. A pull counts only for the number it was made at: if somebody else changes the stock meanwhile, nothing is saved. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
+Pull a stack up, and that many are ordered: their outline stays on it until the delivery comes, and a crane sets it down. Pull it down to use some, and the boxes fall on the belt and ride out, which is a stock movement. Both can be undone. Stock is only taken at the number that was on the screen: the page sends it along, and the API refuses when the stock is another one by now. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
 
 | | |
 |-|-|
@@ -96,7 +96,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 10.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
-| Testing | xUnit (271 cases), Vitest + RTL (558 tests), Playwright E2E |
+| Testing | xUnit (281 cases), Vitest + RTL (558 tests), Playwright E2E |
 | CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 
@@ -164,7 +164,7 @@ All endpoints except sign-in and the health check need a token from `/api/Auth`,
 | Warehouses | `/api/Warehouse` | CRUD, utilization metrics |
 | Suppliers | `/api/Supplier` | CRUD, performance metrics |
 | Purchase Orders | `/api/PurchaseOrder` | CRUD, status workflow |
-| Stock Movements | `/api/StockMovement` | Create, query history, transfers |
+| Stock Movements | `/api/StockMovement` | Create, query history, transfers, undo once |
 | Reports | `/api/Report` | Valuation and low stock |
 | Audit Log | `/api/AuditLog` | Query entity change history |
 | Import | `/api/Import` | CSV bulk import with validation |
@@ -179,6 +179,8 @@ An upload holds at most 1 MB and 2,000 rows, for reservations too. The public de
 Preview and import reject uneven rows and repeated mapped columns. For duplicate SKUs in one file, the first valid row takes precedence and later duplicates are reported. The comparison ignores case and trailing spaces, there and with the items you already have.
 
 **Warehouse transfers**
+
+`POST /api/StockMovement`, `POST /api/PurchaseOrder` and `PUT /api/PurchaseOrder/{id}/status` accept a `requestId`, a number that the client makes up for each write. It is saved in the same transaction. The same number again returns what came of the first one and does nothing, so a client that got no answer can send the request again. `POST /api/StockMovement/{id}/reverse` puts back what a movement has taken out, and a unique index allows that once. `expectedStock` on a movement refuses it when the stock has changed.
 
 `POST /api/StockMovement/transfer` moves the whole quantity of one SKU. Set `quantity` to the current stock at the source warehouse. A partial transfer returns HTTP 400 and leaves the item and movement history unchanged.
 
@@ -213,7 +215,7 @@ LogisticsInventorySystem/
 │   │       ├── api/               # Axios client with interceptors
 │   │       └── styles/            # CSS variables and theme system
 │   └── LogisticsUI/               # Blazor Server frontend (legacy)
-├── tests/LogisticsAPI.Tests/      # 271 xUnit cases (114 [Fact] + 34 [Theory])
+├── tests/LogisticsAPI.Tests/      # 281 xUnit cases (124 [Fact] + 34 [Theory])
 ├── design-proposals/              # UI design direction mockups
 ├── docker-compose.yml             # SQL Server + API + Frontend
 ├── Makefile                       # Dev automation commands

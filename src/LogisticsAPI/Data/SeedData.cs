@@ -1,3 +1,5 @@
+using System.Data.Common;
+using System.Text.RegularExpressions;
 using LogisticsAPI.Models;
 using LogisticsAPI.Services;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +11,7 @@ namespace LogisticsAPI.Data
         public static async Task InitializeAsync(ApplicationDbContext context)
         {
             await context.Database.EnsureCreatedAsync();
+            await AddRequestRecordsAsync(context);
 
             // Skip if data already exists
             if (await context.Categories.IgnoreQueryFilters().AnyAsync())
@@ -25,6 +28,21 @@ namespace LogisticsAPI.Data
             await context.SaveChangesAsync();
 
             await AddSampleDataAsync(context, tenant.Id);
+        }
+
+        /// <summary>A database from before the numbered requests has no table for them, and EnsureCreated adds none.</summary>
+        public static async Task AddRequestRecordsAsync(ApplicationDbContext context)
+        {
+            if (!context.Database.IsRelational()) return;
+            try
+            {
+                await context.RequestRecords.IgnoreQueryFilters().AnyAsync();
+                return;
+            }
+            catch (DbException) { /* No such table. */ }
+            var statements = Regex.Split(context.Database.GenerateCreateScript(), @"^GO\s*$|;\s*$", RegexOptions.Multiline);
+            foreach (var statement in statements.Where(s => s.Contains(nameof(context.RequestRecords))))
+                await context.Database.ExecuteSqlRawAsync(statement);
         }
 
         /// <summary>
