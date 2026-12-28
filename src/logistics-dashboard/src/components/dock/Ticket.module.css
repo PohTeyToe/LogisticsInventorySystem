@@ -1,0 +1,125 @@
+.ticket {
+  position: fixed;
+  inset: 4svh 0 auto;
+  width: min(1100px, 94vw);
+  max-width: none;
+  max-height: 37svh;
+  margin-inline: auto;
+  border: 3px solid var(--dock-ink);
+  border-radius: 12px;
+  background: var(--dock-snow);
+  box-shadow: 0 5px 0 var(--dock-ink);
+  color: var(--dock-ink);
+  font:
+    570 clamp(14px, 1.2vw, 18px)/1.25 Dock,
+    sans-serif;
+  overscroll-behavior: contain;
+}
+.ticket::backdrop {
+  background: transparent;
+}
+.ticket header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  color: var(--dock-snow);
+  background: var(--dock-ink);
+}
+.ticket h2 {
+  font-weight: 800;
+  line-height: 1.08;
+  font-size: 1.85em;
+}
+.ticket header p {
+  font-size: 0.89em;
+  color: var(--dock-ice);
+}
+.ticket button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 2px solid var(--dock-ink);
+  padding: 8px 15px;
+  min-height: 40px;
+  cursor: pointer;
+  font:
+    740 1em Dock,
+    sans-serif;
+  color: var(--dock-snow);
+  background: var(--dock-berry);
+}
+.ticket header button {
+  padding: 8px;
+  background: transparent;
+}
+.ticket :focus-visible {
+  outline: 3px solid var(--dock-blue);
+  outline-offset: 1px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 28px;
+  padding: 20px 24px 24px;
+  overflow-wrap: anywhere;
+}
+.columns h3 {
+  font-size: 1.2em;
+  font-weight: 760;
+  margin-bottom: 8px;
+}
+.columns p {
+  margin: 3px 0 10px;
+}
+.columns ol {
+  list-style: none;
+}
+.columns time {
+  color: var(--dock-steel);
+  margin-right: 8px;
+}
+.chart {
+  width: 100%;
+  display: block;
+  stroke: var(--dock-sea);
+  stroke-width: 3;
+  fill: none;
+  stroke-linejoin: round;
+}
+.chart circle {
+  fill: var(--dock-snow);
+}
+.chart .cut {
+  stroke: var(--dock-berry);
+  stroke-dasharray: 6 5;
+  stroke-width: 2;
+}
+.dates {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9em;
+}
+@media (max-width: 850px) {
+  .ticket {
+    max-height: 65svh;
+    top: 3svh;
+  }
+  .ticket header {
+    padding: 10px 14px;
+  }
+  .columns {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+  .columns h3 {
+    margin-bottom: 4px;
+  }
+  .chart {
+    max-height: 86px;
+  }
+}

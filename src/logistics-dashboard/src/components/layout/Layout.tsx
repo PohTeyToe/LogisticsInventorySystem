@@ -55,6 +55,7 @@ export default function Layout() {
   useEffect(() => sessionStorage.removeItem(NEW_COPY_KEY), []);
 
   const offer: LayoutOffer = {
+    navigation: pathname === '/' && !mobileNavOpen ? <Sidebar /> : null,
     onSearchClick: open,
     onMenuClick: () => setMobileNavOpen(true),
     connection: status,
@@ -64,13 +65,14 @@ export default function Layout() {
   return (
     <div className={`${styles.layout} ${user?.guest ? styles.withNote : ''}`}>
       <a href="#main-content" className={styles.skipNav}>Skip to content</a>
-      {user?.guest && <Notes replacesCopy={replacesCopy} />}
-      <Sidebar
+      {user?.guest && pathname !== '/' && <Notes replacesCopy={replacesCopy} />}
+      <Sidebar drawerOnly={pathname === '/'}
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
       />
       <div className={styles.mainArea} id="main-content" tabIndex={-1}>
         <Outlet context={offer} />
+        {user?.guest && pathname === '/' && <Notes replacesCopy={replacesCopy} />}
         <CommandPalette open={isOpen} onClose={close} />
         <KeyboardShortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       </div>

@@ -17,6 +17,7 @@ interface Copy {
   version: number;
   startedAt: number;
   nextId: number;
+  nextOrderId?: number;
   items: Item[];
   categories: Pick<Category, 'id' | 'name' | 'description'>[];
   warehouses: Omit<Warehouse, 'itemCount' | 'utilizationPercentage'>[];
@@ -277,9 +278,10 @@ function createOrder(copy: Copy, body: Body, emit: Emit) {
   if (!byId(copy.suppliers, supplierId)) refuse('Supplier not found.');
   items.forEach((line) => { if (!byId(copy.items, line.inventoryItemId)) refuse(`Inventory item with ID ${line.inventoryItemId} not found.`); });
   const order: Order = {
-    id: Math.max(0, ...copy.orders.map((o) => o.id)) + 1, supplierId, orderDate: stamp(), status: 'Pending', totalAmount: cents(sum(items, (l) => l.quantity * l.unitPrice)),
+    id: copy.nextOrderId ?? Math.max(0, ...copy.orders.map((o) => o.id)) + 1, supplierId, orderDate: stamp(), status: 'Pending', totalAmount: cents(sum(items, (l) => l.quantity * l.unitPrice)),
     items: items.map((line) => ({ id: copy.nextId++, itemId: line.inventoryItemId, quantity: line.quantity, unitPrice: line.unitPrice })),
   };
+  copy.nextOrderId = order.id + 1;
   copy.orders.push(order);
   emit('PurchaseOrderUpdated');
   return orderView(copy, order);
@@ -387,7 +389,7 @@ function answer(copy: Copy, method: string, url: string, params: Body, body: Bod
     }
 
     case 'purchaseorder': {
-      if (method === 'post') return once(copy, body, `order from supplier ${body.supplierId}`, (id) => orderView(copy, byId(copy.orders, id)!), () => createOrder(copy, body, emit));
+      if (method === 'post') return once(copy, body, `order from supplier ${body.supplierId}, lines ${JSON.stringify(body.items)}`, (id) => orderView(copy, byId(copy.orders, id) ?? refuse('This order was already placed and has since been deleted.')), () => createOrder(copy, body, emit));
       if (!key) return byDate(copy.orders, (o) => o.orderDate).filter((o) => !params.status || o.status === params.status).map((o) => orderView(copy, o));
       const order = find(copy.orders);
       if (method === 'delete') return order.status === 'Delivered' ? refuse('Cannot delete a delivered order.') : remove(copy.orders, order);

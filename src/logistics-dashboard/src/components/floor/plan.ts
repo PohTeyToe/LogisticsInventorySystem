@@ -9,21 +9,14 @@ export interface SceneItem {
   reorderLevel: number;
   /** Units in orders that have not arrived. */
   incoming: number;
-  /** Those of them that the visitor has ordered here. They stand on the stack as an outline until they arrive. */
-  ordered: number;
   warehouse: string;
   category: string;
 }
 
-export const toSceneItem = (item: InventoryItem, onOrder: Map<string, number>, ordered = 0): SceneItem => ({
+export const toSceneItem = (item: InventoryItem, onOrder: Map<string, number>): SceneItem => ({
   id: item.id, sku: item.sku, name: item.name, quantity: item.quantity, reorderLevel: item.reorderLevel,
-  incoming: onOrder.get(item.sku) ?? 0, ordered, warehouse: item.warehouseName ?? '', category: item.categoryName ?? '',
+  incoming: onOrder.get(item.sku) ?? 0, warehouse: item.warehouseName ?? '', category: item.categoryName ?? '',
 });
-
-/** What the heading on the left takes. */
-export const TITLE = { share: 0.44, height: 262, words: 0.39 };
-/** What stood on a new floor when the story begins that the dashboard tells first. The waiting screen starts there, so that no number jumps. A test holds it to the records. */
-export const BEGINS: Record<string, number> = { 'RBR-GSK-033': 7, 'RLY-SSR-005': 7 };
 
 export interface FloorGroup {
   name: string;

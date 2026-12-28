@@ -1,0 +1,641 @@
+import { layers } from './layers'
+import { layout, type Layout, type Place, type Rect } from './layout'
+import { dockside } from './dockside'
+import { motion, wave } from './motion'
+import { dayName, past } from './past'
+import { answer, clamp, ramp, reel, type Caption, type Shot } from './story'
+import { manifest, project, purchase, type Good, type Stock, type Change, type Load } from './stock'
+
+export interface Feed {
+  stock: Stock
+  change: (change: Change) => void
+  details: (sku: string) => void
+  menu?: () => void
+  undo?: () => void
+  inspecting?: boolean
+  hold?: (yes: boolean) => void
+  sample?: boolean
+  pending?: boolean
+  problem?: string
+  retry?: () => void
+}
+interface Hand {
+  pointer: number
+  id: string
+  x: number
+  y: number
+  by: number
+  item?: Good
+  load?: Load
+  change?: Change
+}
+
+/** Native controls sit exactly over their drawings. The animation clock and pointer capture stay
+ * here, independently of React renders and network responses. Only release can submit a drag. */
+export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLElement, initial: Feed) {
+  const art = layers(picture)
+  const paint = dockside(art),
+    move = motion(art)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const targets = new Map<string, HTMLButtonElement>()
+  const bounds = new Map<string, string>()
+  const abort = new AbortController()
+  const { signal } = abort
+  let feed = initial
+  let stock = feed.stock
+  let m = manifest(stock),
+    history = past(stock),
+    play = reel(m, history)
+  let l: Layout,
+    hand: Hand | undefined,
+    hover = '',
+    picked = '',
+    message = '',
+    loadIndex = 0,
+    page = 0
+  let offset = 0,
+    position = 1,
+    time = 0,
+    screenTime = 0,
+    rest = 0,
+    frame = 0,
+    previous: number | undefined
+  let paused = reduced.matches,
+    still = 0
+  let places = new Map<string, Place>()
+  let flight: { sku: string; from: Place; start: number } | undefined
+  let lastLayout = '',
+    lastText = '',
+    lastPaint = ''
+  const frozen = () => paused || reduced.matches || feed.inspecting
+  const load = () => m.loads[loadIndex] ?? m.loads[0]
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+    previous = undefined
+  }
+  function request() {
+    if (!frame && !document.hidden && !frozen()) frame = requestAnimationFrame(tick)
+  }
+  function tick(ms: number) {
+    frame = 0
+    if (document.hidden || frozen()) return
+    const dt = previous === undefined ? 0 : Math.min(0.1, (ms - previous) / 1000)
+    previous = ms
+    time += dt
+    if (!hand && rest > 0) {
+      rest = Math.max(0, rest - dt)
+      if (rest === 0) {
+        position = 1
+        picked = ''
+        message = ''
+        loadIndex = 0
+        screenTime = 0
+      }
+    }
+    if (!hand && !rest) screenTime += dt
+    draw(true)
+    request()
+  }
+  function takeOver() {
+    rest = 5
+    position = 1
+    message = ''
+    picked = ''
+    flight = undefined
+  }
+  function button(id: string, text: string, rect: Rect, slider?: [number, number, string]) {
+    let el = targets.get(id)
+    if (!el) {
+      el = document.createElement('button')
+      el.type = 'button'
+      el.dataset.id = id
+      el.addEventListener('click', (e) => {
+        if (e.detail === 0) activate(id)
+      })
+      el.addEventListener('keydown', key)
+      buttons.append(el)
+      targets.set(id, el)
+    }
+    const area = [rect.x, rect.y, rect.w, rect.h].join()
+    if (bounds.get(id) !== area) {
+      bounds.set(id, area)
+      el.style.left = rect.x + 'px'
+      el.style.top = rect.y + 'px'
+      el.style.width = rect.w + 'px'
+      el.style.height = rect.h + 'px'
+    }
+    if (el.ariaLabel !== text) el.ariaLabel = text
+    if (slider && el.ariaValueText !== slider[2]) {
+      el.role = 'slider'
+      el.ariaValueMin = '0'
+      el.ariaValueMax = String(slider[1])
+      el.ariaValueNow = String(slider[0])
+      el.ariaValueText = slider[2]
+      el.ariaOrientation = id === 'time' ? 'horizontal' : 'vertical'
+    }
+    if (el.hidden) el.hidden = false
+    visible.add(id)
+    return el
+  }
+  const visible = new Set<string>()
+  const tileRect = (p: Place) =>
+    p.belt
+      ? { x: p.x - p.w / 2, y: l.lineY + 15 * l.u, w: p.w, h: l.rise + l.lip - 15 * l.u }
+      : { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h }
+  function arrange(
+    shown: ReturnType<typeof manifest>,
+    counts: Map<string, number | null> | undefined,
+    pages: number,
+    pos: number,
+    bar: number,
+    side: number,
+  ) {
+    visible.clear()
+    const { u, W, H, trackL, trackY, trackR, send, phone, craneX, loadY, load: s } = l
+    const area = (x: number, y: number, w: number, h: number) => ({ x: x - w / 2, y: y - h / 2, w, h })
+    button('menu', 'Open menu', area(W - trackL / 2, trackY, trackL, 76 * u)).disabled = !feed.menu
+    button(
+      'play',
+      reduced.matches ? 'Next still round' : paused ? 'Play rounds' : 'Pause rounds',
+      area(trackL / 2, trackY, trackL, 76 * u),
+    )
+    button(
+      'send',
+      m.missing.length ? 'Send order for ' + m.missing.length + ' products' : 'All covered',
+      send,
+    ).disabled = !m.missing.length
+    if (feed.undo)
+      button(
+        'undo',
+        'Undo',
+        area(send.x + (phone ? 57 : 328) * u, send.y + (phone ? 71 : 34) * u, 116 * u, 43 * u),
+      )
+    const o = load()
+    if (o) {
+      button(
+        'cargo',
+        'Pull it down to receive ' +
+          o.order.status.toLowerCase() +
+          ' order. ' +
+          o.lines.map(({ i, n }) => n + ' ' + i.name).join(', '),
+        area(craneX, loadY + 40 * s, 262 * s, 179 * s),
+      )
+      if (m.loads.length > 1)
+        for (const d of [-1, 1])
+          button(
+            d < 0 ? 'previous' : 'next',
+            (d < 0 ? 'Previous' : 'Next') + ' delivery',
+            area(craneX + side * d, bar, 48 * u, 44 * u),
+          )
+    }
+    for (const [sku, p] of places) {
+      const i = shown.index.get(sku)!
+      const q = counts?.has(sku) ? counts.get(sku) : i.quantity
+      const el = button(
+        'item:' + sku,
+        i.name +
+          ', ' +
+          (q == null ? 'not counted yet' : q + ' on hand') +
+          ', low at ' +
+          i.reorderLevel +
+          ', ' +
+          i.incoming +
+          ' on order. Open details or drag down to take, up to return.',
+        tileRect(p),
+      )
+      if (el.dataset.stack !== String(i.id)) el.dataset.stack = String(i.id)
+      el.toggleAttribute('data-low', q != null && q <= i.reorderLevel)
+      if (p.belt)
+        button(
+          'line:' + sku,
+          i.name + ' reorder line',
+          area(p.x, l.lineY + (hand?.item?.sku === sku ? offset : 0), p.w, (phone ? 35 : 39) * u),
+          [i.reorderLevel, Math.max(10000, i.reorderLevel), 'Low at ' + i.reorderLevel],
+        )
+    }
+    const idx = pos === 1 ? history.events.length + 1 : history.events.filter((e) => e.pos <= pos).length
+    button('time', 'Two weeks of stock', area(W / 2, trackY, trackR - trackL + 24 * u, 52 * u), [
+      idx,
+      history.events.length + 1,
+      pos === 1 ? 'Today' : dayName(history.start + pos * (stock.today - history.start)),
+    ])
+    if (pages > 1) button('page', 'More stock', area(W / 2, H - 24 * u, 152 * u, 42 * u))
+    for (const [id, el] of targets) if (!visible.has(id)) el.hidden = true
+  }
+  function manual(shown: ReturnType<typeof manifest>): Caption {
+    if (position < 1) {
+      const e = history.events.filter((e) => e.pos <= position).at(-1)
+      const i = e && m.index.get(e.sku)
+      const n = e?.delta
+      return {
+        title: dayName(history.start + (stock.today - history.start) * position),
+        tag: 'Two weeks',
+        note:
+          i && e
+            ? i.name +
+              ': ' +
+              (n == null
+                ? 'counted ' + e.after
+                : n === 0
+                  ? 'moved, same total'
+                  : n > 0
+                    ? n + ' in.'
+                    : -n + ' out.')
+            : 'Starting counts.',
+      }
+    }
+    const current = answer(shown, load())
+    const i = shown.index.get(hand?.item?.sku ?? picked)
+    if (i) current.note = i.name + ' · ' + i.quantity + ' left · low at ' + i.reorderLevel
+    if (hand?.id === 'cargo')
+      current.note =
+        hand.by > 45 * l.u
+          ? 'Let go to receive the whole order.'
+          : (load()
+              ?.lines.map((v) => v.i.name)
+              .join(', ') ?? '')
+    if (message && feed.pending) current.note = message
+    return current
+  }
+  function animate(scene: Shot | undefined) {
+    const changing = scene?.kind === 'take' && scene.spotlight
+    const o = load()
+    const dy = hand?.id === 'cargo' ? clamp(hand.by, 0, l.deck - l.loadY - 115 * l.load) : 0
+    const coords = move.crane(l, o, time, scene, dy, m.loads.length > 1)
+    if (scene?.kind === 'twice') move.spill(l, scene.t, o?.lines[0].n ?? 0)
+    if (scene?.kind === 'then' || scene?.kind === 'truck') move.drive(l, scene)
+    if (changing) {
+      const place = places.get(changing.sku)
+      if (place) move.armful(l, scene!, place)
+    }
+    return coords
+  }
+  function draw(tick = false) {
+    if (!l || !l.W || !l.H || document.hidden) return
+    const scene: Shot | undefined =
+      !hand && !rest && !feed.inspecting
+        ? reduced.matches
+          ? play.still(still)
+          : !paused
+            ? play(screenTime)
+            : undefined
+        : undefined
+    const pos = scene?.position ?? position
+    const counts =
+      scene?.quantities ??
+      (pos === 1 ? undefined : new Map(m.goods.map((i) => [i.sku, history.count(i.sku, pos, i.quantity)])))
+    const hint = scene && scene.t > 2.75 ? 'Pull the line' : 'Drag any item'
+    const paintKey = [
+      scene?.title,
+      scene?.note,
+      hint,
+      hover,
+      hand?.id,
+      hand?.change && 'to' in hand.change ? hand.change.to : '',
+      offset,
+      hand?.id === 'cargo' && hand.by > 45 * l.u,
+      rest > 0,
+      position,
+      scene?.tag,
+      ...(counts?.values() ?? []),
+    ].join('|')
+    const bouncing =
+      scene &&
+      ((scene.kind === 'today' && scene.t < 3) || (scene.kind === 'truck' && scene.t >= 2.6 && scene.t < 3.7))
+    const unchanged = tick && lastPaint === paintKey
+    if (unchanged && !bouncing && (!flight || time - flight.start > 0.53)) {
+      if (scene?.position !== undefined) paint.clock(l, pos)
+      animate(scene)
+      art.finish(true)
+      return
+    }
+    lastPaint = paintKey
+    const shown = hand?.change ? manifest(project(stock, hand.change)) : m
+    const cap = scene ?? manual(shown)
+    const { u, phone, capacity } = l
+    const belt = [...shown.belt]
+    const changing = scene?.kind === 'take' && scene.spotlight
+    if (changing && counts?.get(changing.sku) === changing.reorderLevel) belt.push(changing)
+    if (!belt.length) belt.push(...shown.goods.slice(0, 4))
+    const remaining = shown.goods.filter((i) => !belt.includes(i))
+    const rows = phone ? 4 : 2
+    const cols = Math.max(phone ? 7 : 14, Math.ceil(Math.min(32, remaining.length) / rows))
+    if (cols !== l.cols) {
+      l = layout(l.W, l.H, remaining.length)
+    }
+    const perPage = cols * rows
+    const pages = Math.max(1, Math.ceil(belt.length / capacity), Math.ceil(remaining.length / perPage))
+    if (page >= pages) page = 0
+    const focus = hand?.item?.sku || picked
+    if (focus) {
+      const index = belt.findIndex((i) => i.sku === focus)
+      if (index >= 0) page = Math.floor(index / capacity)
+    }
+    const stars = belt.slice(
+      (page % Math.ceil(belt.length / capacity)) * capacity,
+      ((page % Math.ceil(belt.length / capacity)) + 1) * capacity,
+    )
+    const restItems = remaining
+      .slice((page % Math.max(1, Math.ceil(remaining.length / perPage))) * perPage)
+      .slice(0, perPage)
+    const next = l.slots(stars, restItems)
+    for (const [sku, p] of next) {
+      const old = places.get(sku)
+      if (old && old.belt !== p.belt && !frozen()) flight = { sku, from: old, start: time }
+    }
+    places = next
+    art.stationary(true)
+    paint.background(l)
+    paint.heading(l, cap, !m.missing.length, !!feed.undo, hint)
+    const pulled = hand?.id.startsWith('line:') ? hand.item?.sku : undefined
+    paint.cutoff(l, offset, pulled ? places.get(pulled) : undefined)
+    paint.track(
+      l,
+      history,
+      pos,
+      paused,
+      pages,
+      page,
+      feed.pending ? 'Saving…' : feed.sample ? 'Sample data' : '',
+    )
+    for (const [sku, p] of places) {
+      if (unchanged && !p.belt && sku !== flight?.sku) continue
+      const i = shown.index.get(sku)!
+      const q = counts?.has(sku) ? counts.get(sku)! : i.quantity
+      const hot =
+        hand?.item?.sku === sku || picked === sku || hover === 'item:' + sku || scene?.spotlight?.sku === sku
+      const start = scene?.kind === 'today' ? scene.t - stars.indexOf(i) * 0.39 : 10
+      const bounce = p.belt && start >= 0 && start < 0.74 ? Math.sin((start * Math.PI) / 0.74) ** 2 : 0
+      const truck = scene?.kind === 'truck' && counts?.has(sku) ? scene.t - 2.6 : 10
+      const grow = truck < 1 ? 1 - 0.68 * Math.exp(-5 * truck) * Math.cos(truck * 9) : 1
+      const moving = flight?.sku === sku ? ramp(0, 0.48, time - flight.start) : 1
+      const lift = bounce * (phone ? 13 : 31) * u + Math.sin(moving * Math.PI) * u * 17
+      paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, pos !== 1)
+      if (moving < 1 && flight) {
+        art.stationary(false)
+        const { from } = flight
+        const dx = from.x + (p.x - from.x) * moving,
+          dy = from.y + (p.y - from.y) * moving
+        const s = u * (phone ? 0.9 : 1.65)
+        art.tile(
+          'carried',
+          sku,
+          58 * s,
+          58 * s,
+          dx - 29 * s,
+          dy - 29 * s - 66 * u * Math.sin(moving * Math.PI),
+          () => {
+            art.at(29 * s, 29 * s, s)
+            art.stamp(i.key)
+            art.end()
+          },
+          wave(moving, 1) * 0.25,
+          1,
+          1,
+          1 - moving,
+        )
+        art.stationary(true)
+      }
+    }
+    art.stationary(false)
+    const { bar, side } = animate(scene)
+    art.finish(unchanged)
+    const text = [cap.tag, cap.title, cap.note].filter(Boolean).join(' ')
+    if (text !== lastText) {
+      caption.textContent = text
+      lastText = text
+    }
+    const sig = [
+      text,
+      paused,
+      loadIndex,
+      !!feed.undo,
+      offset,
+      page,
+      pos === 1 ? 1 : history.events.filter((e) => e.pos <= pos).length + 2,
+      ...(counts?.values() ?? []),
+    ].join('/')
+    if (sig !== lastLayout) {
+      arrange(shown, counts, pages, pos, bar, side)
+      lastLayout = sig
+    }
+  }
+  function activate(id: string) {
+    if (id === 'menu') {
+      feed.menu?.()
+      return
+    }
+    if (id === 'play') {
+      if (reduced.matches) {
+        rest = 0
+        position = 1
+        still++
+        draw()
+        return
+      }
+      paused = !paused
+      if (paused) {
+        stop()
+        takeOver()
+      } else {
+        rest = 0
+        screenTime = 0
+        request()
+      }
+      draw()
+      return
+    }
+    takeOver()
+    if (id === 'send' && m.missing.length) {
+      feed.change(purchase(m.goods))
+      message = 'Ordering ' + m.missing.length + ' products.'
+    }
+    if (id === 'undo') feed.undo?.()
+    if (id === 'cargo' && load()) feed.change({ kind: 'receive', id: load().id })
+    if (id === 'next' || id === 'previous')
+      loadIndex = (loadIndex + (id === 'next' ? 1 : -1) + m.loads.length) % m.loads.length
+    if (id === 'page') page++
+    if (id.startsWith('item:')) feed.details(id.slice(5))
+    draw()
+  }
+  function key(e: KeyboardEvent) {
+    const id = (e.currentTarget as HTMLElement).dataset.id!
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(e.key)) return
+    e.preventDefault()
+    if (e.key === 'Escape') {
+      feed.hold?.(false)
+      hand = undefined
+      offset = 0
+      takeOver()
+      draw()
+      return
+    }
+    const d = e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 1
+    const prior = position
+    takeOver()
+    if (id === 'time') {
+      const steps = [0, ...history.events.map((e) => e.pos), 1]
+      const current = steps.filter((p) => p <= prior).length - 1
+      position =
+        steps[
+          e.key === 'Home' ? 0 : e.key === 'End' ? steps.length - 1 : clamp(current + d, 0, steps.length - 1)
+        ]
+    } else if (id === 'cargo' && e.key === 'ArrowDown') activate(id)
+    else {
+      const i = m.index.get(id.slice(5))
+      if (i) {
+        const line = id.startsWith('line:')
+        const from = line ? i.reorderLevel : i.quantity
+        const to = Math.max(0, from + d * (e.shiftKey ? 10 : 1))
+        picked = i.sku
+        if (to !== from) feed.change({ kind: line ? 'line' : 'stock', sku: i.sku, from, to })
+      }
+    }
+    draw()
+  }
+  function scrub(x: number) {
+    position = clamp((x - l.trackL) / (l.trackR - l.trackL))
+  }
+  function down(e: PointerEvent) {
+    if (hand || e.button !== 0 || !(e.target instanceof HTMLButtonElement)) return
+    const id = e.target.dataset.id!
+    if (e.target.disabled) return
+    takeOver()
+    hand = {
+      id,
+      pointer: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      by: 0,
+      item: m.index.get(id.slice(5)),
+      load: load(),
+    }
+    feed.hold?.(true)
+    buttons.setPointerCapture(e.pointerId)
+    if (id === 'time') scrub(e.clientX - buttons.getBoundingClientRect().left)
+    draw()
+  }
+  function drag(e: PointerEvent) {
+    if (!hand) {
+      const id = (e.target as HTMLElement).dataset.id ?? ''
+      if (id !== hover) {
+        hover = id
+        if (frozen()) draw()
+      }
+      return
+    }
+    if (e.pointerId !== hand.pointer) return
+    const by = e.clientY - hand.y
+    hand.by = by
+    const i = hand.item
+    if (hand.id === 'time') scrub(e.clientX - buttons.getBoundingClientRect().left)
+    if (i) {
+      const line = hand.id.startsWith('line:')
+      const from = line ? i.reorderLevel : i.quantity
+      const unit = Math.max(1, Math.round(from / 14))
+      const steps = Math.round(by / Math.max(6, 10 * l.u))
+      const to = Math.max(0, from - steps * unit)
+      hand.change = to === from ? undefined : { kind: line ? 'line' : 'stock', sku: i.sku, from, to }
+      if (line) offset = clamp(by, -l.rise * 0.23, l.rise * 0.86)
+    }
+    // Coalesce raw pointer events into one paint while the clock is running.
+    if (frozen()) draw()
+  }
+  function up(e: PointerEvent) {
+    if (!hand || e.pointerId !== hand.pointer) return
+    feed.hold?.(false)
+    const { id, by, change, item, load: o, x } = hand
+    hand = undefined
+    offset = 0
+    if (e.type === 'pointerup') {
+      if (change && 'sku' in change) {
+        picked = change.sku
+        feed.change(change)
+        return
+      } else if (id === 'cargo' && o && by >= 45 * l.u) {
+        feed.change({ kind: 'receive', id: o.id })
+        message = 'Receiving the delivery.'
+        return
+      } else if (
+        id !== 'cargo' &&
+        id !== 'time' &&
+        !id.startsWith('line:') &&
+        Math.abs(by) < 6 &&
+        Math.abs(e.clientX - x) < 8
+      )
+        activate(id)
+      else if (item) picked = item.sku
+    }
+    draw()
+  }
+  function resize() {
+    l = layout(picture.clientWidth, picture.clientHeight)
+    lastLayout = ''
+    art.refresh()
+    draw()
+  }
+  function visibility() {
+    if (document.hidden) stop()
+    else {
+      draw()
+      request()
+    }
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(picture)
+  buttons.addEventListener('pointerdown', down, { signal })
+  buttons.addEventListener('pointermove', drag, { signal })
+  buttons.addEventListener('pointerup', up, { signal })
+  buttons.addEventListener('pointercancel', up, { signal })
+  buttons.addEventListener('lostpointercapture', up, { signal })
+  document.addEventListener('visibilitychange', visibility, { signal })
+  reduced.addEventListener(
+    'change',
+    () => {
+      paused = reduced.matches
+      stop()
+      draw()
+      request()
+    },
+    { signal },
+  )
+  document.fonts.load('800 36px Dock').then(() => {
+    if (!signal.aborted) resize()
+  })
+  resize()
+  request()
+  return {
+    update(next: Feed) {
+      const before = feed
+      feed = next
+      if (
+        stock === next.stock &&
+        !!before.undo === !!next.undo &&
+        before.pending === next.pending &&
+        before.inspecting === next.inspecting &&
+        before.sample === next.sample &&
+        !!before.menu === !!next.menu
+      )
+        return
+      if (stock !== next.stock) {
+        stock = next.stock
+        m = manifest(stock)
+        history = past(stock)
+        play = reel(m, history)
+        if (loadIndex >= m.loads.length) loadIndex = 0
+      }
+      lastLayout = ''
+      if (frozen()) stop()
+      else request()
+      draw()
+    },
+    dispose() {
+      stop()
+      abort.abort()
+      observer.disconnect()
+      picture.replaceChildren()
+      buttons.replaceChildren()
+    },
+  }
+}

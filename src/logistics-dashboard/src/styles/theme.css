@@ -141,3 +141,68 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+@font-face {
+  font-family: Dock;
+  src: url('../assets/bricolage.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --dock-ink: #102742;
+  --dock-sky: #9cddf7;
+  --dock-ice: #dbf5ff;
+  --dock-snow: #fff;
+  --dock-sea: #0064ce;
+  --dock-blue: #248cf2;
+  --dock-red: #de2c3a;
+  --dock-berry: #c3233c;
+  --dock-yellow: #ffdc30;
+  --dock-gold: #ffab16;
+  --dock-grey: #8eaac2;
+  --dock-steel: #446585;
+  --dock-light: #e1ecf4;
+  --dock-mint: #2bb489;
+  --dock-forest: #126957;
+  --dock-far: #82c9e7;
+  --dock-near: #6caecd;
+  --dock-pale: #f8fdff;
+  --dock-cyan: #6acce6;
+  --dock-metal: #9eb3ca;
+  --dock-tan: #e2a35e;
+  --dock-shade: #bc7738;
+  --dock-boxBlue: #3591ee;
+  --dock-wireEnd: #f67624;
+  --dock-copper: #f66f21;
+  --dock-wire: #ff8b3b;
+  --dock-wireShade: #bf4321;
+  --dock-wireLight: #ffd692;
+  --dock-strand: #ffad5c;
+  --dock-rubber: #30384c;
+  --dock-edge: #667692;
+  --dock-hole: #364760;
+  --dock-rim: #b6c5da;
+  --dock-switch: #273e5c;
+  --dock-sun: #fff394;
+  --dock-turquoise: #66c0ff;
+  --dock-cloud: #e6f8fd;
+  --dock-window: #bce7f6;
+  --dock-tower: #86c9e5;
+  --dock-glass: #84c4dd;
+  --dock-sheet: #abb3e7;
+  --dock-flap: #f6c678;
+  --dock-shine: #fff0b2;
+  --dock-enamel: #f9fcff;
+  --dock-creamPaper: #fefed8;
+  --dock-sand: #ffdc94;
+  --dock-porcelain: #e2eff8;
+  --dock-deck: #577693;
+  --dock-smoke: #fff9;
+  --dock-floorShadow: #10274245;
+  --dock-limit: #b22a46;
+  --dock-tick: #7089a3;
+  --dock-bin: #b9d4e8;
+  --dock-insert: #d4f1ff;
+  --dock-cream: #ffefd8;
+}

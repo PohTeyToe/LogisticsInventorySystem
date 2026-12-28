@@ -21,11 +21,12 @@ export function useDashboardLowStock() {
 /** The list shows the last few of them, and the floor plays them all. */
 const RECENT = 50;
 
-export function useDashboardMovements() {
+export function useDashboardMovements(limit = RECENT) {
   const interval = getPollInterval();
   return useQuery({
-    queryKey: stockMovementKeys.list({ limit: RECENT }),
-    queryFn: () => getStockMovements({ limit: RECENT }),
+    queryKey: stockMovementKeys.list({ limit }),
+    queryFn: () => getStockMovements({ limit }),
+    placeholderData: (previous) => previous,
     refetchInterval: interval || false,
   });
 }

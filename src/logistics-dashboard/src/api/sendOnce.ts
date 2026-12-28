@@ -3,14 +3,13 @@ import { isUnconfirmed } from '../utils/writeError';
 
 const AGAIN_MS = 700;
 /** Not `randomUUID`, which a page without https does not have. */
-const newNumber = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+export const newNumber = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /**
  * Gives a write a number of its own. When no answer comes, the very same request goes out once more: the server keeps the
  * number with what it did, and answers a known one without doing anything again. So nobody has to guess what became of it.
  */
-export async function sendOnce<T>(send: (requestId: string) => Promise<T>): Promise<T> {
-  const requestId = newNumber();
+export async function sendOnce<T>(send: (requestId: string) => Promise<T>, requestId = newNumber()): Promise<T> {
   try {
     return await send(requestId);
   } catch (first) {

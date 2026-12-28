@@ -45,7 +45,8 @@ namespace LogisticsAPI.Services
         public async Task<PurchaseOrderResponse> CreateOrderAsync(CreatePurchaseOrderRequest request)
         {
             var (id, repeated) = await _context.DoOnceAsync(request.RequestId, $"order from supplier {request.SupplierId}, lines {Fingerprint(request.Items)}", () => SaveNewOrderAsync(request));
-            var order = (await GetOrderByIdAsync(id))!;
+            var order = await GetOrderByIdAsync(id)
+                ?? throw new RefusedException("This order was already placed and has since been deleted.");
             if (!repeated) await _notificationService.NotifyPurchaseOrderUpdatedAsync(order.Id, order.Status.ToString());
             return order;
         }

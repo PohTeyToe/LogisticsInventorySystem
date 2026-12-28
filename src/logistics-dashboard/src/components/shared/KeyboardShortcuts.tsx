@@ -28,11 +28,11 @@ const groups: ShortcutGroup[] = [
     ],
   },
   {
-    title: 'On the stock floor',
+    title: 'On the loading dock',
     shortcuts: [
-      { keys: '← →', description: 'Go to the next stack' },
-      { keys: '↑ ↓', description: 'Put one on or take one off, with the handle selected' },
-      { keys: 'Page Up / Page Down', description: 'Several at once' },
+      { keys: '← →', description: 'Move through the two weeks on the timeline' },
+      { keys: '↑ ↓', description: 'Return or take a unit, or move a reorder line' },
+      { keys: 'Shift + ↑ ↓', description: 'Ten at once' },
     ],
   },
 ];

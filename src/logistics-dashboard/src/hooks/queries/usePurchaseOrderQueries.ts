@@ -37,7 +37,7 @@ export function refreshOrders(queryClient: QueryClient) {
  * Puts an order as the API has just returned it in every list that is loaded. The next read can take a while, and until
  * then the page would offer the same step again.
  */
-function showOrder(queryClient: QueryClient, order: PurchaseOrder | undefined) {
+export function showOrder(queryClient: QueryClient, order: PurchaseOrder | undefined) {
   if (!order?.id || !order.status) return false;
   markOwn(queryClient, `order ${order.id} ${order.status}`);
   void queryClient.cancelQueries({ queryKey: purchaseOrderKeys.all });

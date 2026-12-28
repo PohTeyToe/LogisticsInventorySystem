@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import styles from './Scene.module.css';
+import styles from './WarehouseStacks.module.css';
 
 /** Products that are far from the yellow, as cartons in one rack. It opens the list of them. */
 export default function RackBlock({ count, onOpen, style }: { count: number; onOpen: () => void; style: CSSProperties }) {

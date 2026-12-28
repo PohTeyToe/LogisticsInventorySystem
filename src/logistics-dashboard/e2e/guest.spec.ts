@@ -1,34 +1,75 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test'
 
-// The page as the public site serves it, but without any server behind it. Run with VITE_DEMO=true.
-test.describe('Without the server', () => {
-  test.skip(process.env.VITE_DEMO !== 'true', 'Only the public site has guests');
-  test.use({ storageState: { cookies: [], origins: [] } });
+test.describe('Private guest stock', () => {
+  test.skip(process.env.VITE_DEMO !== 'true', 'Only the public site has guests')
+  test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } })
+  test('a take made while the server sleeps reaches the new guest copy once', async ({ page }) => {
+    let sleeping = true
+    const posts: unknown[] = []
+    await page.route('**/api/health', (route) => (sleeping ? route.abort() : route.continue()))
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/api/stockmovement')) posts.push(r.postDataJSON())
+    })
+    await page.goto('/')
+    const label = page.getByRole('button', { name: /^Label rolls,/ })
+    await label.press('ArrowDown')
+    await expect(label).toHaveAccessibleName(/11 on hand/)
+    await label.press('ArrowDown')
+    await expect(label).toHaveAccessibleName(/10 on hand/)
+    expect(posts).toHaveLength(0)
+    sleeping = false
+    await expect(page.getByText('Recent Stock Movements')).toBeVisible({ timeout: 15_000 })
+    await expect
+      .poll(() => posts)
+      .toEqual([
+        expect.objectContaining({
+          quantity: 1,
+          type: 'OUT',
+          expectedStock: 12,
+          requestId: expect.any(String),
+        }),
+        expect.objectContaining({
+          quantity: 1,
+          type: 'OUT',
+          expectedStock: 11,
+          requestId: expect.any(String),
+        }),
+      ])
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Recent Stock Movements')).toBeVisible()
+    await expect(label).toHaveAccessibleName(/10 on hand/)
+    expect(posts).toHaveLength(2)
+  })
 
-  test('the floor stands ready while the server sleeps, and the visitor can start in the browser', async ({ page }) => {
-    test.setTimeout(90_000);
-    let awake = false;
-    await page.route(/:\d+\/api\//, (route) => (awake ? route.fulfill({ status: 200, body: '{}' }) : route.abort()));
-    await page.route(/:\d+\/hubs\//, (route) => route.abort());
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Waking up the demo server' })).toBeVisible();
-    await expect(page.locator('[data-stack]').first()).toBeAttached();
-
-    await page.getByRole('button', { name: 'Start now in this browser' }).click({ timeout: 10_000 });
-    await expect(page.getByText('Sample data.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '4 of 32 products are running low.' })).toBeVisible({ timeout: 20_000 }); // After the story.
-    await page.getByRole('button', { name: /^Shipping Label Roll/ }).focus();
-    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('5 stacks of 32')).toBeVisible();
-    // The page shows it at once. Wait until it is saved too.
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('logistics-sample-copy')?.includes('Taken from the stack'))).toBe(true);
-    await page.reload();
-    await expect(page.getByText('5 stacks of 32')).toBeVisible();
-
-    await page.goto('/import');
-    await expect(page.getByRole('note')).toContainText('need the live server');
-    awake = true;
-    await expect(page.getByRole('button', { name: /live server is ready/ })).toBeVisible({ timeout: 25_000 });
-  });
-});
+  test('start in the browser, receive, send only what is missing and undo after reload', async ({ page }) => {
+    test.setTimeout(75_000)
+    let awake = false
+    await page.route(/:\d+\/api\//, (r) => (awake ? r.fulfill({ status: 200, body: '{}' }) : r.abort()))
+    await page.route(/:\d+\/hubs\//, (r) => r.abort())
+    await page.goto('/')
+    await expect(page.locator('[data-stack]')).toHaveCount(32)
+    await page.getByRole('button', { name: 'Start now in this browser' }).click({ timeout: 12000 })
+    await expect(page.getByText('Recent Stock Movements')).toBeVisible()
+    const dock = page.getByRole('region', { name: 'Loading dock' })
+    await dock.getByRole('button', { name: /^Pull it down.*25 Masks/ }).press('ArrowDown')
+    await expect(dock).toContainText('3 low. Order 3.')
+    const orders = () =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('logistics-sample-copy')!).orders)
+    await expect
+      .poll(async () => (await orders()).find((o: { id: number }) => o.id === 35).status)
+      .toBe('Delivered')
+    await dock.getByRole('button', { name: /^Send order/ }).click()
+    await expect(dock).toContainText('3 low. Covered.')
+    await expect.poll(async () => (await orders()).at(-1).items.length).toBe(3)
+    await page.reload()
+    await expect(page.getByText('Recent Stock Movements')).toBeVisible()
+    await dock.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(async () => (await orders()).at(-1).status).toBe('Cancelled')
+    await expect(dock).toContainText('3 low. Order 3.')
+    await page.goto('/import')
+    await expect(page.getByRole('note')).toContainText('need the live server')
+    awake = true
+    await expect(page.getByRole('button', { name: 'Go to the live server' })).toBeVisible({ timeout: 25000 })
+  })
+})
