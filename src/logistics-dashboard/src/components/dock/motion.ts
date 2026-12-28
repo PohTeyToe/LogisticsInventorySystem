@@ -29,7 +29,7 @@ export function motion(a: Layers) {
     now: number,
     scene: Shot | undefined,
     dy: number,
-    cycle: boolean,
+    cycle: string,
     receipt?: { load: Load; t: number; drop: number },
   ) {
     const { u, phone, winch, load: s, loadY, craneX, deck } = l
@@ -37,7 +37,7 @@ export function motion(a: Layers) {
     const today = scene?.kind === 'today'
     const twice = scene?.kind === 'twice'
     const rt = receipt?.t ?? t
-    const first = receipt?.load ?? (twice ? load : undefined)
+    const first = receipt?.load
     const change = first ? unloaded(first) : 0
     const leaving = first && rt < change
     const enter = today
@@ -49,12 +49,8 @@ export function motion(a: Layers) {
         : 0
     if (leaving) load = first
     else if (twice && load) load = { ...load, lines: load.lines.filter((v) => v.i === scene.spotlight) }
-    const toss = twice ? ramp(2.84, 3.55, t) * (1 - ramp(5.85, 6.8, t)) : 0
-    const dip = today
-      ? ramp(1.7, 2.37, t) - ramp(2.56, 3.26, t)
-      : twice
-        ? ramp(0, 0.5, t) - ramp(0.65, 1.4, t)
-        : 0
+    const toss = twice ? ramp(1.28, 2.15, t) * (1 - ramp(5.85, 6.8, t)) : 0
+    const dip = today ? ramp(1.7, 2.37, t) - ramp(2.56, 3.26, t) : 0
     const x = craneX + enter * (l.W - craneX + 155 * s) + wave(now, 5.1) * 5 * u - toss * 55 * s
     const y =
       loadY +
@@ -129,7 +125,7 @@ export function motion(a: Layers) {
     const bar = loadY + 114 * s + (phone ? 29 : 34) * u
     const side = (phone ? 53 : 102) * u
     if (load && load.id > 0 && !dy && dip < 0.15 && !twice && !receipt && enter < 0.06) {
-      tile('steer', String(cycle), side * 2.6, 54 * u, craneX - side * 1.3, bar - 22 * u, () => {
+      tile('steer', cycle, side * 2.6, 76 * u, craneX - side * 1.3, bar - 22 * u, () => {
         at(side * 1.3, 22 * u, u)
         if (cycle)
           for (const d of [-1, 1]) {
@@ -138,7 +134,17 @@ export function motion(a: Layers) {
             line(ax - 3 * d, -6, ax + 3 * d, 0, ink, 3)
             line(ax - 3 * d, 6, ax + 3 * d, 0, ink, 3)
           }
-        label('Pull it down', 0, 1, phone ? 15 : 23, ink, 'center', 760, (side / u) * (phone ? 1.29 : 1.5))
+        label(
+          cycle || 'Pull it down',
+          0,
+          1,
+          phone ? 17 : 25,
+          ink,
+          'center',
+          760,
+          (side / u) * (phone ? 1.29 : 1.5),
+        )
+        if (cycle) label('Pull it down', -8, phone ? 26 : 34, phone ? 15 : 21, ink, 'center', 740)
         end()
       })
       tile(
@@ -146,8 +152,8 @@ export function motion(a: Layers) {
         '',
         38 * u,
         28 * u,
-        craneX - 19 * u,
-        bar + (phone ? 12 : 15) * u + wave(now, 1.05) * 3 * u,
+        craneX - 19 * u + (cycle ? (phone ? 46 : 65) * u : 0),
+        bar + (phone ? 12 : 19) * u + wave(now, 1.05) * 2 * u,
         () => {
           arrow(19 * u, 8 * u, u)
           arrow(19 * u, 17 * u, u)
@@ -159,7 +165,7 @@ export function motion(a: Layers) {
   // The masks share a single raster. The falling pile uses one layer regardless of the number of boxes.
   let sprite: HTMLCanvasElement | undefined
   function spill(l: Layout, t: number, n: number) {
-    if (t < 2.1) return
+    if (t < 0.45) return
     const { load: s, deck, craneX, loadY, W } = l
     const size = s * 0.43,
       top = loadY + 37 * s
@@ -176,7 +182,7 @@ export function motion(a: Layers) {
     const image = sprite
     tile(
       'pile',
-      t < 3.16 ? 'ready' : String(t),
+      t < 1.96 ? 'ready' : String(Math.min(6.1, t)),
       W,
       deck - top + 10 * s,
       0,
@@ -184,14 +190,17 @@ export function motion(a: Layers) {
       () => {
         const count = Math.min(25, n)
         for (let k = 0; k < count; k++) {
-          const dt = t - 3.16 - k * 0.059
+          const dt = t - 1.96 - k * 0.091
           if (dt < 0) break
           const endX = craneX - (k % 9) * Math.min(W * 0.089, 112 * s) - s * (k % 3) * 9
           const endY = deck - ((k % 2) * 6 + Math.floor(k / 9) * 26 + 16) * s
           const duration = 0.78 + 0.035 * (k % 5)
           const v = Math.min(1, dt / duration)
           const bounce = Math.min(1.28, Math.max(0, dt - duration))
-          const dx = mix(craneX - 101 * s, endX, v * v) + s * 18 * Math.sin(k * 3) * Math.min(1, bounce * 3)
+          // On a phone the signed order sits just left of the load. Let the
+          // boxes fall clear of it before they fan out across the deck.
+          const spread = l.phone ? ramp(0.65, 1, v) : v * v
+          const dx = mix(craneX - 101 * s, endX, spread) + s * 18 * Math.sin(k * 3) * Math.min(1, bounce * 3)
           const dy =
             mix(loadY + 131 * s, endY, v * v) -
             s * 78 * v * (1 - v) -
@@ -225,9 +234,14 @@ export function motion(a: Layers) {
     f: number,
   ) {
     if (f <= 0 || f >= 1) return
-    const s = l.u * (l.phone ? 0.78 : 1.28)
+    const s = l.u * (l.phone ? 0.62 : 1.12)
     const cx = mix(x, toX, f),
       cy = mix(y, toY, f) - Math.sin(f * Math.PI) * s * 63
+    // The bin-bound parcels pass behind the belt's name plates.
+    const slot = toY > l.deck
+    const fade = slot
+      ? 1 - ramp(l.deck - 52 * s, l.deck - 16 * s, cy) + ramp(l.base - 6 * s, l.base + 35 * s, cy)
+      : 1
     tile(
       'parcel' + key,
       i + n,
@@ -244,9 +258,12 @@ export function motion(a: Layers) {
         end()
       },
       Math.sin(2 * Math.PI * f) * 0.1,
+      1,
+      1,
+      fade,
     )
   }
-  function unload(l: Layout, load: Load, t: number, places: Map<string, Place>, drop: number, auto = false) {
+  function unload(l: Layout, load: Load, t: number, places: Map<string, Place>, drop: number) {
     if (t > unloaded(load)) return
     const count = load.lines.length
     load.lines.forEach(({ i, n }, j) => {
@@ -254,7 +271,7 @@ export function motion(a: Layers) {
       if (!target) return
       const start = departure(count, j)
       const f = ramp(start, landing(count, j), t)
-      const dip = auto ? ramp(0, 0.5, start) - ramp(0.65, 1.4, start) : 1 - ramp(0.06, 0.95, start)
+      const dip = 1 - ramp(0.06, 0.95, start)
       parcel(
         l,
         i.sku,
@@ -276,13 +293,13 @@ export function motion(a: Layers) {
     const away = then && t >= 5.45
     const park = then ? l.craneX - 7 * u : W * 0.53
     const enter = ramp(then ? 2.48 : 0, then ? 3.65 : 2.35, t)
-    const leave = ramp(then ? 6.98 : 3.42, then ? 8.74 : 5.8, t)
+    const leave = ramp(then ? 6.42 : 3.42, then ? 8.04 : 5.8, t)
     const x = mix(W + 165 * s, park, enter) + ((away ? W : 0) - park + (away ? 165 : -165) * s) * leave
     const road = then ? l.loadY + 100 * l.load : deck
     const y = road - (152 + 2 * wave(t, 0.27)) * s
     if (then) {
       const width = W - park + 163 * s
-      const open = ramp(2.28, 2.8, t) - ramp(8.6, 9.06, t)
+      const open = ramp(2.28, 2.8, t) - ramp(7.95, 8.64, t)
       if (open > 0)
         tile('bay', '', width, 42 * s, W - width * open, road, () => {
           box(2 * s, 0, width, 25 * s, p.steel, 3 * s, 4 * s)
@@ -334,40 +351,73 @@ export function motion(a: Layers) {
       if (!away)
         parcel(l, 'in', spotlight.key, scene.transfer ?? 0, park, truck, place.x, from, ramp(3.49, 4.25, t))
       else if (value != null)
-        parcel(l, 'out', spotlight.key, scene.transfer ?? 0, place.x, from, park, truck, ramp(6.35, 7.04, t))
+        parcel(l, 'out', spotlight.key, scene.transfer ?? 0, place.x, from, park, truck, ramp(5.68, 6.35, t))
     }
   }
-  function armful(l: Layout, scene: Shot, place: Place) {
-    const { u, phone } = l
-    const s = (phone ? 1.23 : 1.95) * u
+  // Demonstrate the actual gesture on the source bin. The hand stays below
+  // the belt, even when that product earns a large stack of its own.
+  function armful(l: Layout, scene: Shot, bin: Place) {
+    const { u, phone, trackY } = l
+    const s = (phone ? 0.57 : 0.91) * u
     const t = scene.t
-    const f = ramp(0.25, 2.75, t)
-    const back = ramp(3.16, 4, t)
-    const x = mix(place.x, l.W * (phone ? 0.66 : 0.53), f) + back * 46 * u
-    const y = mix(place.y, l.lineY - 25 * u, f) - back * 38 * u
-    if (f <= 0 || back >= 1) return
+    const grab = ramp(0, 0.82, t)
+    const progress = ramp(0.9, 3.92, t)
+    const away = ramp(3.88, 5.16, t)
+    if (away === 1 || grab === 0) return
+    const x = bin.x + (1 - grab) * 48 * s - away * (bin.x + 96 * s)
+    // Approach from the side so the cuff clears the timeline even on the lowest shelf.
+    const endY = Math.min(bin.y + 42 * u, trackY - 21 * u - 45 * s)
+    const y = mix(bin.y - bin.h * 0.22, endY, progress) + (1 - grab) * 22 * s
+    const item = scene.spotlight!
+    const n = item.quantity - (scene.quantities?.get(item.sku) ?? item.quantity)
+    if (progress < 1)
+      tile(
+        'guide',
+        '',
+        6 * s,
+        70 * s,
+        bin.x - 3 * s,
+        bin.y,
+        () => {
+          for (let j = 0; j < 8; j++) dot(3 * s, (j * 10 + 3) * s, 2.6 * s, ink)
+        },
+        0,
+        1,
+        1,
+        grab * (1 - progress),
+      )
     tile(
       'armful',
-      scene.spotlight!.key,
-      136 * s,
-      110 * s,
-      x - 68 * s,
-      y - 68 * s,
+      item.key + n,
+      185 * s,
+      116 * s,
+      x - 79 * s,
+      y - 52 * s,
       () => {
-        at(68 * s, 66 * s, s)
-        for (const k of [-1, 1, 0]) {
-          at(28 * k, k ? -6 : -32, 1, -k * 0.24)
-          stamp(scene.spotlight!.key)
+        at(79 * s, 52 * s, s)
+        if (n) {
+          at(-28, -8, 0.98)
+          stamp(item.key)
           end()
+          box(-76, 11, 55, 32, yellow, 3, 8)
+          label('−' + n, -48, 28, 22, ink, 'center', 780, 50)
         }
-        a.path('M-60 0 Q-40 21 -27 13 L15 15 L44 -2 Q58 -6 57 8 L22 34 L-26 34 L-54 25Z', snow, 3.5)
-        box(-65, 1, 19, 33, p.blue, 3.5, 3)
+        at(0, 0, 1, -0.78)
+        a.path(
+          'M27 61 L9 50 L-7 32 Q-14 21 -3 19 Q1 18 8 25 L-3 2 C-9 -11 5 -15 10 -5 L23 15 Q28 6 36 13 Q45 9 51 19 Q62 17 64 33 L62 52 L55 63Z',
+          snow,
+          3.5,
+        )
+        line(23, 15, 28, 26, ink, 2.8)
+        line(36, 13, 41, 24, ink, 2.8)
+        box(20, 55, 46, 20, p.blue, 3.5, 4)
+        end()
         end()
       },
-      -0.13 + f * 0.24,
+      0,
       1,
       1,
-      f * (1 - back),
+      grab * (1 - away),
     )
   }
   return { crane, spill, drive, armful, unload }

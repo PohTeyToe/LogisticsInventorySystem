@@ -1,12 +1,9 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
-import { useAllInventoryItems, inventoryKeys } from '../../hooks/queries/useInventoryQueries'
+import { useAllInventoryItems } from '../../hooks/queries/useInventoryQueries'
 import { useDashboardOrders, useDashboardMovements } from '../../hooks/queries/useDashboardQueries'
-import { purchaseOrderKeys } from '../../hooks/queries/usePurchaseOrderQueries'
-import { stockMovementKeys } from '../../hooks/queries/useStockMovementQueries'
-import { useJournal } from './useHand'
-import type { Stock } from './stock'
+import { currentStock, useJournal } from './useHand'
 import styles from './Dock.module.css'
 
 /** A route change can unmount the picture while a write is waiting for a reply.
@@ -49,11 +46,8 @@ function Flush({ job, run }: { job: Queue['book']['pending'][number]; run: Queue
     if (!ready) return
     // React may not have rendered the last response yet. The query cache is updated synchronously by save().
     function submit() {
-      const items = client.getQueryData<{ rows: Stock['items'] }>([...inventoryKeys.all, 'all-items'])
-      const orders = client.getQueryData<Stock['orders']>(purchaseOrderKeys.list())
-      const movements = client.getQueryData<Stock['movements']>(stockMovementKeys.list({ limit: 50 }))
-      if (items && orders && movements)
-        void run(job, { items: items.rows, orders, movements, today: Date.now() }, client)
+      const stock = currentStock(client)
+      if (stock) void run(job, stock, client)
     }
     if (job.change.kind !== 'line' || job.started || job.undoing) {
       submit()

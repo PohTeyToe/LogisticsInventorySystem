@@ -263,3 +263,21 @@
     clip-path: inset(0);
   }
 }
+
+.review {
+  padding: 16px 6% 24px;
+}
+.review p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 2px dashed var(--dock-steel);
+}
+.review span {
+  flex: none;
+}
+.review button {
+  width: 100%;
+  margin-top: 18px;
+}

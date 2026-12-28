@@ -15,7 +15,7 @@ Four products are low, but only three need ordering. The masks already have a de
 
 Grab a product to take over. Drag down to take some or up to put some back. The arrow keys do the same, one unit at a time, or ten with Shift. Pull a product’s dashed line to change its reorder level. Products at or below their line move onto the belt. The small pictures stay in fixed places. Hover, focus or tap one to see its name. Tap again or press Enter for its building, history, open orders and price. Tap a belt stack once to open its ticket.
 
-Pull the crane down to receive the entire order, one parcel at a time. **Send order** buys only what is still short after outstanding orders, aiming for twice the reorder level. The API checks the count you saw before taking stock. Undo stays available after a reload in the same tab. The clock along the bottom looks back through the last two weeks. Pause stops the rounds, and the menu opens the rest of the system.
+Use the arrows to check each delivery. Pull the crane down to receive the entire order, one parcel at a time. The order slip shows the proposed quantities and total before you send. **Send order** buys only what is still short after expected deliveries, aiming for twice the reorder level. The API checks the count you saw before taking stock. Undo stays available after a reload in the same tab. The clock along the bottom looks back through the last two weeks. Pause stops the rounds, and the menu opens the rest of the system.
 
 | | |
 |-|-|

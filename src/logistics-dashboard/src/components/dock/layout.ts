@@ -9,6 +9,12 @@ export interface Rect extends Point {
   h: number
 }
 export type Place = Rect & { belt: boolean }
+// The scale stops at the top of the gauge. Zero stock has no painted height.
+export function stockHeight(count: number, limit: number, span: number) {
+  if (count <= 0) return 0
+  return Math.max(0, span) * (limit > 0 ? Math.min(1.18, count / limit) : 1.18)
+}
+
 export function layout(W: number, H: number) {
   const phone = W / H < 1.03
   const u = phone ? Math.min(W / 390, H / 844) : Math.min(W / 1440, H / 900)
@@ -34,8 +40,14 @@ export function layout(W: number, H: number) {
   const send = {
     x: left,
     y: (phone ? 228 : 270) * u + room * 0.54,
-    w: (phone ? 169 : 232) * u,
-    h: (phone ? 47 : 64) * u,
+    w: (phone ? 198 : 243) * u,
+    h: (phone ? 46 : 74) * u,
+  }
+  const undo = {
+    x: phone ? craneX - 53 * u : left + 677 * u,
+    y: send.y + (phone ? 50 : 10) * u,
+    w: (phone ? 106 : 148) * u,
+    h: (phone ? 35 : 56) * u,
   }
   const lineY = deck - rise
   const capacity = phone ? 5 : 6
@@ -80,6 +92,7 @@ export function layout(W: number, H: number) {
     loadY,
     craneX,
     send,
+    undo,
     lineY,
     trackL,
     trackR,

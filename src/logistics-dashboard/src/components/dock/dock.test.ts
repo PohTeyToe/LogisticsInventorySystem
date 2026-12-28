@@ -1,9 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { manifest, project, purchase } from './stock'
+import { stockHeight } from './layout'
+import { manifest, orderSlip, project, purchase } from './stock'
 import { answer, contents, reel } from './story'
 import { past } from './past'
 import { sample, previewStock } from './sample'
-import { bookKey, readBook, queue, confirmed, resolve, pendingStock, refused } from './journal'
+import {
+  beginCopy,
+  keepPreview,
+  storeBook,
+  bookKey,
+  readBook,
+  queue,
+  confirmed,
+  resolve,
+  pendingStock,
+  refused,
+} from './journal'
 
 describe('The loading dock', () => {
   it('follows a stack across the line in both directions and deducts outstanding units before buying', () => {
@@ -94,12 +106,11 @@ describe('The loading dock', () => {
     expect(combined.i.incoming).toBe(combined.n)
     expect(contents(copy.loads[0])).toContain(combined.n + ' ' + combined.i.name.toLowerCase())
   })
-  it('lands each what-if parcel separately, holds the totals through the spill and never writes', () => {
+  it('starts with the duplicate over the first delivery and never writes', () => {
     const m = manifest(sample)
     const play = reel(m, past(sample))
-    expect(play(5).quantities).toBeUndefined()
-    expect(play(5.7).quantities?.size).toBe(1)
-    expect(play(6.1).quantities?.size).toBe(2)
+    expect(play(4.8).note).toBe('25 masks due. Another 25?')
+    expect([...play(4.8).quantities!.values()]).toEqual([30, 95, 88])
     expect([...play(9.5).quantities!.values()]).toEqual([30, 95, 88])
     expect(play(11).quantities?.get('PPE-RSP-042')).toBe(30)
     expect(m.index.get('PPE-RSP-042')?.quantity).toBe(5)
@@ -116,8 +127,15 @@ describe('The loading dock', () => {
     const q = (t: number) => play(t).quantities!.get('RLY-SSR-005')
     expect([q(15), q(16.5), q(19)]).toEqual([7, 47, 3])
     expect(play(15).quantities?.get('RBR-GSK-033')).toBeNull()
-    expect(play(19).note).toBe('3 left. The other three were low at first count.')
-    expect(play(21).note).toBe('3 left. Only switches fell below the line.')
+    expect(play(19).note).toBe('3 switches left.')
+    expect(play(21).note).toBe('7 + 40 − 44 = 3 switches.')
+    const arrival = play(16.5).tag
+    const dispatch = play(19).tag
+    expect(dispatch).not.toBe(arrival)
+    expect(shots.filter((shot) => shot.title === '+40 in.').every((shot) => shot.tag === arrival)).toBe(true)
+    expect(shots.filter((shot) => shot.title === '−44 out.').every((shot) => shot.tag === dispatch)).toBe(
+      true,
+    )
   })
   it('maps only the original guest load, and uses the answer ID for a hand order', () => {
     const waiting = readBook(bookKey())
@@ -160,5 +178,58 @@ describe('The loading dock', () => {
     expect(next.pending).toEqual(b.pending.slice(2))
     expect(next.problem).toMatch(/Label rolls.*skipped 1/)
     expect(confirmed(next, next.pending[0]).problem).toBe(next.problem)
+  })
+  it('uses one linear height for the stock and its marker, even as the line is dragged', () => {
+    for (const span of [70, 101, 165, 190]) {
+      for (const i of sample.items) {
+        for (const q of [0, 1, Math.floor(i.reorderLevel / 2), i.reorderLevel])
+          expect(stockHeight(q, i.reorderLevel, span)).toBeCloseTo((q * span) / i.reorderLevel)
+      }
+      expect(stockHeight(5, 12, span)).toBeCloseTo((5 * span) / 12)
+      expect(stockHeight(7, 10, span)).toBeCloseTo(0.7 * span)
+      expect(stockHeight(8, 12, span)).toBeCloseTo((span * 2) / 3)
+      expect(stockHeight(0, 0, span)).toBe(0)
+      expect(stockHeight(1, 0, span)).toBeCloseTo(1.18 * span)
+    }
+  })
+  it('prices the proposed quantities, with separate totals when currencies differ', () => {
+    const { missing } = manifest(sample)
+    const slip = orderSlip(missing)
+    expect(slip.lines.map((line) => line.n)).toEqual([16, 18, 27])
+    expect(slip.total).toBe('$1,934.30')
+    expect(slip.review).toBe(false)
+    const mixed = orderSlip([missing[0], { ...missing[1], currencyCode: 'EUR' }])
+    expect(mixed.review).toBe(true)
+    expect(mixed.total).toBe('$992.00 + €432.00')
+  })
+  it('rejects a repeated purchase at the queue even through retry and overlapping tickets', () => {
+    const m = manifest(sample)
+    const order = purchase(m.goods)
+    const sent = queue(readBook(bookKey()), order)
+    expect(queue(sent, order)).toBe(sent)
+    const retry = { ...sent, retry: true }
+    expect(queue(retry, purchase([m.missing[1]]))).toBe(retry)
+  })
+  it('carries wake-up edits to the replacement guest once, leaving Undo and uncertain writes behind', () => {
+    const user = { guest: true, email: '', tenantId: 7, visit: 'old' }
+    const replacement = { ...user, visit: 'new' }
+    let b = queue(readBook(bookKey(user)), { kind: 'stock', sku: 'LBL-SHP-024', from: 12, to: 11 })
+    b.pending[0].started = true
+    b = queue(b, { kind: 'line', sku: 'CPR-WRE-002', from: 12, to: 11 }, sample)
+    b = queue(b, purchase(manifest(sample).goods), sample)
+    storeBook(bookKey(user), { ...b, undo: [{ kind: 'cancel', id: 1 }] })
+    try {
+      keepPreview(user)
+      beginCopy({ ...replacement, guest: false })
+      expect(readBook(bookKey({ ...replacement, guest: false })).pending).toHaveLength(0)
+      beginCopy(replacement)
+      const transferred = readBook(bookKey(replacement))
+      expect(transferred.pending.map((j) => j.number)).toEqual(b.pending.slice(1).map((j) => j.number))
+      expect(transferred.undo).toEqual([])
+      expect(transferred.problem).toContain('1 change could not be carried over')
+      expect(readBook(bookKey()).pending).toHaveLength(0)
+    } finally {
+      for (const key of [bookKey(), bookKey(user), bookKey(replacement)]) sessionStorage.removeItem(key)
+    }
   })
 })

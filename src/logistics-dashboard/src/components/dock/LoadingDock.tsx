@@ -1,4 +1,5 @@
 import { useContext, useMemo, useEffect, useState } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { useAllInventoryItems } from '../../hooks/queries/useInventoryQueries'
 import { useDashboardOrders, useDashboardMovements } from '../../hooks/queries/useDashboardQueries'
@@ -28,12 +29,14 @@ function snapshot(scope: string) {
 
 function Board({
   stock,
+  client,
   scope,
   menu,
   guest,
   hold,
 }: {
   stock?: Stock
+  client?: QueryClient
   scope: string
   menu?: () => void
   guest: boolean
@@ -41,7 +44,7 @@ function Board({
 }) {
   const [prior] = useState(() => (guest ? snapshot(scope) : sample))
   const clock = useContext(DockClock)
-  const hand = useHand(scope, stock ?? prior, !!stock)
+  const hand = useHand(scope, stock ?? prior, stock ? client : undefined)
   useEffect(() => {
     if (!guest || !stock || hand.pending) return
     try {
@@ -66,6 +69,7 @@ export function Preview({
 }
 
 export default function LoadingDock() {
+  const client = useQueryClient()
   const layout = useOutletContext<LayoutOffer | null>()
   const user = useContext(AuthContext)?.user
   const inventory = useAllInventoryItems(getRefreshInterval() * 1000)
@@ -126,5 +130,14 @@ export default function LoadingDock() {
         <p>There is nothing on the floor yet.</p>
       </div>
     )
-  return <Board key={scope} scope={scope} stock={stock} menu={layout?.onMenuClick} guest={!!user?.guest} />
+  return (
+    <Board
+      key={scope}
+      scope={scope}
+      client={client}
+      stock={stock}
+      menu={layout?.onMenuClick}
+      guest={!!user?.guest}
+    />
+  )
 }

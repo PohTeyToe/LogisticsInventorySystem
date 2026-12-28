@@ -88,9 +88,8 @@ export function reel(m: Manifest, past: Past) {
   })
   if (masks && m.missing.length) {
     const cost = masks.n * masks.i.unitPrice
-    const preview = load.lines.map(
-      (_, j) => new Map(load.lines.slice(0, j + 1).map(({ i, n }) => [i.sku, i.quantity + n])),
-    )
+    // The first delivery is already on the shelves. The crane carries ONLY the duplicate.
+    const received = new Map(load.lines.map(({ i, n }) => [i.sku, i.quantity + n]))
     rounds.push({
       duration: 6.8,
       play: (t) => ({
@@ -98,17 +97,17 @@ export function reel(m: Manifest, past: Past) {
         t,
         tag: 'What if',
         spotlight: masks.i,
-        quantities: preview[preview.filter((_, j) => t >= landing(preview.length, j)).length - 1],
+        quantities: received,
         title:
-          t < 2.45
+          t < 1.9
             ? 'Order all ' + m.belt.length + '?'
-            : t < 4.2
+            : t < 4
               ? 'Masks twice!'
               : '$' + cost.toLocaleString('en-US') + ' extra.',
         note:
-          t < 2.45
-            ? contents(load) + '.'
-            : t < 4.2
+          t < 1.9
+            ? masks.n + ' masks due. Another ' + masks.n + '?'
+            : t < 4
               ? 'No room for the second load.'
               : masks.n + ' extra boxes land on the dock.',
       }),
@@ -120,25 +119,6 @@ export function reel(m: Manifest, past: Past) {
       left = dayName(fall.at)
     const before = Math.max(0, arrival.pos - 0.00001)
     const countAt = playback(m, past)
-    const others = m.belt.filter((g) => g !== i)
-    const otherFalls = past.events.some((e) => {
-      const g = m.index.get(e.sku)
-      return (
-        g &&
-        g !== i &&
-        e.before != null &&
-        e.after != null &&
-        e.before > g.reorderLevel &&
-        e.after <= g.reorderLevel
-      )
-    })
-    const onlyFall = !otherFalls && fall.before! > i.reorderLevel && fall.after! <= i.reorderLevel
-    const alreadyLow =
-      others.length === 3 &&
-      others.every((g) => {
-        const counts = past.events.filter((e) => e.sku === g.sku).flatMap((e) => [e.before, e.after])
-        return counts.every((q) => q === null || q <= g.reorderLevel)
-      })
     rounds.push({
       duration: 10.6,
       play: (t) => {
@@ -149,7 +129,7 @@ export function reel(m: Manifest, past: Past) {
               ? before
               : t < 6.35
                 ? mix(arrival.pos, fall.pos - 0.00001, ramp(5, 6.25, t))
-                : mix(fall.pos, 1, ramp(8.95, 10.6, t))
+                : mix(fall.pos, 1, ramp(8.12, 10.6, t))
         return {
           kind: 'then',
           t,
@@ -157,27 +137,32 @@ export function reel(m: Manifest, past: Past) {
           position,
           quantities: countAt(position),
           transfer: t < 5.45 ? arrival.delta! : fall.delta!,
-          tag: t < 2.3 ? 'Two weeks ago' : t < 5.65 ? arrived : t < 8.95 ? left : 'Back to today',
+          tag: t < 2.3 ? 'Two weeks ago' : t < 6.35 ? arrived : t < 8.12 ? left : 'Back to today',
           title:
             t < 4.25
               ? 'Power switches'
               : t < 6.35
                 ? '+' + arrival.delta + ' in.'
-                : '−' + Math.abs(fall.delta!) + ' out.',
+                : t < 8.12
+                  ? '−' + Math.abs(fall.delta!) + ' out.'
+                  : fall.after + ' left.',
           note:
             t < 2.3
               ? 'Where did they go?'
               : t < 4.25
-                ? arrival.before + ' on the shelf before delivery.'
+                ? arrival.before + ' on the shelf.'
                 : t < 6.35
                   ? arrival.after + ' switches on the shelf.'
-                  : fall.after +
-                    ' left. ' +
-                    (onlyFall && t >= 8.95
-                      ? 'Only switches fell below the line.'
-                      : alreadyLow
-                        ? 'The other three were low at first count.'
-                        : 'That was the count that day.'),
+                  : t < 8.12
+                    ? fall.after + ' switches left.'
+                    : arrival.before +
+                      ' + ' +
+                      arrival.delta +
+                      ' − ' +
+                      Math.abs(fall.delta!) +
+                      ' = ' +
+                      fall.after +
+                      ' switches.',
         }
       },
     })
@@ -188,15 +173,15 @@ export function reel(m: Manifest, past: Past) {
     rounds.push({
       duration: 5.3,
       play: (t) => {
-        const removed = Math.round(taken * ramp(0.85, 3.25, t))
+        const removed = Math.round(taken * ramp(0.9, 3.92, t))
         return {
           kind: 'take',
           t,
           spotlight: spare,
           tag: 'What if',
-          title: t < 3.25 ? 'Take ' + taken + '?' : m.belt.length + 1 + ' low.',
+          title: t < 3.85 ? 'Take ' + taken + '?' : m.belt.length + 1 + ' low.',
           note:
-            t < 3.25
+            t < 3.85
               ? spare.name + ' drop from ' + spare.quantity + ' to ' + end + '.'
               : spare.name + ' join the belt.',
           quantities: new Map([[spare.sku, spare.quantity - removed]]),

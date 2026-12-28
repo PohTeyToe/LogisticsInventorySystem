@@ -166,3 +166,47 @@ test('a held arrow and a second fast pull cannot receive the next order', async 
   expect(ids.size).toEqual(1)
   await expect(cargo).toHaveAccessibleName(/500 Boxes/)
 })
+
+test('a confirmed take never flashes the old count or re-enables Send, even between frames', async ({
+  page,
+}) => {
+  let orders = 0
+  const snapshots: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/api/purchaseorder')) orders++
+  })
+  await openCopy(page)
+  const send = page.locator('[data-id=send]')
+  await expect(send).toHaveAccessibleName(
+    /16 Copper wire.*18 Rubber seals.*27 Power switches.*Total \$1,934\.30/,
+  )
+  const watch = await page.evaluateHandle(() => {
+    const stock = document.querySelector<HTMLButtonElement>('[data-id="item:LBL-SHP-024"]')!
+    const send = document.querySelector<HTMLButtonElement>('[data-id="send"]')!
+    const states: string[] = []
+    const capture = () => {
+      const name = stock.ariaLabel!.split(',')[1].trim() + ' ' + send.disabled
+      if (name !== states.at(-1)) states.push(name)
+    }
+    const observer = new MutationObserver(capture)
+    for (const element of [stock, send])
+      observer.observe(element, { attributes: true, attributeFilter: ['aria-label', 'disabled'] })
+    capture()
+    return { states, observer }
+  })
+  await page.getByRole('button', { name: /^Label rolls,/ }).press('ArrowDown')
+  const status = page.getByRole('region', { name: 'Loading dock' }).getByRole('status')
+  await expect(status).toContainText('saved.')
+  const area = (await send.boundingBox())!
+  for (let j = 0; j < 5; j++) await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2)
+  await expect(send).toHaveAccessibleName('All covered')
+  await expect(status).toContainText('saved.')
+  snapshots.push(
+    ...(await watch.evaluate(({ states, observer }) => {
+      observer.disconnect()
+      return states
+    })),
+  )
+  expect(snapshots).toEqual(['12 on hand false', '11 on hand false', '11 on hand true'])
+  expect(orders).toBe(1)
+})

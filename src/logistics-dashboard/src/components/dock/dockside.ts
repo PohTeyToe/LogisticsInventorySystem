@@ -1,29 +1,12 @@
 import type { Layers } from './layers'
 import type { Layout, Place } from './layout'
-import type { Good } from './stock'
+import type { Good, Slip } from './stock'
 import type { Caption } from './story'
-import { clamp } from './story'
+import { stockHeight } from './layout'
 import { dayName, type Past } from './past'
 
 export function dockside(a: Layers) {
-  const {
-    tile,
-    at,
-    end,
-    box,
-    oval,
-    dot,
-    line,
-    label,
-    bolt,
-    arrow,
-    paperPlane,
-    big,
-    horizon,
-    stamp,
-    dash,
-    swatch: p,
-  } = a
+  const { tile, at, end, box, dot, line, label, bolt, paperPlane, big, horizon, stamp, dash, swatch: p } = a
   const { ink, snow, grey, steel, sea, red, forest, yellow } = p
   function background(l: Layout) {
     const { W, H, u, deck, lip, base, winch, phone, cols, rackW, rackH } = l
@@ -53,21 +36,15 @@ export function dockside(a: Layers) {
       }
     })
   }
-  function heading(
-    l: Layout,
-    caption: Caption,
-    ordered: boolean,
-    undo: boolean,
-    hint: string,
-    sending: boolean,
-  ) {
+  function heading(l: Layout, caption: Caption, slip: Slip, undo: boolean, sending: boolean) {
     const { title, note, tag } = caption
+    const ordered = !slip.lines.length
     const { u, room, left, send, phone } = l
     const gap = room / u
     const max = phone ? 207 : 868
     tile(
       'heading',
-      [title, note, tag, ordered, undo, hint, sending].join(),
+      [title, note, tag, slip.description, sending].join(),
       (max + 28) * u,
       l.lineY,
       left - 5 * u,
@@ -127,37 +104,80 @@ export function dockside(a: Layers) {
           text.forEach((s, j) => label(s, 0, top + 94 + j * 23, 20, ink, 'left', 650, noteWidth))
         } else label(note, 0, 223 + gap * 0.39, 36, ink, 'left', 610, max)
         end()
-        at(send.x - left + 5 * u, send.y, send.w / 238)
-        box(0, 5, 238, 66, ink, 3.5, 13)
-        box(0, 0, 238, 66, sending ? steel : ordered ? forest : p.berry, 3.5, 13)
-        if (ordered && !sending) a.path('M19 34 L30 45 L49 21', null, 5, snow)
-        else paperPlane(36, 34, 1)
-        label(
-          sending ? 'Sending…' : ordered ? 'All covered' : 'Send order',
-          62,
-          36,
-          30,
-          snow,
-          'left',
-          760,
-          159,
-        )
-        end()
-        const x = phone ? 6 : 274,
-          y = send.y / u + (phone ? 71 : 34)
-        at(x, y, phone ? 0.8 : 1.06)
-        if (undo) {
-          a.path('M4 -3 H19 C35 -3 35 14 20 14 H12 M10 -10 L3 -3 L10 4', null, 3, ink)
-          label('Undo', 38, 3, 23, ink, 'left', 770)
-        } else if (hint) {
-          arrow(6, -7, 0.62, ink, Math.PI)
-          arrow(6, 7, 0.62)
-          line(6, -8, 6, 8, ink, 2.6)
-          label(hint, 21, 1, 20, ink, 'left', 640, phone ? 215 : 425)
+        at(send.x - left + 5 * u, send.y, u)
+        const w = send.w / u,
+          h = send.h / u
+        const priced = !ordered && !sending
+        const c = sending ? steel : ordered ? forest : p.berry
+        const r = phone ? 9 : 13,
+          stroke = phone ? 2.5 : 3.5
+        if (priced && !slip.review) {
+          const n = slip.lines.length
+          const span = phone ? w : Math.min(400, n * 108)
+          const row = phone ? 35 : h - 8
+          at(phone ? 0 : w + 12, phone ? h + 2 : 4)
+          box(0, 0, span, row, snow, stroke, r)
+          slip.lines.forEach(({ i, n: quantity }, j) => {
+            const width = span / n
+            const x = width * (j + 0.5)
+            if (j) line(width * j, row * 0.18, width * j, row * 0.82, p.steel, 1)
+            const scale = Math.min(width / (phone ? 127 : 110), phone ? 0.52 : 0.94)
+            at(x - Math.min(width * 0.21, phone ? 15 : 23), row / 2, scale)
+            stamp(i.key)
+            end()
+            label(
+              quantity,
+              x + Math.min(width * 0.225, phone ? 15 : 24),
+              row * 0.53,
+              phone ? (n === 4 ? 15 : 17) : 26,
+              ink,
+              'center',
+              800,
+              width * 0.44,
+            )
+          })
+          end()
         }
+        box(0, phone ? 3 : 5, w, h, ink, stroke, r)
+        box(0, 0, w, h, c, stroke, r)
+        const x = phone ? 28 : 35
+        if (ordered && !sending) {
+          at(x, h / 2, phone ? 0.78 : 1)
+          a.path('M-16 0 L-5 11 L14 -13', null, 5, snow)
+          end()
+        } else paperPlane(x, h / 2, phone ? 0.76 : 1)
+        const text = sending
+          ? 'Sending…'
+          : ordered
+            ? 'All covered'
+            : slip.review
+              ? 'Review order'
+              : 'Send order'
+        const center = w / 2 + (phone ? 16 : 22)
+        label(text, center, h * (priced ? 0.325 : 0.53), phone ? 21 : 29, snow, 'center', 780, w - 2 * x)
+        if (priced)
+          label(
+            slip.review ? slip.lines.length + ' products' : slip.total,
+            center,
+            h * 0.775,
+            phone ? 16 : 23,
+            snow,
+            'center',
+            660,
+            w - 2 * x,
+          )
         end()
       },
     )
+    if (undo) {
+      const b = l.undo
+      tile('undo', '', b.w, b.h, b.x, b.y, () => {
+        at(b.w * 0.13, b.h * 0.48, u * (phone ? 0.82 : 1.08))
+        a.path('M4 -3 H19 C35 -3 35 14 20 14 H12 M10 -10 L3 -3 L10 4', null, 3, ink)
+        label('Undo', 38, 3, 23, ink, 'left', 770)
+        end()
+      })
+    }
   }
   function track(
     l: Layout,
@@ -279,8 +299,7 @@ export function dockside(a: Layers) {
     q: number | null,
     hot: boolean,
     offset: number,
-    lift: number,
-    grow: number,
+    pulse: number,
     status: 'quiet' | 'focus' | 'live',
     preview: boolean,
   ) {
@@ -294,12 +313,18 @@ export function dockside(a: Layers) {
           : status === 'live' && q + i.incoming > i.reorderLevel
             ? sea
             : p.berry
-    const key = [q, i.reorderLevel, hot, f, i.name, preview].join()
+    const narrow = phone && slotWidth < 88 * u
+    const name = narrow
+      ? (({ CPR: 'Wire', RLY: 'Switches', RBR: 'Seals', LBL: 'Rolls' } as Record<string, string>)[i.key] ??
+        i.name)
+      : i.name
+    const key = [q, i.reorderLevel, hot, f, name, preview, narrow].join()
     // Keep the original canvases when the belt widens or another product joins it.
     const w = l.beltWidth
     const step = w,
       scale = Math.min(phone ? 0.69 : 1, w / (phone ? 132 : 263) / u) * u
-    const top = h * 1.4
+    const top = h * 1.56
+    const height = stockHeight(q ?? 0, i.reorderLevel, h - offset)
     const bx = w / 2,
       by = top + lip * 0.32
     tile(
@@ -313,7 +338,7 @@ export function dockside(a: Layers) {
         const X = Math.max(bx - step * 0.37, 23 * scale)
         const Y = top - h + offset
         if (q !== null) {
-          const level = top - (h - offset) * clamp(q / Math.max(1, i.reorderLevel), 0, 1.18)
+          const level = top - height
           line(X, Y, X, top - 6 * u, p.smoke, 7 * scale)
           line(X, level, X, top - 6 * u, f, 5 * scale)
           dot(X, level, 6 * scale, f, 2 * scale, snow)
@@ -327,13 +352,22 @@ export function dockside(a: Layers) {
         box(bx - bw / 2, by, bw, bh, preview ? yellow : f, hot ? 4 * u : 3 * u, 6 * u, hot ? yellow : ink)
         const text = preview ? ink : snow
         if (phone || w < 195 * u) {
-          const split = phone && i.name.length > 8 && i.name.includes(' ')
-          label(q ?? '?', bx, by + bh * 0.265, 22 * u, text, 'center', 800, bw - 8 * u)
+          const split = phone && name.length > 8 && name.includes(' ')
+          label(
+            q ?? '?',
+            bx,
+            by + bh * (split ? 0.265 : 0.31),
+            (narrow ? 25 : 22) * u,
+            text,
+            'center',
+            800,
+            bw - 8 * u,
+          )
           if (split) {
-            const [word, ...rest] = i.name.split(' ')
+            const [word, ...rest] = name.split(' ')
             label(word, bx, by + bh * 0.58, 14 * u, text, 'center', 720, bw - 4 * u)
             label(rest.join(' '), bx, by + bh * 0.84, 14 * u, text, 'center', 720, bw - 4 * u)
-          } else label(i.name, bx, by + bh * 0.74, 15 * u, text, 'center', 700, bw - 6 * u)
+          } else label(name, bx, by + bh * 0.75, (narrow ? 16 : 15) * u, text, 'center', 700, bw - 6 * u)
         } else {
           label(q ?? '?', bx - bw * 0.34, by + bh * 0.55, 38 * u, text, 'center', 800, bw * 0.27)
           line(bx - bw * 0.19, by + 10 * u, bx - bw * 0.19, by + bh - 10 * u, p.smoke, 2 * u)
@@ -344,52 +378,80 @@ export function dockside(a: Layers) {
       slotWidth / w,
       1,
     )
-    const width = Math.min(l.beltWidth * 0.78, (phone ? 80 : 203) * u)
-    const fitted = Math.min(width, slotWidth * 0.78)
-    const high = h * 1.28
-    const dx = x + (phone ? 6 : 3) * u
+    // The flag and art share one height. Motion can change the width or
+    // bring a parcel across the belt, never lift the stock off its baseline.
+    const width = Math.min(slotWidth * (phone ? 0.69 : 0.71), (phone ? 76 : 214) * u)
+    const dx = x + Math.min(slotWidth * 0.106, (phone ? 10 : 22) * u)
+    if (!q) {
+      tile('empty' + i.sku, String(q), slotWidth, h, x - slotWidth / 2, y - h, () => {
+        const words = q === null ? (phone ? ['Not', 'counted', 'yet'] : ['Not counted', 'yet']) : ['Empty']
+        const size = (phone ? 15 : 26) * u
+        words.forEach((word, j) =>
+          label(
+            word,
+            slotWidth / 2,
+            h * 0.54 + (j - (words.length - 1) / 2) * size * 1.04,
+            size,
+            q === null ? ink : red,
+            'center',
+            740,
+            slotWidth - 14 * u,
+          ),
+        )
+      })
+      return
+    }
+    const sx = 1 + 0.054 * pulse
     tile(
       'product' + i.sku,
-      [q, i.reorderLevel, i.key].join(),
+      [i.key, q].join(),
       width,
-      high,
-      dx - fitted / 2,
-      y - high * grow - lift,
+      height,
+      dx - (width * sx) / 2,
+      y - height,
       () => {
-        const s = width / 202
-        at(width / 2, high - 2 * s, s)
-        if (q === null) {
-          label('Not counted', 0, -115, 34, ink, 'center', 720, 193)
-          label('yet', 0, -73, 34, ink)
-        } else if (q) {
-          oval(0, -3, 92, 7, p.floorShadow)
-          const ratio = q / Math.max(1, i.reorderLevel)
-          const natural = (
-            {
-              RLY: Math.min(3, Math.ceil(q / 8)) * 110,
-              'PPE-RSP': Math.min(4, Math.ceil(q / 3)) * 54,
-              CPR: 135,
-              RBR: Math.min(8, q) * 27 + 11,
-            } as Record<string, number>
-          )[i.key]
-          const height = (h / s) * (ratio > 1 ? 1.13 : clamp(Math.sqrt(ratio) * 1.08, 0.33, 0.94))
-          if (natural) {
-            const sy = Math.min(height / natural, ratio > 1 ? 2 : 1.17)
-            at(0, 0, Math.min(1, Math.max(0.68, sy)), 0, sy)
-            big(i.key, q)
-            end()
-          } else {
-            const size = Math.min(3.25, height / 49)
-            at(0, -size * 23, size)
-            stamp(i.key)
-            end()
-          }
-        } else label('Empty', 0, -47, 38, red)
-        end()
+        const count = Math.min(q, 8)
+        // Bounds include the outside ink strokes of each drawing. Artwork that
+        // would get very wide at a low count keeps the same silhouette.
+        const bounds = (
+          {
+            CPR: [137, 1],
+            RBR: [40 + (count - 1) * 27, 2],
+            RLY: [109 + (Math.min(3, Math.ceil(q / 8)) - 1) * 110, 1],
+            'PPE-RSP': [55 + (Math.min(4, Math.ceil(q / 3)) - 1) * 54, 1],
+          } as Record<string, [number, number]>
+        )[i.key]
+        if (bounds) {
+          const [above, below] = bounds
+          const sy = height / (above + below)
+          const scale = Math.min(width / 192, Math.max(width / 292, sy * 1.44))
+          at(width / 2, height - below * sy, scale, 0, sy)
+          big(i.key, q)
+          end()
+        } else {
+          // All other products travel in a fitted tote with the item's stamp.
+          const stroke = Math.min(height / 5, (phone ? 2 : 3) * u)
+          const w = Math.min(width, Math.max(0.63 * width, height * 1.16))
+          const left = (width - w) / 2
+          box(
+            left + stroke / 2,
+            stroke / 2,
+            w - stroke,
+            height - stroke,
+            p.ice,
+            stroke,
+            Math.min(7 * u, height / 5),
+          )
+          const stripe = Math.min(height * 0.12, 9 * u)
+          box(left + stroke, stroke, w - 2 * stroke, stripe, p.blue)
+          at(width / 2, (height + stripe) / 2, Math.min(w / 63, (height - stripe) / 61))
+          stamp(i.key)
+          end()
+        }
       },
       0,
-      fitted / width,
-      grow,
+      sx,
+      1,
     )
   }
   return { background, heading, track, clock, cutoff, rack, stack }

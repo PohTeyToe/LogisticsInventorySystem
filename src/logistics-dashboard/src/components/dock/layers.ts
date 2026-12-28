@@ -37,6 +37,7 @@ export function layers(root: HTMLElement) {
     let a = cache.get(name)
     if (!a) {
       a = create()
+      a.el.dataset.layer = name
       cache.set(name, a)
     }
     const { el, ctx } = a
@@ -45,9 +46,10 @@ export function layers(root: HTMLElement) {
       if (el.width !== Math.ceil(w * d) || el.height !== Math.ceil(h * d)) {
         el.width = Math.ceil(w * d)
         el.height = Math.ceil(h * d)
-        el.style.width = w + 'px'
-        el.style.height = h + 'px'
       }
+      // A line drag can change the CSS height without changing the rounded bitmap size.
+      el.style.width = w + 'px'
+      el.style.height = h + 'px'
       ctx.setTransform(el.width / w, 0, 0, el.height / h, 0, 0)
       ctx.clearRect(0, 0, w, h)
       brush.use(ctx)

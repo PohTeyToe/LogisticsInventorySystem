@@ -37,6 +37,33 @@ export const purchase = (goods: Good[]): Change => ({
   lines: goods.filter(needs).map((g) => ({ sku: g.sku, quantity: amount(g), unitPrice: g.unitPrice })),
 })
 
+const money = new Map<string, Intl.NumberFormat>()
+function price(value: number, code?: string | null) {
+  const currency = /^[A-Z]{3}$/.test(code ?? '') ? code! : 'USD'
+  if (!money.has(currency))
+    money.set(currency, new Intl.NumberFormat('en-US', { style: 'currency', currency }))
+  return money.get(currency)!.format(value)
+}
+
+/** Use the same quantities as purchase(). Never add amounts in different currencies. */
+export function orderSlip(missing: Good[]) {
+  const lines = missing.map((i) => ({
+    i,
+    n: amount(i),
+    price: price(amount(i) * i.unitPrice, i.currencyCode),
+  }))
+  const totals = new Map<string, number>()
+  for (const { i, n } of lines) {
+    const currency = i.currencyCode || 'USD'
+    totals.set(currency, (totals.get(currency) ?? 0) + n * i.unitPrice)
+  }
+  const total = [...totals].map(([currency, sum]) => price(sum, currency)).join(' + ')
+  const review = lines.length > 4 || lines.some(({ i }) => !i.key) || totals.size > 1
+  const description = lines.map(({ i, n, price }) => n + ' ' + i.name + ' for ' + price).join(', ')
+  return { lines, total, review, description }
+}
+export type Slip = ReturnType<typeof orderSlip>
+
 /** Identity on the dock is the SKU. A fresh guest's database IDs can all differ from the sample's. */
 export function manifest(stock: Stock) {
   const goods = stock.items.map<Good>((i) => ({ ...i, ...product(i.sku, i.name), incoming: 0 }))

@@ -1,14 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { stage, type Feed } from './stage'
-import { manifest, low } from './stock'
-import Ticket from './Ticket'
+import { manifest, low, purchase } from './stock'
+import Ticket, { OrderTicket } from './Ticket'
+import { contents } from './story'
 import styles from './Dock.module.css'
 
 export default function Dock(props: Omit<Feed, 'details'>) {
   const [action, announce] = useState('')
+  const [delivery, announceLoad] = useState('')
+  const [receiptIndex, setReceiptIndex] = useState(0)
+  const [review, setReview] = useState(false)
   const [sku, pick] = useState('')
   const selected = sku && props.stock.items.some((i) => i.sku === sku)
   const change: Feed['change'] = (c) => {
+    announceLoad('')
+    if (c.kind === 'receive') setReceiptIndex(loads.findIndex((o) => o.id === c.id))
     const item = 'sku' in c ? goods.find((i) => i.sku === c.sku)?.name : ''
     announce(
       c.kind === 'send'
@@ -24,18 +30,28 @@ export default function Dock(props: Omit<Feed, 'details'>) {
     change,
     undo: props.undo
       ? () => {
+          announceLoad('')
           announce('Undo')
           props.undo?.()
         }
       : undefined,
     details: pick,
-    inspecting: !!selected,
+    announceLoad,
+    review: () => setReview(true),
+    inspecting: !!selected || review,
   }
   const art = useRef<HTMLDivElement>(null),
     controls = useRef<HTMLDivElement>(null),
     caption = useRef<HTMLParagraphElement>(null)
   const scene = useRef<ReturnType<typeof stage> | null>(null)
-  const { goods, missing } = manifest(props.stock)
+  const { goods, missing, loads } = manifest(props.stock)
+  const nextLoad = loads[receiptIndex] ?? loads[0]
+  const next =
+    action.startsWith('Receive') && !props.pending
+      ? nextLoad
+        ? ' Next delivery. ' + contents(nextLoad) + '.'
+        : ' No more deliveries.'
+      : ''
   useLayoutEffect(() => {
     if (!scene.current && window.ResizeObserver)
       scene.current = stage(art.current!, controls.current!, caption.current!, feed)
@@ -55,7 +71,10 @@ export default function Dock(props: Omit<Feed, 'details'>) {
         <h1>Operations Dashboard</h1>
         <p ref={caption} data-caption="" />
         <p role="status" aria-atomic="true">
-          {action && !props.problem ? action + (props.pending ? ' waiting to save.' : ' saved.') : ''}
+          {delivery ||
+            (action && !props.problem
+              ? action + (props.pending ? ' waiting to save.' : ' saved.' + next)
+              : '')}
         </p>
         <p>
           <span>
@@ -84,6 +103,16 @@ export default function Dock(props: Omit<Feed, 'details'>) {
             </button>
           )}
         </p>
+      )}
+      {review && (
+        <OrderTicket
+          missing={missing}
+          close={() => setReview(false)}
+          send={() => {
+            change(purchase(goods))
+            setReview(false)
+          }}
+        />
       )}
       {selected && <Ticket sku={sku} stock={props.stock} change={change} close={() => pick('')} />}
     </section>

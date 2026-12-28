@@ -19,6 +19,7 @@ export interface Job {
   seedOrder?: Order
   supplierId?: number
   started?: boolean
+  preview?: boolean
 }
 interface Journal {
   pending: Job[]
@@ -54,11 +55,35 @@ export function storeBook(key: string, book: Journal) {
   }
 }
 
+/**
+ * Only unsubmitted gestures made during wake-up can follow a guest to another copy.
+ * Never replay the old visit's Undo history or a write with an uncertain outcome.
+ */
+export function keepPreview(user: User | null) {
+  if (!user?.guest) return
+  const key = bookKey(user)
+  const previous = readBook(key)
+  if (!previous.pending.length) return
+  const pending = previous.pending.filter((job) => job.preview && !job.started && !job.undoing)
+  const skipped = previous.pending.length - pending.length
+  const problem = skipped
+    ? 'Your previous copy ended. ' +
+      skipped +
+      (skipped === 1 ? ' change could' : ' changes could') +
+      ' not be carried over. Check the stock.'
+    : previous.problem
+  storeBook(waiting, { pending, next: previous.next, undo: [], problem })
+  // A reload opens the waiting book. Leaving the same work under the old visit as
+  // well could send it twice if the visitor returns from the browser copy.
+  storeBook(key, { ...previous, pending: previous.pending.filter((job) => !pending.includes(job)) })
+}
+
 /** Called only for a newly created guest. An account can never inherit the preview. */
 export function beginCopy(user: User) {
+  if (!user.guest) return
   const key = bookKey(user)
   const preview = readBook(waiting)
-  if (preview.pending.length) storeBook(key, preview)
+  if (preview.pending.length || preview.problem) storeBook(key, preview)
   try {
     sessionStorage.removeItem(waiting)
   } catch {
@@ -67,12 +92,25 @@ export function beginCopy(user: User) {
 }
 
 export function queue(book: Journal, change: Change | Undo, seed?: Stock, undoing = false): Journal {
+  // Guard the write itself, including retries, stale clicks and orders from a ticket.
+  // Do not silently turn a purchase into a different, partial purchase.
+  if (change.kind === 'send') {
+    const requested = new Set(change.lines.map((line) => line.sku))
+    if (
+      !requested.size ||
+      book.pending.some(
+        ({ change: prior }) => prior.kind === 'send' && prior.lines.some((line) => requested.has(line.sku)),
+      )
+    )
+      return book
+  }
   // A run of keys edits one limit. Never change a request that may already have reached the server.
   const tail = book.pending.at(-1)
   if (
     !undoing &&
     change.kind === 'line' &&
     tail?.change.kind === 'line' &&
+    !!tail.preview === !!seed &&
     !tail.started &&
     !tail.undoing &&
     tail.change.sku === change.sku &&
@@ -82,7 +120,7 @@ export function queue(book: Journal, change: Change | Undo, seed?: Stock, undoin
     if (tail.change.from !== change.to) pending.push({ ...tail, change: { ...tail.change, to: change.to } })
     return { ...book, pending }
   }
-  const job: Job = { number: newNumber(), change, tempId: book.next, undoing }
+  const job: Job = { number: newNumber(), change, tempId: book.next, undoing, preview: !!seed }
   if (change.kind === 'receive' && change.id > 0) job.seedOrder = seed?.orders.find((o) => o.id === change.id)
   return {
     ...book,

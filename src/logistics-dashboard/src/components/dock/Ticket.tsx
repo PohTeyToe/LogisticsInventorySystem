@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { drawing } from './drawing'
 import { dayName, past, utc } from './past'
-import { amount, manifest, needs, purchase, type Change, type Stock } from './stock'
+import { amount, type Good, orderSlip, manifest, needs, purchase, type Change, type Stock } from './stock'
 import styles from './Ticket.module.css'
 
 function Mark({ product }: { product: string }) {
@@ -173,6 +173,58 @@ export default function Ticket({
           </section>
         </div>
       </article>
+    </dialog>
+  )
+}
+
+/** A long, mixed-currency or unfamiliar order needs more room than the dock slip. */
+export function OrderTicket({
+  missing,
+  send,
+  close,
+}: {
+  missing: Good[]
+  send: () => void
+  close: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const el = dialog.current
+    el?.showModal()
+    return () => el?.close?.()
+  }, [])
+  const slip = orderSlip(missing)
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.ticket}
+      aria-label="Review order"
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <header>
+        <h2>Review order</h2>
+        <button aria-label="Close" onClick={close}>
+          <X />
+        </button>
+      </header>
+      <div className={styles.review}>
+        {slip.lines.map(({ i, n, price }) => (
+          <p key={i.sku}>
+            <strong>
+              {n} {i.name}
+            </strong>
+            <span>{price}</span>
+          </p>
+        ))}
+        {slip.lines.length ? (
+          <button onClick={send}>Send order for {slip.total}</button>
+        ) : (
+          <p>All covered.</p>
+        )}
+      </div>
     </dialog>
   )
 }

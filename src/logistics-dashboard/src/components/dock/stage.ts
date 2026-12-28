@@ -4,7 +4,16 @@ import { dockside } from './dockside'
 import { motion, wave } from './motion'
 import { dayName, past } from './past'
 import { answer, clamp, contents, landing, ramp, reel, unloaded, type Caption, type Shot } from './story'
-import { manifest, project, purchase, type Good, type Stock, type Change, type Load } from './stock'
+import {
+  manifest,
+  orderSlip,
+  project,
+  purchase,
+  type Good,
+  type Stock,
+  type Change,
+  type Load,
+} from './stock'
 
 export interface Feed {
   stock: Stock
@@ -12,6 +21,8 @@ export interface Feed {
   change: (change: Change) => void
   details: (sku: string) => void
   menu?: () => void
+  review?: () => void
+  announceLoad?: (text: string) => void
   undo?: () => void
   inspecting?: boolean
   hold?: (yes: boolean) => void
@@ -46,6 +57,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   let feed = initial
   let stock = feed.stock
   let m = manifest(stock),
+    offer = orderSlip(m.missing),
     history = past(stock),
     play = reel(m, history)
   let l: Layout,
@@ -190,18 +202,19 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     button(
       'send',
       m.missing.length
-        ? 'Send order for ' + m.missing.length + ' products'
+        ? (offer.review ? 'Review' : 'Send') +
+            ' order for ' +
+            m.missing.length +
+            ' products. ' +
+            offer.description +
+            '. Total ' +
+            offer.total
         : m.loads.some((o) => o.id < 0)
           ? 'Sending order'
           : 'All covered',
       send,
     ).disabled = !m.missing.length
-    if (feed.undo)
-      button(
-        'undo',
-        'Undo',
-        area(send.x + (phone ? 57 : 328) * u, send.y + (phone ? 71 : 34) * u, 116 * u, 43 * u),
-      )
+    if (feed.undo) button('undo', 'Undo', l.undo)
     const o = load()
     if (o && o.id > 0 && pos === 1 && scene?.kind !== 'then' && !receipt) {
       button(
@@ -209,7 +222,11 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         'Pull it down to receive ' +
           o.order.status.toLowerCase() +
           ' order. ' +
-          o.lines.map(({ i, n }) => n + ' ' + i.name).join(', '),
+          o.lines.map(({ i, n }) => n + ' ' + i.name).join(', ') +
+          '. Delivery ' +
+          (loadIndex + 1) +
+          ' of ' +
+          m.loads.length,
         area(craneX, loadY + 40 * s, 262 * s, 179 * s),
       )
       if (m.loads.length > 1)
@@ -329,16 +346,23 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     const historic = position < 1 || scene?.kind === 'then'
     const coords = historic
       ? { bar: 0, side: 0 }
-      : move.crane(l, o, time, scene, dy, m.loads.length > 1, delivery)
+      : move.crane(
+          l,
+          o,
+          time,
+          scene,
+          dy,
+          m.loads.length > 1 ? loadIndex + 1 + ' of ' + m.loads.length : '',
+          delivery,
+        )
     if (scene?.kind === 'twice' && o) {
-      move.unload(l, o, scene.t, places, l.deck - l.loadY - 196 * l.load, true)
       move.spill(l, scene.t, o.lines.find((v) => v.i === scene.spotlight)?.n ?? 0)
     }
     if (delivery) move.unload(l, delivery.load, delivery.t, places, delivery.drop)
     if (scene?.kind === 'then' || scene?.kind === 'truck')
       move.drive(l, scene, scene.spotlight && places.get(scene.spotlight.sku))
     if (changing) {
-      const place = places.get(changing.sku)
+      const place = bins.get(changing.sku)
       if (place) move.armful(l, scene!, place)
     }
     return coords
@@ -369,13 +393,11 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       landingCounts ??
       scene?.quantities ??
       (pos === 1 ? undefined : new Map(m.goods.map((i) => [i.sku, history.count(i.sku, pos, i.quantity)])))
-    const hint = scene && scene.t > 2.75 ? 'Pull the line' : 'Drag any item'
     const paintKey = [
       scene?.title,
       !!receipt,
       !!unloading,
       scene?.note,
-      hint,
       hover,
       hand?.id,
       hand?.change && 'to' in hand.change ? hand.change.to : '',
@@ -450,21 +472,12 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       paint.heading(
         l,
         cap,
-        !m.missing.length,
+        shown === m ? offer : orderSlip(shown.missing),
         !!feed.undo,
-        hint,
         m.loads.some((o) => o.id < 0),
       )
       paint.cutoff(l, offset, pulled ? places.get(pulled) : undefined)
-      paint.track(
-        l,
-        history,
-        pos,
-        paused,
-        pages,
-        page,
-        feed.pending ? 'Saving…' : feed.sample ? 'Sample data' : '',
-      )
+      paint.track(l, history, pos, paused, pages, page, feed.pending ? 'Saving…' : 'Drag down to take')
     }
     for (const [sku, p] of places) {
       if (!p.belt && sku !== flight?.sku) continue
@@ -474,16 +487,16 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       const start = scene?.kind === 'today' ? scene.t - stars.indexOf(i) * 0.39 : 10
       const bounce = p.belt && start >= 0 && start < 0.74 ? Math.sin((start * Math.PI) / 0.74) ** 2 : 0
       const truck = scene?.kind === 'truck' && counts?.has(sku) ? scene.t - 2.6 : 10
-      const grow = truck < 1 ? 1 - 0.68 * Math.exp(-5 * truck) * Math.cos(truck * 9) : 1
+      const settle = truck < 1 ? Math.exp(-3 * truck) * Math.sin(truck * 10) : 0
       const moving = flight?.sku === sku ? ramp(0, 0.48, time - flight.start) : 1
-      const lift = bounce * (phone ? 13 : 31) * u + Math.sin(moving * Math.PI) * u * 17
+      const pulse = bounce + settle + Math.sin(moving * Math.PI)
       const status =
         scene?.kind === 'then' && scene.spotlight?.sku === sku
           ? 'focus'
           : pos < 1 || scene?.kind === 'then'
             ? 'quiet'
             : 'live'
-      if (p.belt) paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, status, proposed(sku))
+      if (p.belt) paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, pulse, status, proposed(sku))
       if (moving < 1 && flight) {
         art.stationary(false)
         const { from } = flight
@@ -566,12 +579,15 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     takeOver()
     if (id === 'send' && m.missing.length) {
       undoTarget = 'send'
-      feed.change(purchase(m.goods))
+      if (offer.review) feed.review?.()
+      else feed.change(purchase(m.goods))
     }
     if (id === 'undo') feed.undo?.()
     if (id === 'cargo' && load()) receive(load())
-    if (id === 'next' || id === 'previous')
+    if ((id === 'next' || id === 'previous') && m.loads.length) {
       loadIndex = (loadIndex + (id === 'next' ? 1 : -1) + m.loads.length) % m.loads.length
+      feed.announceLoad?.('Delivery ' + (loadIndex + 1) + ' of ' + m.loads.length + '. ' + contents(load()))
+    }
     if (id === 'page') page++
     if (id.startsWith('item:') || id.startsWith('rack:')) feed.details(id.slice(5))
     draw()
@@ -773,6 +789,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       if (stock !== next.stock) {
         stock = next.stock
         m = manifest(stock)
+        offer = orderSlip(m.missing)
         history = past(stock)
         play = reel(m, history)
         if (loadIndex >= m.loads.length) loadIndex = 0

@@ -187,3 +187,14 @@ test('two events the same day have separate slider positions and rounds stay out
   await expect(dock.getByRole('status')).toBeEmpty()
   await expect(dock.locator('[aria-live]')).toHaveCount(0)
 })
+
+test('the crane announces the selected delivery and its entire load', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByText('Recent Stock Movements')).toBeVisible()
+  const dock = page.getByRole('region', { name: 'Loading dock' })
+  await dock.getByRole('button', { name: 'Next delivery' }).press('Enter')
+  await expect(dock.getByRole('status')).toHaveText('Delivery 2 of 4. 500 boxes, 72 tape, 30 pallets')
+  await dock.getByRole('button', { name: 'Previous delivery' }).press('Enter')
+  await expect(dock.getByRole('status')).toHaveText('Delivery 1 of 4. 25 masks, 30 hard hats, 40 gloves')
+})

@@ -96,3 +96,51 @@ test.describe('Opening a guest copy during a round', () => {
     await expect(dock).toContainText('What if $850 extra.', { timeout: 10000 })
   })
 })
+
+test.describe('When the server replaces an expired guest', () => {
+  test.skip(process.env.VITE_DEMO !== 'true', 'Only the public site has guests')
+  test.use({ storageState: { cookies: [], origins: [] } })
+  test('transfers only the new tab’s wake-up changes to the replacement copy', async ({ page, context }) => {
+    test.setTimeout(50000)
+    await page.goto('/')
+    await expect(page.getByText('Recent Stock Movements')).toBeVisible()
+    const tab = await context.newPage()
+    await page.close()
+    await tab.emulateMedia({ reducedMotion: 'reduce' })
+    let release!: () => void
+    const wake = new Promise<void>((r) => {
+      release = r
+    })
+    // StrictMode can start two wake-up probes. Neither can succeed on the expired visit.
+    let replaced = false
+    await tab.route('**/api/category', async (route) => {
+      if (replaced) return route.continue()
+      await wake
+      await route.fulfill({ status: 401, json: {} })
+    })
+    tab.on('response', (response) => {
+      if (response.url().endsWith('/api/auth/guest') && response.ok()) replaced = true
+    })
+    const orders: number[] = []
+    tab.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/api/purchaseorder'))
+        orders.push(req.postDataJSON().items.length)
+    })
+    await tab.goto('/')
+    const copper = tab.locator('[data-id="line:CPR-WRE-002"]')
+    await copper.press('ArrowDown')
+    await tab.locator('[data-id=send]').click()
+    await expect(copper).toHaveAttribute('aria-valuenow', '11')
+    expect(orders).toHaveLength(0)
+    release()
+    await expect(tab.getByText('Recent Stock Movements')).toBeVisible({ timeout: 18000 })
+    await expect(tab.locator('[data-id=send]')).toHaveAccessibleName('All covered')
+    expect(replaced).toBe(true)
+    await tab.reload()
+    await expect(tab.getByText('Recent Stock Movements')).toBeVisible()
+    await expect(copper).toHaveAttribute('aria-valuenow', '11')
+    await expect(tab.locator('[data-id=send]')).toHaveAccessibleName('All covered')
+    expect(orders).toEqual([3])
+    await tab.close()
+  })
+})
