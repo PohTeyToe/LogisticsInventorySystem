@@ -73,7 +73,7 @@ function Gate({ children }: { children: ReactNode }) {
 const OFFER_MS = 5_000;
 const STOCK: SceneItem[] = firstStock.map((item) => ({ ...item, incoming: 0, ordered: 0, warehouse: item.warehouseName, category: '' }));
 
-/** The wait for the server. Every new copy starts with the same stock, so the floor can already stand there, and opening the app moves nothing. */
+/** The wait for the server. Every new copy starts with the same stock, so the floor can already stand there. */
 function Waking({ mayStart }: { mayStart: boolean }) {
   const [passed, setPassed] = useState(0);
   useEffect(() => {
@@ -87,7 +87,7 @@ function Waking({ mayStart }: { mayStart: boolean }) {
   const groups = useMemo(() => lowestFirst(STOCK).map((group) => ({ ...group, plain: true })), []);
 
   return (
-    <Screen scene={<Scene items={STOCK} groups={groups} narrow={narrow} headroom={narrow ? 330 : stacked ? 300 : 230} />}>
+    <Screen scene={<Scene items={STOCK} groups={groups} narrow={narrow} belt headroom={narrow ? 330 : stacked ? 300 : 230} />}>
       <div role="status">
         <h1 className={styles.title}>{slow ? 'Waking up the demo server' : 'Opening the dashboard'}</h1>
         {slow && <p className={styles.text}>This usually takes under a minute. The dashboard then opens by itself.</p>}

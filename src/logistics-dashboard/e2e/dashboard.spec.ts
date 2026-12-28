@@ -1,13 +1,64 @@
 import { test, expect, type Page } from '@playwright/test';
 
+/** The run through the last days has tests of its own. */
+const played = (page: Page) => page.addInitScript(() => sessionStorage.setItem('logistics-floor-played', 'yes'));
+
+test.describe('The run through the last days', () => {
+  const floor = (page: Page) => page.evaluate(() => [...document.querySelectorAll('[data-stack]')].filter((stack) => !stack.querySelector('button')!.getAttribute('aria-label')!.includes(`: ${stack.querySelector('[data-count]')!.textContent} in stock`)).length);
+
+  test('plays once by itself, saves nothing, and ends on today', async ({ page }) => {
+    const writes: string[] = [];
+    page.on('request', (request) => { if (request.url().includes('/api/') && !['GET', 'OPTIONS'].includes(request.method())) writes.push(request.url()); });
+    await page.goto('/');
+    await expect(page.getByText('How it got here:')).toBeVisible({ timeout: 15_000 });
+    expect(await floor(page)).toBeGreaterThan(5); // Not today yet.
+    await expect(page.locator('[data-crane]')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible({ timeout: 15_000 });
+    expect(await floor(page)).toBe(0);
+    expect(writes).toEqual([]);
+    await page.getByRole('link', { name: 'Suppliers' }).first().click();
+    await page.getByRole('link', { name: 'Dashboard' }).first().click();
+    await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
+    expect(await floor(page)).toBe(0);
+  });
+
+  test('gives way to a hand, which pulls from what is really there', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('How it got here:')).toBeVisible({ timeout: 15_000 });
+    const stack = page.getByRole('button', { name: /^LED Panel Light/ });
+    const before = Number(/: (\d+) in stock/.exec((await stack.getAttribute('aria-label'))!)![1]);
+    // By its top, which was higher then than it is today.
+    const goods = (await page.locator('[data-stack]', { has: stack }).locator('svg[class*="goods"]').boundingBox())!;
+    await page.mouse.move(goods.x + 18, goods.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(goods.x + 18, goods.y + 68, { steps: 10 });
+    await page.mouse.up();
+    const took = Number(/\d+/.exec((await page.getByText(/^Took \d+\./).textContent())!)![0]);
+    await expect(stack).toHaveAccessibleName(new RegExp(`: ${before - took} in stock`));
+    expect(await floor(page)).toBe(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(stack).toHaveAccessibleName(new RegExp(`: ${before} in stock`));
+  });
+});
+
+/** Pulls with the mouse, by this many pixels. */
+async function pull(page: Page, name: RegExp, pixels: number) {
+  const box = (await page.getByRole('button', { name }).boundingBox())!;
+  await page.mouse.move(box.x + 18, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 18, box.y + 40 + pixels, { steps: 10 });
+  await page.mouse.up();
+}
+
 test.describe('Dashboard Page', () => {
   test.beforeEach(async ({ page }) => {
+    await played(page);
     await page.goto('/');
     await expect(page.getByRole('button', { name: /in stock, reorder at/ }).first()).toBeAttached({ timeout: 15_000 });
   });
 
-  test('starts still, with one stack that shows where to begin', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
+  test('stands still, with one stack that shows where to begin', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: '4 of 32 warehouse products are running low.' })).toBeVisible();
     await expect(page.locator('[data-stack]')).toHaveCount(32);
     // The grip is on the scarcest one, which stands first.
     await expect(page.getByRole('slider')).toHaveCount(1);
@@ -18,7 +69,7 @@ test.describe('Dashboard Page', () => {
     expect(await running()).toBe(0);
   });
 
-  test('the reorder label stands in the yellow with nothing on it, and every stack fits with its grip', async ({ page }) => {
+  test('the reorder label stands in the yellow with nothing on it, and every stack fits with its grip, or runs out at the top of a phone', async ({ page }) => {
     for (const [width, height] of [[1200, 720], [1366, 650], [1280, 600], [1440, 900], [390, 844], [320, 568], [768, 1024]]) {
       await page.setViewportSize({ width, height });
       await expect.poll(() => page.evaluate(() => {
@@ -29,20 +80,19 @@ test.describe('Dashboard Page', () => {
         const wrong = [];
         if (box(floor.querySelector('[class*="ground"]')!).top < label.bottom || box(floor.querySelector('[class*="zone"]')!).top > label.top) wrong.push('label outside the yellow');
         if (goods.some((g) => g.left < label.right && g.right > label.left)) wrong.push('stack on the label');
-        if (Math.min(...goods.map((g) => g.top)) - 46 < box(floor).top) wrong.push('tallest stack cut off');
+        if (innerWidth >= 720) { if (Math.min(...goods.map((g) => g.top)) - 46 < box(floor).top) wrong.push('tallest stack cut off'); }
+        else {
+          const stacks = [...floor.querySelectorAll('[data-stack]')].map(box);
+          const edge = stacks.find((s) => s.left < innerWidth && s.right > innerWidth);
+          if (!edge || Math.abs(innerWidth - edge.left - edge.width / 2) > 3) wrong.push('the next stack is not half there');
+          const share = box(floor.querySelector('[class*="zone"]')!).height / (box(floor.querySelector('[class*="ground"]')!).top - box(floor).top);
+          if (Math.abs(share - 1 / 3) > 0.02) wrong.push(`the yellow takes ${share.toFixed(2)}`);
+          if (box(floor.querySelector('[role="slider"]')!).top < box(floor).top) wrong.push('grip cut off');
+        }
         return wrong;
       }), { message: `${width} x ${height}` }).toEqual([]);
     }
   });
-
-  /** Pulls with the mouse, by this many pixels. */
-  async function pull(page: Page, name: RegExp, pixels: number) {
-    const box = (await page.getByRole('button', { name }).boundingBox())!;
-    await page.mouse.move(box.x + 18, box.y + 40);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 18, box.y + 40 + pixels, { steps: 10 });
-    await page.mouse.up();
-  }
 
   test('orders a low stack, receives it, and it is out of the yellow', async ({ page }) => {
     const stack = page.getByRole('button', { name: /^Neoprene Gasket/ });
@@ -100,7 +150,7 @@ test.describe('Dashboard Page', () => {
     await expect(stack).toHaveAccessibleName(/14 in stock/);
     await page.keyboard.press('Enter');
     await expect(stack).toHaveAccessibleName(/5 in stock/);
-    const order = page.getByRole('button', { name: /^Order \d+ more$/ });
+    const order = page.getByRole('button', { name: /^Order \d+ to refill$/ });
     await order.focus();
     await page.keyboard.press('Enter');
     await expect(focused).toHaveText('Receive the delivery');
@@ -120,6 +170,7 @@ test.describe('The floor under a finger', () => {
 
   test.beforeEach(async ({ page }) => {
     saves.length = 0;
+    await played(page);
     page.on('request', (request) => { if (request.method() !== 'GET' && request.url().includes('/api/')) saves.push(`${request.method()} ${new URL(request.url()).pathname}`); });
     await page.goto('/');
     await expect(page.getByRole('button', { name: NAME })).toBeAttached({ timeout: 15_000 });

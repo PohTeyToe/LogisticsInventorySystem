@@ -152,7 +152,7 @@ describe('Pulling a stack', () => {
     expect(taken()).toHaveLength(1)
   })
 
-  it('takes no more than there is when somebody else empties the stack under the hand', async () => {
+  it('lets go of a stack that somebody else empties under the hand', async () => {
     const { item, handle, pull } = await labels()
     pull.start()
     pull.by(-12)
@@ -167,21 +167,6 @@ describe('Pulling a stack', () => {
     expect(inStock()).toBe('0')
     expect(handle).toHaveAttribute('aria-valuenow', '0')
     expect(taken()).toHaveLength(1)
-  })
-
-  it('records the units that were pulled, also when the count changed under the pull', async () => {
-    const { item, handle, pull } = await labels()
-    pull.start()
-    pull.by(-2)
-    expect(handle).toHaveAttribute('aria-valuenow', '10')
-    // One more arrives in another tab.
-    await client.post('/api/stockmovement', { inventoryItemId: item.id, type: 'IN', quantity: 1 })
-    await act(() => queries.invalidateQueries())
-    await waitFor(() => expect(handle).toHaveAttribute('aria-valuenow', '11'))
-    pull.end()
-    await waitFor(() => expect(stored().quantity).toBe(11))
-    expect(taken()).toMatchObject([{ type: 'IN', quantity: 1 }, { type: 'OUT', quantity: 2 }])
-    expect(inStock()).toBe('11')
   })
 
   it('takes a drag back with one press, and needs no crane for that', async () => {
@@ -259,7 +244,8 @@ describe('Pulling a stack', () => {
 
     it('takes all the steps that are left, one after the other and once', async () => {
       const steps = await order(() => 'saved')
-      const button = await screen.findByRole('button', { name: 'Receive the delivery' })
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Receive the delivery' })).not.toHaveAttribute('aria-disabled', 'true'))
+      const button = screen.getByRole('button', { name: 'Receive the delivery' })
       button.click()
       button.click()
       await waitFor(() => expect(status()).toBe('Delivered'))
@@ -267,18 +253,15 @@ describe('Pulling a stack', () => {
       await waitFor(() => expect(inStock()).toBe('22'))
     })
 
-    it.each([
-      ['refused', ['Approved', 'Shipped', 'Shipped', 'Delivered']],
-      ['lost', ['Approved', 'Shipped', 'Delivered']], // It was done, only nobody heard of it.
-    ] as const)('says how far it came when a step is %s, and goes on from there', async (how, sent) => {
-      const steps = await order((step) => (step === 2 ? how : 'saved'))
+    it('says how far it came when a step is not done, and goes on from there', async () => {
+      const steps = await order((step) => (step === 2 ? 'refused' : 'saved'))
       await press(/^Receive the delivery$/)
-      expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: The order is approved so far. No answer from the server.`)
+      expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: The order is approved so far. The next step did not go through.`)
       expect(inStock()).toBe('12')
       expect(outlined(ROLL)).toBeInTheDocument()
       await press(/^Try again$/)
       await waitFor(() => expect(status()).toBe('Delivered'))
-      expect(steps.map((step) => step.status)).toEqual(sent)
+      expect(steps.map((step) => step.status)).toEqual(['Approved', 'Shipped', 'Shipped', 'Delivered'])
       await waitFor(() => expect(inStock()).toBe('22'))
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
@@ -353,7 +336,7 @@ describe('Pulling a stack', () => {
       expect(line()).toBe('Ordering 7.')
       // The button is already the one for what comes next, and waits.
       expect(label().getByRole('button', { name: 'Receive the delivery' })).toHaveAttribute('aria-disabled', 'true')
-      expect(label().queryByText(/^Order \d+ more$/)).not.toBeInTheDocument()
+      expect(label().queryByText(/^Order \d+ to refill$/)).not.toBeInTheDocument()
       const leaving = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(leaving)
       expect(leaving.defaultPrevented).toBe(true) // The browser asks before it loses the order.
@@ -370,7 +353,7 @@ describe('Pulling a stack', () => {
       pull.start()
       pull.by(20)
       pull.end()
-      expect(await screen.findByRole('alert')).toHaveTextContent(`20 ${ROLL}: No answer from the server.`)
+      expect(await screen.findByRole('alert')).toHaveTextContent(`20 ${ROLL}: The server did not answer, and nothing was ordered.`)
       await waitFor(() => expect(part(ROLL)).toHaveAccessibleName(/12 in stock, reorder at 8$/))
       expect(ordered()).toHaveLength(ORDERS)
       const kit = of('First Aid Kit', 3)
@@ -378,7 +361,7 @@ describe('Pulling a stack', () => {
       kit.by(-2)
       kit.end()
       await waitFor(() => expect(movements('SAF-KIT-044')).toHaveLength(1))
-      expect(screen.getByRole('alert')).toHaveTextContent('No answer from the server.')
+      expect(screen.getByRole('alert')).toHaveTextContent('nothing was ordered')
       await press(/^OK$/)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(line()).toBe('Took 2.')
@@ -430,16 +413,22 @@ describe('Pulling a stack', () => {
       await waitFor(() => expect(inStock()).toBe('12'))
     })
 
-    it.each([
-      ['brings in nothing when the first change was not saved', 'refused', /^Nothing to undo\. /, 12],
-      ['leaves it to the visitor when the answer is lost', 'lost', /^Nothing to undo\. .*Could not confirm .* Check the count/, 9],
-    ] as const)('%s', async (_, how, words, left) => {
+    it('brings in nothing when nothing has left', async () => {
       const { posts, answer } = await undoEarly()
-      await answer(how)
-      expect(await screen.findByText(words)).toBeInTheDocument()
+      await answer('refused')
+      expect(await screen.findByText(/^Nothing to undo\. .*nothing was taken\. 12 in stock\.$/)).toBeInTheDocument()
       expect(posts).toHaveLength(1)
-      expect(stored().quantity).toBe(left)
-      await waitFor(() => expect(inStock()).toBe(String(left)))
+      expect(stored().quantity).toBe(12)
+      await waitFor(() => expect(inStock()).toBe('12'))
+    })
+
+    it('asks the server when the answer is lost, and brings back what did leave', async () => {
+      const { posts, answer } = await undoEarly()
+      await answer('lost')
+      await waitFor(() => expect(posts).toHaveLength(2))
+      expect(stored().quantity).toBe(12)
+      await waitFor(() => expect(inStock()).toBe('12'))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })
 
@@ -506,7 +495,9 @@ describe('Pulling a stack', () => {
     for (const status of ['Approved', 'Shipped', 'Delivered']) await client.put(`/api/purchaseorder/${first.id}/status`, { status })
     await client.post('/api/purchaseorder', { supplierId: first.supplierId, items: [{ inventoryItemId: item.id, quantity: 8, unitPrice: 1 }] })
     await press(/^Receive the delivery$/) // This window has not heard of any of that.
-    expect(await screen.findByText('8 on order.')).toBeInTheDocument()
+    expect(await screen.findByText(/^16 (coming down|delivered)\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Receive the delivery' })).not.toBeInTheDocument()
+    await waitFor(() => expect(line()).toBe('8 on order.'), { timeout: 8_000 })
     expect(ordered().at(-1)!.status).toBe('Pending')
     await waitFor(() => expect(inStock()).toBe('28'))
   })

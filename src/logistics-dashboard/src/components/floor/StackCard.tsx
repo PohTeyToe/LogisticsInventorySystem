@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useKeepFocus } from '../../hooks/useKeepFocus';
 import { useSuppliersList } from '../../hooks/queries/useSupplierQueries';
@@ -14,11 +14,13 @@ interface StackCardProps {
   item: InventoryItem;
   /** The units that the stack shows at this moment. */
   units: number;
-  /** Which way a hand pulls it at this moment. */
-  pulling: number;
+  /** Which way a hand pulls it at this moment, and whether it does so with the keys. */
+  pulling: { way: number; keyed?: boolean };
   items: InventoryItem[];
   orders: PurchaseOrder[];
-  /** Those that bring this product. The first one is what the button is for. */
+  /** The one order that the words and the button are about. */
+  order?: PurchaseOrder;
+  /** All that bring this product. */
   open: PurchaseOrder[];
   receiving: boolean;
   /** What was last done to this stack and can be taken back. */
@@ -42,7 +44,7 @@ const FOCUS = ['[data-next]', '[data-rest]'];
 const n = (value: number) => value.toLocaleString();
 
 /** The chosen stack: what it is, what has just happened to it, and the one step that makes sense next. */
-export default function StackCard({ item, units, pulling, items, orders, open, receiving, change, failure, arrived, supplier, asking, onSupplier, onOrder, onUndo, onSeen, onReceive }: StackCardProps) {
+export default function StackCard({ item, units, pulling, items, orders, order, open, receiving, change, failure, arrived, supplier, asking, onSupplier, onOrder, onUndo, onSeen, onReceive }: StackCardProps) {
   const { data: suppliers = [], isError } = useSuppliersList();
   const area = useRef<HTMLElement>(null);
   useKeepFocus(area, FOCUS);
@@ -51,21 +53,20 @@ export default function StackCard({ item, units, pulling, items, orders, open, r
   const total = open.reduce((sum, o) => sum + unitsOf(o, sku), 0);
   const from = supplier || (likelySupplier(item, orders, items, suppliers)?.id ?? 0);
 
-  const said = pulling ? `Let go to ${pulling > 0 ? 'order' : 'use'} them.`
+  const coming = order && (open.length > 1 ? `${n(unitsOf(order, sku))} of ${n(total)} on order.` : `${n(unitsOf(order, sku))} on order.`);
+  const said = pulling.way ? `${pulling.keyed ? 'Press Enter' : 'Let go'} to ${pulling.way > 0 ? 'order' : 'use'} them.`
     : change ? { saving: change.doing, saved: change.done, undoing: change.undoing }[change.state]
     : arrived ? (units === quantity ? `${n(arrived)} delivered.` : `${n(arrived)} coming down.`)
-    : open.length ? `${n(unitsOf(open[0], sku))}${open.length > 1 ? ` of ${n(total)}` : ''} on order.`
-    : isLow(item) ? (quantity === 0 ? 'None left.' : quantity === reorderLevel ? 'At the reorder level.' : `${n(reorderLevel - quantity)} below the reorder level.`)
-    : `Reorder at ${n(reorderLevel)}.`;
+    : coming ?? (isLow(item) ? (quantity === 0 ? 'None left.' : quantity === reorderLevel ? 'At the reorder level.' : `${n(reorderLevel - quantity)} below the reorder level.`)
+    : `Reorder at ${n(reorderLevel)}.`);
   const busy = receiving || (!!change && change.state !== 'saved');
-  // The step for what was just done. An order that is still being placed has its button already, which waits with it.
-  const main = change ? (change.ordering ? 'receive' : isLow(item) && !open.length ? 'order' : undefined)
-    : open.length ? 'receive' : isLow(item) && !arrived ? 'order' : undefined;
-  const label = main === 'receive' ? (receiving ? 'Receiving' : 'Receive the delivery') : `Order ${n(suggestedQuantity(item))} more`;
+  const refill = suggestedQuantity(item);
   // Whoever receives an order receives all of it, so the card says what else comes with it.
-  const others = main === 'receive' && open[0] ? open[0].items.filter((line) => line.itemSku !== sku) : [];
-  const also = others.length > 1 ? `${others.length} other products` : others.map((line) => `${n(line.quantity)} ${line.itemName}`)[0];
-  const go = () => { if (main === 'order') onOrder(suggestedQuantity(item)); else if (open[0]) onReceive(open[0]); };
+  const others = order?.items.filter((line) => line.itemSku !== sku).map((line) => `${n(line.quantity)} ${line.itemName}`) ?? [];
+  const also = others.length > 2 ? `${others[0]} and ${others.length - 1} other products` : others.join(' and ');
+  /** An order that stood here when the card came. The button of any other one waits until its words have been there. */
+  const [first] = useState(order?.id);
+  const stuck = failure?.orderId ? open.find((o) => o.id === failure.orderId) : undefined;
 
   return (
     <section ref={area} className={styles.card} aria-label="Chosen product">
@@ -77,8 +78,8 @@ export default function StackCard({ item, units, pulling, items, orders, open, r
       {failure ? (
         <div className={styles.now} role="alert">
           <p>{failure.text}</p>
-          {failure.orderId && failure.orderId === open[0]?.id
-            ? <button type="button" data-next className={styles.main} onClick={() => onReceive(open[0])}>Try again</button>
+          {stuck
+            ? <button type="button" data-next className={styles.main} onClick={() => onReceive(stuck)}>Try again</button>
             : <button type="button" className={styles.main} onClick={() => onSeen(failure)}>OK</button>}
         </div>
       ) : asking ? (
@@ -93,11 +94,14 @@ export default function StackCard({ item, units, pulling, items, orders, open, r
         </div>
       ) : (
         <div className={styles.now}>
-          <p aria-live="polite">{said}{change && !pulling && !receiving && <button type="button" data-undo className={styles.undo} aria-disabled={change.state === 'undoing'} onClick={() => onUndo(change)}>Undo</button>}
-            {also && !pulling && <span className={styles.also}>Also brings {also}.</span>}
+          <p aria-live="polite">{said}{change && !pulling.way && !receiving && <button type="button" data-undo className={styles.undo} aria-disabled={change.state === 'undoing'} onClick={() => onUndo(change)}>Undo</button>}
+            {change && !change.ordering && coming && !pulling.way && <span className={styles.also}>{coming}</span>}
+            {also && !pulling.way && <span className={styles.also}>Also brings {also}.</span>}
           </p>
-          {/* The same button all the way, so that the focus stays on it. While something is saved, it waits. */}
-          {main && !pulling && <button type="button" data-next className={styles.main} aria-disabled={busy} aria-busy={busy} onClick={() => { if (!busy) go(); }}>{label}</button>}
+          {!pulling.way && (order
+            ? <Receive key={order.id} order={order} busy={busy} late={order.id !== first && !(change?.pulled && change.orderId === order.id)} receiving={receiving} onReceive={onReceive} />
+            : change?.ordering ? <button type="button" data-next className={styles.main} aria-disabled>Receive the delivery</button>
+            : isLow(item) && !open.length && !arrived && <button type="button" data-next className={styles.main} aria-disabled={busy} onClick={() => { if (!busy) onOrder(refill); }}>Order {n(refill)} to refill</button>)}
         </div>
       )}
       <details className={styles.more}>
@@ -118,5 +122,24 @@ export default function StackCard({ item, units, pulling, items, orders, open, r
         {open.length > 0 && <Link to="/purchase-orders">{open.length === 1 ? 'The order' : `All ${open.length} orders`}</Link>}
       </details>
     </section>
+  );
+}
+
+/** Long enough to notice that the words above it are about another order now, and longer than a double click. */
+const READ_MS = 800;
+
+/** The button of one order. It never becomes the button of another one. */
+function Receive({ order, busy, receiving, late, onReceive }: { order: PurchaseOrder; busy: boolean; receiving: boolean; late: boolean; onReceive: (order: PurchaseOrder) => void }) {
+  const [ready, setReady] = useState(!late);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setReady(true), READ_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  const waits = busy || !ready;
+  return (
+    <button type="button" data-next data-order={order.id} className={styles.main} aria-disabled={waits} aria-busy={receiving} onClick={() => { if (!waits) onReceive(order); }}>
+      {receiving ? 'Receiving' : 'Receive the delivery'}
+    </button>
   );
 }

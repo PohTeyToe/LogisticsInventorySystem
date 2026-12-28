@@ -68,7 +68,7 @@ describe('the order on the floor', () => {
   const some = [product(1, 40), product(2, 4), product(3, 18), product(4, 10), product(5, 25)]
 
   it('begins with the scarcest, and with the fewer units where two are equally scarce', () => {
-    expect(lowestFirst(some)).toEqual([{ name: 'In the yellow', ids: [2, 4] }, { name: 'Above it', ids: [3, 5, 1] }])
+    expect(lowestFirst(some)).toEqual([{ name: 'Lowest first', ids: [2, 4, 3, 5, 1] }])
     expect(lowestFirst([product(1, 3, { reorderLevel: 15 }), product(2, 2)]).flatMap((g) => g.ids)).toEqual([2, 1])
   })
 

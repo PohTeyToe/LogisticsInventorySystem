@@ -4,7 +4,7 @@ import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
 import { COPY, choose, inStock, label, labels, onFloor, ordered, part, pause, press, queries, show, stack, stored } from './onTheFloor'
 
-describe('Keep every stack out of the yellow', () => {
+describe('The stock on the floor', () => {
   it('begins with the grip on the scarcest stack, which stands first', async () => {
     show()
     expect(await screen.findByText('4 stacks of 32')).toBeInTheDocument()
@@ -20,7 +20,7 @@ describe('Keep every stack out of the yellow', () => {
     show()
     await choose('Neoprene Gasket Sheet')
     expect(screen.getByText('8 below the reorder level.')).toBeInTheDocument()
-    await press(/^Order 18 more$/) // Enough for twice the reorder level.
+    await press(/^Order 18 to refill$/) // Enough for twice the reorder level.
     expect(await screen.findByText(/Two have an order on the way/)).toBeInTheDocument()
     await waitFor(() => expect(label().getAllByRole('button').filter((button) => !button.matches('[data-undo]')).map((button) => button.textContent)).toEqual(['Receive the delivery']))
     await press(/^Receive the delivery$/)
@@ -33,7 +33,7 @@ describe('Keep every stack out of the yellow', () => {
   it('places one order for two taps, also while the list of orders is slow', async () => {
     show()
     await choose('Neoprene Gasket Sheet')
-    const order = await screen.findByRole('button', { name: 'Order 18 more' })
+    const order = await screen.findByRole('button', { name: 'Order 18 to refill' })
     const before = ordered().length
     client.defaults.adapter = async (config) => {
       if (config.method === 'get') await pause(2_000)
@@ -51,7 +51,7 @@ describe('Keep every stack out of the yellow', () => {
   it('keeps the focus on the next step, up to the delivery', async () => {
     show()
     await choose('Neoprene Gasket Sheet')
-    ;(await screen.findByRole('button', { name: 'Order 18 more' })).focus()
+    ;(await screen.findByRole('button', { name: 'Order 18 to refill' })).focus()
     fireEvent.click(document.activeElement!)
     await waitFor(() => expect(document.activeElement).toHaveTextContent('Receive the delivery'))
     await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-disabled', 'false'))

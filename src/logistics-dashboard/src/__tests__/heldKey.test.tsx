@@ -57,10 +57,10 @@ describe('a key that stays down is one press', () => {
 
   it('on the card of the floor: it orders and does not receive', async () => {
     await open('#/')
-    await screen.findByText('Keep every stack out of the yellow.') // Before that, the same stacks stand on the waiting screen.
+    await screen.findByText('4 of 32 warehouse products are running low.') // Before that, the same stacks stand on the waiting screen.
     const gasket = await screen.findByRole('button', { name: /^Neoprene Gasket/ })
     act(() => gasket.click())
-    const order = await screen.findByText('Order 18 more') // By its words: roles take seconds among so many drawn pieces.
+    const order = await screen.findByText('Order 18 to refill') // By its words: roles take seconds among so many drawn pieces.
     act(() => order.focus())
     const before = orders().length
     await hold('Enter', 1_500)

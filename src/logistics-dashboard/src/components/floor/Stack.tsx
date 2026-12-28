@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { Move } from 'lucide-react';
-import { boxSvg, dropOn, hopOff, tipped, type Box } from './boxes';
+import type { BeltYard } from './belt';
+import { TIP, boxSvg, dropOn, tipped, type Box } from './boxes';
 import type { Crane } from './crane';
 import type { SceneItem } from './plan';
 import { drawLoad, drawOrdered, drawStack, isLow, measure, piecesFor, pulledBy, wantsStillness } from './stack';
@@ -10,9 +11,9 @@ import styles from './Scene.module.css';
 export interface Acts {
   onSelect?: (id: number) => void;
   /** A hand takes this stack and pulls it down (-1) or up (1), or lets go of it (0). */
-  onHold?: (id: number, way: number) => void;
-  /** Let go after this many units. */
-  onRelease?: (id: number, by: number) => void;
+  onHold?: (id: number, way: number, keyed: boolean) => void;
+  /** Let go this many units away from the stock that the hand had in it. Tells whether it counts. */
+  onRelease?: (id: number, by: number, stock: number) => boolean;
   onCount?: (id: number, quantity: number | undefined) => void;
   onLift?: (id: number, e: PointerEvent) => void;
   /** Whether what comes now was only just taken off. */
@@ -20,6 +21,8 @@ export interface Acts {
   /** Says it to a screen reader. */
   say?: (text: string) => void;
 }
+/** Shows a count that was there once, without changing what is there. */
+export interface Player { show: (quantity: number | undefined) => void; crane: (quantity: number) => void }
 /** One hand at a time. The keys give way to a pointer. */
 export interface Hands { id?: number; keyed?: boolean; drop?: () => void }
 
@@ -42,16 +45,25 @@ interface StackProps {
   actsRef: RefObject<Acts>;
   handsRef: RefObject<Hands>;
   onStep: (from: number, by: number) => void;
-  crane: RefObject<Crane | null>;
+  craneRef: RefObject<Crane | null>;
+  belt: RefObject<BeltYard | null>;
+  /** Nothing of it comes higher than this: under the heading, below its words. */
+  roof: number;
+  /** Its number always shows. Otherwise only where it helps: on a low stack, and on the one that somebody holds or points at. */
+  counted: boolean;
   /** The part of the floor that is in the window. */
   view: RefObject<{ left: number; width: number }>;
   /** Stacks whose name has to stay in the window when the floor moves. */
+  players: RefObject<Map<number, Player>>;
   names: RefObject<Map<number, () => void>>;
 }
 
-/** What Undo brings back comes box by box, this far apart. */
-const APART_MS = 48;
+/** What Undo brings back comes box by box, and all of it is there after this time. */
+const BACK_MS = 440;
+const FIRST_MS = 200;
 const MOST = 12;
+/** A box that the hand has only just taken off comes back this fast. */
+const RECALL_MS = 190;
 /** A click may slip this far. */
 const CLEAR = 4;
 /** The grip on top of a stack: at least as large as a fingertip. */
@@ -61,6 +73,8 @@ const clamp = (value: number, least: number, most: number) => Math.min(most, Mat
 const spoken = (stock: number, by: number) => (by > 0 ? `${n(stock)} in stock, order ${n(by)} more` : `Take ${n(-by)}, ${n(Math.max(0, stock + by))} left`);
 
 interface Hand {
+  /** What was in stock when it took hold. The pull is about this number, and is over when there is another one. */
+  stock: number;
   /** Units from where it began, with fractions, because a hand does not move in units. */
   by: number;
   y: number;
@@ -72,7 +86,7 @@ interface Hand {
 
 const alike = <T extends object>(a: T, b: T) => (Object.keys(a) as (keyof T)[]).every((key) => Object.is(a[key], b[key])) && Object.keys(a).length === Object.keys(b).length;
 
-const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, reachable, selects, pulls, lifts, locked, actsRef, handsRef, onStep, crane, view, names }: StackProps) {
+const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, reachable, selects, pulls, lifts, locked, actsRef, handsRef, onStep, craneRef, belt, roof, counted, players, view, names }: StackProps) {
   const { id, sku, reorderLevel } = item;
   const [shown, setShown] = useState(item.quantity);
   const root = useRef<HTMLDivElement>(null);
@@ -86,8 +100,8 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
   /** Units that the crane brings, and whether it has set them down. */
   const [landing, setLanding] = useState<{ units: number; down: boolean }>();
 
-  const place = useRef({ x, width, line, floor, selected });
-  useLayoutEffect(() => { place.current = { x, width, line, floor, selected }; });
+  const place = useRef({ x, width, line, floor, roof, selected });
+  useLayoutEffect(() => { place.current = { x, width, line, floor, roof, selected }; });
   const shownNow = useRef(item.quantity);
   const show = useCallback((quantity: number) => {
     shownNow.current = quantity;
@@ -100,6 +114,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     return () => floorNow.onCount?.(id, undefined);
   }, [id, actsRef]);
 
+  const now = useRef<{ end: (keep: boolean) => void }>({ end: () => {} });
   // What changes the count from elsewhere: Undo, a delivery, or somebody in another window.
   const callOff = useRef<(() => void) | null>(null);
   const arriveNow = useCallback(() => {
@@ -107,6 +122,27 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     callOff.current = null;
     setLanding(undefined);
   }, []);
+  /** The crane brings what stands between these two counts. No crane brings more than the window can show: to a stack that is higher, it comes down at the edge. */
+  const lower = useCallback((from: number, to: number, quick: boolean, onLand: () => void, onGone: () => void) => {
+    const { x: left, width: w, line: l, floor: f, roof: r, selected: first } = place.current;
+    const gauge = measure(sku, to, reorderLevel, w, l);
+    const seen = Math.min(to, Math.max(1, Math.floor((f - r - 40) / gauge.perUnit)));
+    const low = Math.max(0, Math.min(from, seen - 2 * Math.max(1, Math.round(gauge.units))));
+    callOff.current = craneRef.current!.deliver({ x: left, y: f - seen * gauge.perUnit, width: w, roof: r, quick, ...drawLoad(sku, low, seen, gauge, w, id) }, first, onLand, () => { callOff.current = null; onGone(); });
+  }, [id, sku, reorderLevel, craneRef]);
+
+  // What was there once is only drawn. The real count stays beside it, and every hand and every save goes by that one.
+  const [past, setPast] = useState<number>();
+  const pastNow = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const all = players.current;
+    const draw = (quantity: number | undefined) => { pastNow.current = quantity; setPast(quantity); };
+    all.set(id, {
+      show: (quantity) => { if (quantity === undefined) { callOff.current?.(); callOff.current = null; } draw(quantity); },
+      crane: (quantity) => lower(pastNow.current ?? shownNow.current, quantity, true, () => draw(quantity), () => {}),
+    });
+    return () => { all.delete(id); };
+  }, [id, players, lower]);
   const [again, setAgain] = useState(0);
   const latest = useRef(item.quantity);
   useLayoutEffect(() => { latest.current = item.quantity; });
@@ -115,32 +151,46 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     const to = item.quantity;
     if (from === to) return;
     const returns = to > from && actsRef.current.comesBack?.(id);
-    if (hand.current?.live) hand.current.by = Math.max(-to, hand.current.by); // Somebody else changed what this hand is holding.
-    if (returns && !wantsStillness() && !hand.current?.live) { // Undo: the boxes come back one by one, and the number with them.
-      const { units } = measure(sku, to, reorderLevel, place.current.width, place.current.line);
-      const steps = clamp(piecesFor(to, units) - piecesFor(from, units), 1, MOST);
-      const timers = Array.from({ length: steps }, (_, i) => window.setTimeout(() => {
-        show(Math.round(from + ((to - from) * (i + 1)) / steps));
-        if (i === steps - 1) callOff.current = null;
-      }, i * APART_MS));
-      callOff.current = () => timers.forEach(clearTimeout);
+    if (hand.current) now.current.end(false); // Somebody else changed what this hand is holding, so it has to take hold again.
+    if (returns && pastNow.current === undefined && !wantsStillness() && !document.hidden) { // Undo: the boxes come back one by one, and the number with them.
+      const { x: at, width: w, line: l, floor: f } = place.current;
+      const { units, perUnit } = measure(sku, to, reorderLevel, w, l);
+      const [before, after] = [piecesFor(from, units), piecesFor(to, units)];
+      const steps = clamp(after - before, 1, MOST);
+      const lands = Array.from({ length: steps }, (_, i) => FIRST_MS + ((BACK_MS - FIRST_MS) * (i + 1)) / steps);
+      belt.current?.bring(id, sku, lands.slice(0, after - before).map((when, i) => {
+        const index = before + Math.floor((i * (after - before)) / steps);
+        return { at: when, box: { index, width: w, height: Math.min(units, to - index * units) * perUnit, base: f - index * units * perUnit } };
+      }), at);
+      // By the clock and not by counting the calls: a slow device skips some, and the last one always says the whole number.
+      const began = performance.now();
+      const timers: number[] = [];
+      const finish = () => {
+        timers.forEach(clearTimeout);
+        document.removeEventListener('visibilitychange', finish);
+        callOff.current = null;
+        belt.current?.settle(id);
+        if (root.current) show(to);
+      };
+      const count = () => {
+        const passed = performance.now() - began;
+        const there = lands.filter((when) => when <= passed + 4).length;
+        if (there === steps) finish();
+        else if (there) show(Math.round(from + ((to - from) * there) / steps));
+      };
+      lands.forEach((when) => timers.push(window.setTimeout(count, when)));
+      timers.push(window.setTimeout(finish, BACK_MS + 30));
+      document.addEventListener('visibilitychange', finish); // Nobody sees the rest of it.
+      callOff.current = finish;
       return arriveNow;
     }
     // Only here is it known whether a crane is needed, and that hangs on the hand and on what was just undone.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (to < from || wantsStillness() || hand.current?.live || !crane.current) { show(to); return; }
-    const { x: left, width: w, line: l, floor: f, selected: first } = place.current;
-    const gauge = measure(sku, to, reorderLevel, w, l);
-    const seen = Math.min(to, Math.floor((f - 40) / gauge.perUnit)); // No crane brings more than the window can show.
-    if (seen <= from) { show(to); return; }
+    if (to < from || wantsStillness() || pastNow.current !== undefined || !craneRef.current) { show(to); return; }
     setLanding({ units: to - from, down: false });
-    callOff.current = crane.current.deliver(
-      { x: left, y: f - seen * gauge.perUnit, width: w, ...drawLoad(sku, from, seen, gauge, w, id) }, first,
-      () => { show(to); setLanding((now) => now && { ...now, down: true }); },
-      () => { callOff.current = null; setLanding(undefined); },
-    );
+    lower(from, to, false, () => { show(to); setLanding((now) => now && { ...now, down: true }); }, () => setLanding(undefined));
     return arriveNow;
-  }, [id, sku, item.quantity, again, reorderLevel, crane, actsRef, show, arriveNow]);
+  }, [id, sku, item.quantity, again, reorderLevel, craneRef, belt, actsRef, show, arriveNow, lower]);
   // What the hand left there and what the page knows must end up the same, also when nothing was saved.
   const checks = useRef(0);
   const check = () => {
@@ -149,8 +199,9 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
   };
   useEffect(() => () => clearTimeout(checks.current), []);
 
-  /** Someone takes the stack in the hand. Not while another hand is on the floor. */
+  /** Someone takes the stack in the hand. Not while another hand is on the floor, and never at a count that is only being played. */
   const take = (from: Partial<Hand>) => {
+    if (pastNow.current !== undefined) return false;
     const other = handsRef.current;
     if (other.id !== undefined) {
       if (!other.keyed) return false;
@@ -158,26 +209,25 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     }
     arriveNow();
     if (shownNow.current !== item.quantity) show(item.quantity);
-    hand.current = { by: 0, y: 0, live: false, way: 0, ...from };
+    hand.current = { stock: item.quantity, by: 0, y: 0, live: false, way: 0, ...from };
     handsRef.current = { id, keyed: from.pointer === undefined, drop: () => now.current.end(false) };
     return true;
   };
   const pullTo = (by: number) => {
     const h = hand.current;
     if (!h) return;
-    const stock = shownNow.current;
+    const { stock } = h;
     const before = Math.round(h.by);
     h.by = Math.max(-stock, by);
     if (!h.live && !h.by) return; // Nobody knows yet which way it goes.
     const way = Math.sign(h.by) || h.way;
     setPull(h.by);
     const whole = Math.round(h.by);
-    if (way !== h.way) actsRef.current.onHold?.(id, way);
+    if (way !== h.way) actsRef.current.onHold?.(id, way, h.pointer === undefined);
     h.way = way;
     h.live = true;
     if (whole !== before) actsRef.current.onCount?.(id, stock + Math.min(whole, 0));
   };
-  const now = useRef<{ end: (keep: boolean) => void }>({ end: () => {} });
   const end = (keep: boolean) => {
     const h = hand.current;
     if (!h) return;
@@ -185,18 +235,19 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     if (handsRef.current.id === id) handsRef.current = {};
     setPull(undefined);
     if (!h.live) return;
-    const by = keep ? Math.round(Math.max(-shownNow.current, h.by)) : 0;
-    show(shownNow.current + Math.min(by, 0));
-    actsRef.current.onHold?.(id, 0);
+    const by = keep ? Math.round(h.by) : 0; // As it was shown.
+    const counts = !!by && !!actsRef.current.onRelease?.(id, by, h.stock);
+    show(h.stock + (counts ? Math.min(by, 0) : 0));
+    actsRef.current.onHold?.(id, 0, false);
     if (h.pointer === undefined) actsRef.current.say?.(`${n(shownNow.current)} in stock.`); // Instead of what the keys were about to do.
-    if (by) actsRef.current.onRelease?.(id, by);
     check();
   };
   useLayoutEffect(() => { now.current.end = end; });
   // Gone from the floor with a hand on it.
   useEffect(() => () => { if (handsRef.current.id === id) handsRef.current = {}; }, [handsRef, id]);
 
-  const gauge = useMemo(() => measure(sku, shown, reorderLevel, width, line), [sku, shown, reorderLevel, width, line]);
+  const stands = past ?? shown;
+  const gauge = useMemo(() => measure(sku, stands, reorderLevel, width, line), [sku, stands, reorderLevel, width, line]);
 
   /** A drag ends with a click on the stack, which is not meant to choose anything. */
   const dragged = useRef(false);
@@ -215,7 +266,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     }
     if (!h.live && Math.abs(e.clientY - h.y) < CLEAR) return;
     dragged.current = e.currentTarget.tagName === 'BUTTON'; // The grip has no click that could choose anything.
-    pullTo(pulledBy(h.y - e.clientY, shownNow.current, gauge.perUnit));
+    pullTo(pulledBy(h.y - e.clientY, h.stock, gauge.perUnit));
   };
   const drop = (e: PointerEvent) => { if (hand.current?.pointer === e.pointerId) end(true); };
   const give = (e: PointerEvent) => { if (hand.current?.pointer === e.pointerId) end(false); };
@@ -234,7 +285,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     if (!h && !take({})) return;
     pullTo(Math.round(hand.current!.by) + by); // Keys can repeat faster than the page is drawn.
     const total = Math.round(hand.current!.by);
-    if (!slides) actsRef.current.say?.(total ? `${spoken(shownNow.current, total)}. Enter saves.` : `${n(shownNow.current)} in stock.`);
+    if (!slides) actsRef.current.say?.(total ? `${spoken(hand.current!.stock, total)}. Enter saves.` : `${n(shownNow.current)} in stock.`);
   };
   const leave = (e: FocusEvent) => { if (handsRef.current.id === id && handsRef.current.keyed && !root.current?.contains(e.relatedTarget)) end(false); };
   const live = pull !== undefined;
@@ -246,9 +297,9 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     return () => window.removeEventListener('keydown', escape, true);
   }, [live]);
 
-  const pulled = Math.max(-shown, pull ?? 0);
+  const pulled = Math.max(-stands, pull ?? 0);
   const by = Math.round(pulled);
-  const units = shown + Math.min(by, 0);
+  const units = stands + Math.min(by, 0);
   const low = isLow({ quantity: units, reorderLevel });
 
   // The card names the chosen stack. This is for the one under the pointer, and for what the hand has pulled.
@@ -275,42 +326,55 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
 
   // Pulled down, the top box tips over until it goes, and then it is the turn of the next one. Pulled up, box after box comes
   // on top in an outline, which stays until the goods are there.
-  const left = shown + Math.min(pulled, 0);
+  const left = stands + Math.min(pulled, 0);
   const top = piecesFor(left, gauge.units) - 1;
   const from = Math.max(0, top) * gauge.units;
-  const to = Math.min(shown, from + gauge.units);
+  const to = Math.min(stands, from + gauge.units);
   const far = pulled < 0 && top >= 0 && to > from ? 1 - (left - from) / (to - from) : 0;
   const tips = far > 0.001 && (to * gauge.perUnit) < floor;
-  const standing = pulled >= 0 ? shown : top < 0 ? 0 : tips ? from : to;
+  const standing = pulled >= 0 ? stands : top < 0 ? 0 : tips ? from : to;
   const drawn = useMemo(() => drawStack(sku, standing, gauge, width, id, floor + 12), [sku, id, standing, gauge, width, floor]);
   const html = useMemo(() => ({ __html: drawn.svg }), [drawn.svg]);
-  const boxOf = (index: number): Box => {
-    const [low, high] = [index * gauge.units, Math.min(shown, (index + 1) * gauge.units)];
+  const boxOf = (index: number, most = stands): Box => {
+    const [low, high] = [index * gauge.units, Math.min(most, (index + 1) * gauge.units)];
     return { index, width, height: (high - low) * gauge.perUnit, base: floor - low * gauge.perUnit };
   };
   const tipping = tips ? boxOf(top) : undefined;
   const height = Math.min(left * gauge.perUnit, floor + 12);
-  const expected = item.ordered + (landing && !landing.down ? landing.units : 0) + Math.max(pulled, 0);
+  const expected = past !== undefined ? 0 : item.ordered + (landing && !landing.down ? landing.units : 0) + Math.max(pulled, 0);
   const outline = Math.min(expected * gauge.perUnit, Math.max(0, floor - height - GRIP - 40));
   const pieces = outline ? Math.min(80, Math.ceil(outline / Math.max(gauge.pieceHeight, 4) - 0.35)) : 0;
   const shadow = useMemo(() => ({ __html: pieces ? drawOrdered(sku, pieces, width - 8, Math.max(gauge.pieceHeight, 4), id) : '' }), [sku, pieces, width, gauge.pieceHeight, id]);
 
-  // Each box that goes or comes is felt by the hand that does it.
-  const last = useRef({ top, pieces, count: piecesFor(shown, gauge.units), pulled: false });
+  // Each box that goes or comes is felt by the hand that does it. What goes falls on the belt.
+  const mover = live ? 'hand' : past !== undefined ? 'past' : undefined;
+  const last = useRef<{ top: number; pieces: number; stands: number; by?: string }>({ top, pieces, stands });
   useLayoutEffect(() => {
     const before = last.current;
-    const count = piecesFor(shown, gauge.units);
-    last.current = { top, pieces, count, pulled: live };
-    if (live && before.pulled) {
-      for (let k = before.top, i = 0; k > top && i < 4; k--, i++) hopOff(loose.current, sku, boxOf(k), i * 30);
-      for (let k = top, i = 0; k > before.top && i < 4; k--, i++) dropOn(k === top && tips ? loose.current?.querySelector('[data-tips]') : goods.current?.children[k]);
-      for (let k = pieces - 1, i = 0; k >= before.pieces && i < 4; k--, i++) dropOn(outlined.current?.children[k]);
-      if (top !== before.top || pieces > before.pieces) navigator.vibrate?.(6);
-    } else if (!live && !before.pulled && callOff.current && !landing && count > before.count) dropOn(goods.current?.children[count - 1]);
+    last.current = { top, pieces, stands, by: mover };
+    if (!before.by || (before.by === 'past' && mover !== 'past')) return; // Back to today is no change of the stock.
+    for (let k = before.top; k > top && k > before.top - MOST; k--) belt.current?.drop(id, sku, boxOf(k, before.stands), x, k === before.top ? TIP : 0);
+    if (mover === 'past') {
+      if (top === before.top && stands < before.stands && top >= 0) belt.current?.drop(id, sku, boxOf(top, before.stands), x, TIP); // Less than a whole box.
+      if (!callOff.current) for (let k = top; k > before.top && k > top - 4; k--) dropOn(goods.current?.children[k]);
+      return;
+    }
+    if (top > before.top) {
+      const known = belt.current?.recall(id, top + 1, boxOf, x, RECALL_MS) ?? [];
+      for (let k = top; k > before.top && k > top - 4; k--) {
+        const box = k === top && tips ? loose.current?.querySelector('[data-tips]') : goods.current?.children[k];
+        if (known.includes(k)) box?.animate?.([{ opacity: 0 }, { opacity: 0 }], RECALL_MS);
+        else if (live) dropOn(box);
+      }
+    }
+    if (!live) return;
+    for (let k = pieces - 1, i = 0; k >= before.pieces && i < 4; k--, i++) dropOn(outlined.current?.children[k]);
+    if (top !== before.top || pieces > before.pieces) navigator.vibrate?.(6);
   });
   const gripped = selected && pulls;
-  const summit = clamp(floor - height - outline, GRIP + 40, floor);
-  const body = Math.max(shown * gauge.perUnit, line * 0.8, 44);
+  const summit = clamp(floor - height - outline, GRIP + 6, floor);
+  const under = summit < GRIP + 44; // No room above the grip for what it says.
+  const body = Math.max(shown * gauge.perUnit, stands * gauge.perUnit, line * 0.8, 44);
   const hold = { onPointerDown: grab, onPointerMove: drag, onPointerUp: drop, onPointerCancel: give, onLostPointerCapture: give };
   const lifted = (e: PointerEvent) => { if (e.button === 0) actsRef.current.onLift?.(id, e); };
 
@@ -355,9 +419,9 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
           {tipping && <Tipping sku={sku} box={tipping} far={far} />}
         </span>
       )}
-      <span className={styles.count} style={{ top: floor + 5 }} aria-hidden="true"><b data-count={id}>{n(units)}</b></span>
+      <span className={`${styles.count} ${counted || low || over || live || (selected && !cue) ? '' : styles.quiet}`} style={{ top: floor + 5 }} aria-hidden="true"><b data-count={id}>{n(units)}</b></span>
       {says && (
-        <span ref={tag} className={`${styles.tag} ${by ? styles.units : ''} ${landing ? styles.landing : ''}`} style={{ '--y': `${summit - (gripped ? GRIP : 0)}px` } as CSSProperties} aria-hidden="true">
+        <span ref={tag} className={`${styles.tag} ${by ? styles.units : ''} ${under ? styles.under : ''} ${landing ? styles.landing : ''}`} style={{ '--y': `${under ? summit : summit - (gripped ? GRIP : 0)}px` } as CSSProperties} aria-hidden="true">
           {says}{lifts && <Move size={15} strokeWidth={2.6} />}
         </span>
       )}

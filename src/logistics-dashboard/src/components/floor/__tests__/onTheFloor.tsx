@@ -81,7 +81,11 @@ export const choose = async (name = 'Shipping Label Roll') => {
   await waitFor(() => expect(part(name)).toBeInTheDocument())
   fireEvent.click(part(name))
 }
-export const press = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
+/** As soon as it can be pressed. A new button waits until its words have been there. */
+export const press = async (name: RegExp) => {
+  await waitFor(() => expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-disabled', 'true'))
+  fireEvent.click(screen.getByRole('button', { name }))
+}
 export const label = () => within(screen.getByRole('region', { name: 'Chosen product' }))
 export const inStock = () => document.querySelector('[data-units]')?.textContent
 // By attribute: looking for a role among hundreds of drawn pieces takes seconds here.
@@ -96,6 +100,7 @@ beforeEach(() => {
   HTMLElement.prototype.setPointerCapture ??= () => {} // Not in jsdom.
   localStorage.clear()
   sessionStorage.clear()
+  sessionStorage.setItem('logistics-floor-played', 'yes') // The run through the last days has tests of its own.
   forgetCopy()
   client.defaults.adapter = sampleAdapter
 })

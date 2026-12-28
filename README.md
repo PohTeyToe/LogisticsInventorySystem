@@ -9,9 +9,11 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-![The dashboard: every product is a stack of the goods themselves, the lowest first, and the yellow reaches up to the reorder level. The first stack is being pulled up to order more](docs/images/dashboard.webp)
+![The dashboard: every product is a stack of the goods themselves, the lowest first, and the yellow reaches up to the reorder level. The first stack is being pulled up to order](docs/images/dashboard.webp)
 
-Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering, and the lowest ones stand first. Pull one up, and that many are ordered: their outline stays on the stack until the delivery comes, and a crane sets it down. Pull a stack down to use some, and the boxes go one by one, which is a stock movement. Both can be undone. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
+Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering, and the lowest ones stand first. When the dashboard opens, it plays the last days from the recorded stock movements, once, and ends on today. Nothing is saved by that, and the first touch or key ends it.
+
+Pull a stack up, and that many are ordered: their outline stays on it until the delivery comes, and a crane sets it down. Pull it down to use some, and the boxes fall on the belt and ride out, which is a stock movement. Both can be undone. A pull counts only for the number it was made at: if somebody else changes the stock meanwhile, nothing is saved. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
 
 | | |
 |-|-|
@@ -94,7 +96,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
-| Testing | xUnit (271 cases), Vitest + RTL (525 tests), Playwright E2E |
+| Testing | xUnit (271 cases), Vitest + RTL (558 tests), Playwright E2E |
 | CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 

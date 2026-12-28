@@ -15,24 +15,12 @@
 - `SkeletonTable` rendered bare `<tbody>` inside Card's `<div>` — invalid HTML. **Fix:** Wrapped in `<table>` element.
 - Unmemoized computed values in Analytics.tsx (`turnoverRate`, `carryingCost`) caused unnecessary effect re-triggers. **Fix:** Wrapped in useMemo.
 
-### 1.3 Frontend Bugs (Not yet fixed)
-- Settings preferences saved to localStorage but never consumed by any page. Affected keys: `logistics-refresh-interval` (Dashboard hardcodes 30s), `logistics-page-size` (Inventory hardcodes 20, Dashboard/Analytics hardcode 100), `logistics-currency` (never used anywhere).
-- No 404 catch-all route in App.tsx — navigating to unknown paths renders blank page.
-- No React error boundaries — lazy-loaded page failures or runtime errors crash the entire app.
-- Inventory detail drawer (Inventory.tsx:87) fetches ALL stock movements with `getStockMovements({})` then filters client-side by SKU. Should use `getItemMovementHistory(item.id)` which is already available in the API layer.
-- Toast positioning inconsistent: Dashboard uses context-based toast (top-right), all CRUD pages use useToastSimple + ToastContainer (bottom-right).
-- PurchaseOrderItem TypeScript type missing `itemSKU` and `lineTotal` fields that the API returns.
-- `location` field typed as `string` but API returns null for all items — should be `string | null`.
-
 ## 2. Code Quality Issues
 
 ### 2.1 Cross-module coupling
 - `ReportNotice` takes its styles from `pages/CrudPage.module.css`. They could have a module of their own.
 
-### 2.2 Duplicate systems
-- Two separate toast implementations: useToast.tsx (context-based) and useToastSimple.ts (local hook). Should consolidate into one system.
-
-### 2.3 API layer
+### 2.2 API layer
 - camelCase response interceptor is effectively a no-op since the API already returns camelCase (not PascalCase as documented). Harmless but misleading.
 
 ## 3. Missing Features
@@ -53,8 +41,6 @@
 | Table sorting | No click-to-sort headers on any table |
 | Search on CRUD pages | Only Inventory has search. Categories, Warehouses, Suppliers, PurchaseOrders, StockMovements lack it |
 | Pagination on non-Inventory pages | Categories, Warehouses, Suppliers, StockMovements fetch full lists |
-| Settings consumption | Wire refresh interval, page size, currency to consuming pages |
-| Error boundary + 404 page | App crashes on errors, shows blank on unknown routes |
 
 ### 3.3 Medium Priority (polish and completeness)
 
@@ -120,11 +106,10 @@
 |-|-|
 | Runtime bugs (backend) | 3 |
 | Runtime bugs (frontend, fixed) | 3 |
-| Runtime bugs (frontend, open) | 7 |
-| Code quality issues | 10 |
+| Code quality issues | 9 |
 | Missing features (critical) | 4 |
-| Missing features (high) | 5 |
+| Missing features (high) | 3 |
 | Missing features (medium) | 6 |
 | Missing features (low) | 6 |
 | Architecture concerns | 12 |
-| **Total items** | **56** |
+| **Total items** | **46** |

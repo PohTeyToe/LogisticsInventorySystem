@@ -20,6 +20,8 @@
 .card button { -webkit-tap-highlight-color: transparent; }
 .main { min-height: 44px; padding: 0 16px; border: 0; border-radius: 3px; background: var(--ink); color: var(--paper); font: 720 15.5px var(--font-ui); cursor: pointer; }
 .main:hover { background: var(--ink-soft); }
+.main { transition: background 0.15s; }
+/* It is not its turn yet. */
 .main[aria-disabled="true"] { background: var(--ink-faint); cursor: default; }
 .main[aria-busy="true"] { background: var(--ink); cursor: progress; }
 .card label { display: grid; gap: 4px; font-weight: 600; }

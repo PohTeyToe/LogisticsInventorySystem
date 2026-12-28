@@ -18,6 +18,8 @@ export interface Change {
   back: () => Promise<{ problem: string; lost?: boolean }>;
   /** Units that it orders. Nothing when it took some. */
   ordering?: number;
+  /** By a hand on the stack, and not by a button that has another one in its place now. */
+  pulled?: boolean;
   /** The order that it placed, once there is one. */
   orderId?: number;
 }
@@ -27,6 +29,8 @@ interface Book {
   failures: Failure[];
   /** Orders that are being received at this moment. */
   receiving: number[];
+  /** What was delivered last. Until that has been read, nothing else asks to be received. */
+  arrived?: { itemId: number; units: number };
   /** Orders that were placed from the floor, see `mark`. */
   own: string[];
 }
@@ -71,7 +75,7 @@ export function useChanges() {
     all.listeners.forEach((tell) => tell());
   }, [queryClient]);
 
-  const fail = useCallback((text: string, orderId?: number) => write((now) => (now.failures.some((f) => f.text === text) ? now : { ...now, failures: [...now.failures, { key: ++keys, text, orderId }] })), [write]);
+  const fail = useCallback((text: string) => write((now) => (now.failures.some((f) => f.text === text) ? now : { ...now, failures: [...now.failures, { key: ++keys, text }] })), [write]);
   const seen = useCallback((key: number) => write((now) => ({ ...now, failures: now.failures.filter((f) => f.key !== key) })), [write]);
   const update = useCallback((key: number, change: Partial<Change>) => write((now) => ({ ...now, changes: now.changes.map((c) => (c.key === key ? { ...c, ...change } : c)) })), [write]);
   const forget = useCallback((gone: (change: Change) => boolean) => write((now) => ({ ...now, changes: now.changes.filter((c) => !gone(c)) })), [write]);
@@ -83,12 +87,23 @@ export function useChanges() {
     return { ...now, own: all };
   }), [write]);
 
-  /** Runs one delivery at a time for each order, also when the page is left and opened again meanwhile. */
-  const receive = useCallback(async (orderId: number, steps: () => Promise<void>) => {
+  /**
+   * Runs one delivery at a time for each order, also when the page is left and opened again meanwhile. What the page says
+   * and offers after it changes in one step, so that no button of another order stands there in between.
+   */
+  const receive = useCallback(async (orderId: number, itemId: number, steps: () => Promise<{ units?: number; problem?: string; open?: boolean }>) => {
     if (bookOf(queryClient).now.receiving.includes(orderId)) return;
     write((now) => ({ ...now, receiving: [...now.receiving, orderId], failures: now.failures.filter((f) => f.orderId !== orderId) }));
-    try { await steps(); } finally { write((now) => ({ ...now, receiving: now.receiving.filter((id) => id !== orderId) })); }
+    const { units, problem, open } = await steps();
+    write((now) => ({
+      ...now,
+      receiving: now.receiving.filter((id) => id !== orderId),
+      failures: problem ? [...now.failures, { key: ++keys, text: problem, orderId: open ? orderId : undefined }] : now.failures,
+      changes: open ? now.changes : now.changes.filter((c) => c.orderId !== orderId && !(units && c.itemId === itemId)), // Whoever goes on has accepted what was done before.
+      arrived: units ? { itemId, units } : now.arrived,
+    }));
   }, [queryClient, write]);
+  const settle = useCallback(() => write((now) => ({ ...now, arrived: undefined })), [write]);
 
   /** Shows a change while it is saved. When it is refused, it goes and the reason stays. */
   const add = useCallback((change: Omit<Change, 'key' | 'state'>) => {
@@ -117,5 +132,5 @@ export function useChanges() {
     if (problem) fail(problem);
   }, [queryClient, update, forget, fail]);
 
-  return { ...book, add, undo, update, forget, fail, seen, isOwn, own, receive };
+  return { ...book, add, undo, update, forget, fail, seen, isOwn, own, receive, settle };
 }

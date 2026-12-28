@@ -44,11 +44,8 @@ export function standsOnFloor(items: SceneItem[]): Set<number> {
 const scarcest = (a: SceneItem, b: SceneItem) => level(a) - level(b) || a.quantity - b.quantity || a.id - b.id;
 const ids = (items: SceneItem[]) => items.map((i) => i.id);
 
-/** The low stacks together on the left, and the others rising to the right. */
-export function lowestFirst(items: SceneItem[]): FloorGroup[] {
-  const sorted = [...items].sort(scarcest);
-  return [{ name: 'In the yellow', ids: ids(sorted.filter(isLow)) }, { name: 'Above it', ids: ids(sorted.filter((i) => !isLow(i))) }].filter((group) => group.ids.length > 0);
-}
+/** One row from the lowest stack to the tallest. */
+export const lowestFirst = (items: SceneItem[]): FloorGroup[] => (items.length ? [{ name: 'Lowest first', ids: ids([...items].sort(scarcest)) }] : []);
 
 /** The floor of one building. The skyline leaves room for the heading on the left and the label on the right. */
 export function byCategory(items: SceneItem[]): FloorGroup[] {

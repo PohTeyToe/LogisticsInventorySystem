@@ -23,7 +23,7 @@
 
 .goods { position: absolute; left: 0; }
 
-/* The box that tips under the hand, and those that hop off. In front of the hand, so that one can see them go. */
+/* The box that tips under the hand. In front of the hand, so that one can see it go. */
 .loose { position: absolute; left: 0; top: 0; z-index: 9; }
 .loose i { position: absolute; left: 1.5px; transform-origin: 100% 100%; }
 .loose svg { display: block; }
@@ -37,6 +37,18 @@
 .middle .count b { font-size: 15.5px; }
 .narrow .count b { color: var(--text-primary); font-size: 15px; }
 .stack[data-low] .count b { background: var(--ink); color: var(--reorder); }
+
+/* Where it would only distract. It stays in the name of the stack for a screen reader. */
+.quiet { visibility: hidden; }
+
+/* Hardly there, until something lies on it. */
+.belt { position: absolute; left: 0; display: block; pointer-events: none; opacity: 0.2; transition: opacity 0.2s; }
+.belt[data-runs] { opacity: 0.85; }
+.belt circle { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.belt g path { stroke: var(--ink); stroke-width: 1.2; }
+.band { fill: var(--ink); }
+.seams { stroke: var(--g-grey); stroke-width: 6; }
+.narrow .belt { --ink: var(--text-primary); }
 
 /* What a stack is, only where the visitor is, over the top of it. */
 .tag {
@@ -58,6 +70,9 @@
   transform: translate(calc(-50% + var(--shift, 0px)), calc(var(--y) - 100% - 9px));
 }
 .tag::after { content: ''; position: absolute; left: calc(50% - var(--shift, 0px)); top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--text-primary); border-bottom: 0; }
+/* Below the edge of the window instead of above it. */
+.under { transform: translate(calc(-50% + var(--shift, 0px)), calc(var(--y) + 8px)); }
+.under::after { display: none; }
 .units { font-size: 27px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
 .tag svg { flex: none; }
 .tag[data-gone], .landing { visibility: hidden; }
@@ -73,6 +88,9 @@
 .live .grip, .live .pulls { cursor: grabbing; }
 .stack > .grip, .stack > .lift { pointer-events: auto; }
 .grip:focus-visible { outline: 3px solid var(--status-info); outline-offset: 0; border-radius: 6px; }
+/* It comes when there is something to do. */
+.grip { transition: opacity 0.25s; }
+.playing .grip { opacity: 0; pointer-events: none; }
 /* While something about the stack is being saved. Not for the blink that most saves take. */
 .grip svg { transition: opacity 0.12s; }
 .locked { cursor: progress; }

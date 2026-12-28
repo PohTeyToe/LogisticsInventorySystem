@@ -18,11 +18,14 @@ export function useDashboardLowStock() {
   });
 }
 
+/** The list shows the last few of them, and the floor plays them all. */
+const RECENT = 50;
+
 export function useDashboardMovements() {
   const interval = getPollInterval();
   return useQuery({
-    queryKey: stockMovementKeys.list({ limit: 6 }),
-    queryFn: () => getStockMovements({ limit: 6 }),
+    queryKey: stockMovementKeys.list({ limit: RECENT }),
+    queryFn: () => getStockMovements({ limit: RECENT }),
     refetchInterval: interval || false,
   });
 }
