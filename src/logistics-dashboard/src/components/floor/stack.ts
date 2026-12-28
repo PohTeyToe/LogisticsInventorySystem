@@ -20,7 +20,7 @@ export function unitsPerPiece(sku: string, reorderLevel: number, width: number, 
 }
 
 /** A little out of line, as goods are, but the same each time. */
-export const nudge = (seed: number, i: number) => Math.sin(seed * 12.9 + i * 78.2) * 0.9;
+const nudge = (seed: number, i: number) => Math.sin(seed * 12.9 + i * 78.2) * 0.9;
 
 /** How a stack is measured: the units in one drawn piece, and the pixels that a unit and a piece take. */
 export function measure(sku: string, quantity: number, reorderLevel: number, width: number, line: number) {
@@ -49,9 +49,10 @@ export const pulledBy = (pixels: number, stock: number, perUnit: number) => {
   return pixels > 0 ? far : far && Math.max(-stock, -far);
 };
 
+type Gauge = ReturnType<typeof measure>;
+
 /** The pieces of one stack from the floor up, in a box of `width` by `height`. The top one is cut when it is not full. */
-export function drawStack(sku: string, quantity: number, reorderLevel: number, width: number, line: number, seed: number, limit = Infinity) {
-  const { perUnit, pieceHeight } = measure(sku, quantity, reorderLevel, width, line);
+export function drawStack(sku: string, quantity: number, { perUnit, pieceHeight }: Gauge, width: number, seed: number, limit = Infinity) {
   const height = Math.min(quantity * perUnit, limit);
   const pieces = piecesFor(height, pieceHeight);
   const draw = drawingOf(sku);
@@ -60,12 +61,11 @@ export function drawStack(sku: string, quantity: number, reorderLevel: number, w
     const full = Math.min(pieceHeight, height - i * pieceHeight);
     svg += `<g>${moved(draw(width - 3, full, i), 1.5 + nudge(seed, i), height - i * pieceHeight - full)}</g>`;
   }
-  return { height, pieces, pieceHeight, svg };
+  return { height, pieces, svg };
 }
 
 /** Only what stands between these two counts, drawn as it will stand there. A crane brings it in one load. */
-export function drawLoad(sku: string, from: number, to: number, reorderLevel: number, width: number, line: number, seed: number) {
-  const { units, perUnit } = measure(sku, to, reorderLevel, width, line);
+export function drawLoad(sku: string, from: number, to: number, { units, perUnit }: Gauge, width: number, seed: number) {
   const draw = drawingOf(sku);
   let svg = '';
   for (let i = Math.floor(from / units + 0.001); i * units < to; i++) {

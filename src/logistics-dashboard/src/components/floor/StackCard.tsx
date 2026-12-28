@@ -1,13 +1,10 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useKeepFocus } from '../../hooks/useKeepFocus';
-import { useOnce } from '../../hooks/useOnce';
-import { useUpdatePurchaseOrderStatus } from '../../hooks/queries/usePurchaseOrderQueries';
 import { useSuppliersList } from '../../hooks/queries/useSupplierQueries';
 import { formatCurrency } from '../../hooks/useSettings';
 import type { InventoryItem, PurchaseOrder } from '../../types';
-import { describeWriteError } from '../../utils/writeError';
-import { NEXT, UNCONFIRMED, likelySupplier, openOrdersFor, suggestedQuantity, unitsOf } from './orders';
+import { likelySupplier, suggestedQuantity, unitsOf } from './orders';
 import Piece from './Piece';
 import { isLow } from './stack';
 import type { Change, Failure } from './useChanges';
@@ -17,10 +14,13 @@ interface StackCardProps {
   item: InventoryItem;
   /** The units that the stack shows at this moment. */
   units: number;
-  /** A hand is on it, so there is nothing to do here. */
-  held: boolean;
+  /** Which way a hand pulls it at this moment. */
+  pulling: number;
   items: InventoryItem[];
   orders: PurchaseOrder[];
+  /** Those that bring this product. The first one is what the button is for. */
+  open: PurchaseOrder[];
+  receiving: boolean;
   /** What was last done to this stack and can be taken back. */
   change?: Change;
   /** What went wrong and nobody has seen yet, here or on another stack. */
@@ -34,9 +34,7 @@ interface StackCardProps {
   onOrder: (units: number) => void;
   onUndo: (change: Change) => void;
   onSeen: (failure: Failure) => void;
-  /** An order has taken a step, and it is not something that was only just done any more. */
-  onStep: (order: PurchaseOrder, delivered: boolean) => void;
-  onFail: (text: string) => void;
+  onReceive: (order: PurchaseOrder) => void;
 }
 
 /** Where the focus goes when the button that had it is gone: the next step, or else the name, where another Enter does nothing. */
@@ -44,33 +42,30 @@ const FOCUS = ['[data-next]', '[data-rest]'];
 const n = (value: number) => value.toLocaleString();
 
 /** The chosen stack: what it is, what has just happened to it, and the one step that makes sense next. */
-export default function StackCard({ item, units, held, items, orders, change, failure, arrived, supplier, asking, onSupplier, onOrder, onUndo, onSeen, onStep, onFail }: StackCardProps) {
+export default function StackCard({ item, units, pulling, items, orders, open, receiving, change, failure, arrived, supplier, asking, onSupplier, onOrder, onUndo, onSeen, onReceive }: StackCardProps) {
   const { data: suppliers = [], isError } = useSuppliersList();
-  const update = useUpdatePurchaseOrderStatus();
-  const once = useOnce();
   const area = useRef<HTMLElement>(null);
   useKeepFocus(area, FOCUS);
 
   const { quantity, reorderLevel, sku } = item;
-  const open = openOrdersFor(orders, sku);
-  // The step is for the order that the words are about, or else for the one that is closest to arriving.
-  const order = open.find((o) => o.id === change?.orderId) ?? open[0];
   const total = open.reduce((sum, o) => sum + unitsOf(o, sku), 0);
   const from = supplier || (likelySupplier(item, orders, items, suppliers)?.id ?? 0);
-  const step = order && NEXT[order.status];
-  const advance = () => order && step && void once(`${order.id} ${step.status}`, () => update.mutateAsync({ id: order.id, status: step.status })).then(
-    (sent) => { if (sent) onStep(order, step.status === 'Delivered'); },
-    (e) => onFail(`${item.name}: ${describeWriteError(e, 'The order was not changed.', UNCONFIRMED)}`),
-  );
 
-  const said = change ? { saving: change.doing, saved: change.done, undoing: change.undoing }[change.state]
+  const said = pulling ? `Let go to ${pulling > 0 ? 'order' : 'use'} them.`
+    : change ? { saving: change.doing, saved: change.done, undoing: change.undoing }[change.state]
     : arrived ? (units === quantity ? `${n(arrived)} delivered.` : `${n(arrived)} coming down.`)
-    : order ? `${n(unitsOf(order, sku))}${open.length > 1 ? ` of ${n(total)}` : ''} on order, ${order.status.toLowerCase()}.`
+    : open.length ? `${n(unitsOf(open[0], sku))}${open.length > 1 ? ` of ${n(total)}` : ''} on order.`
     : isLow(item) ? (quantity === 0 ? 'None left.' : quantity === reorderLevel ? 'At the reorder level.' : `${n(reorderLevel - quantity)} below the reorder level.`)
     : `Reorder at ${n(reorderLevel)}.`;
-  const busy = !!change && change.state !== 'saved';
-  const main = step ? { label: update.isPending ? step.sending : step.label, go: advance }
-    : isLow(item) && !arrived ? { label: `Order ${n(suggestedQuantity(item))} more`, go: () => onOrder(suggestedQuantity(item)) } : undefined;
+  const busy = receiving || (!!change && change.state !== 'saved');
+  // The step for what was just done. An order that is still being placed has its button already, which waits with it.
+  const main = change ? (change.ordering ? 'receive' : isLow(item) && !open.length ? 'order' : undefined)
+    : open.length ? 'receive' : isLow(item) && !arrived ? 'order' : undefined;
+  const label = main === 'receive' ? (receiving ? 'Receiving' : 'Receive the delivery') : `Order ${n(suggestedQuantity(item))} more`;
+  // Whoever receives an order receives all of it, so the card says what else comes with it.
+  const others = main === 'receive' && open[0] ? open[0].items.filter((line) => line.itemSku !== sku) : [];
+  const also = others.length > 1 ? `${others.length} other products` : others.map((line) => `${n(line.quantity)} ${line.itemName}`)[0];
+  const go = () => { if (main === 'order') onOrder(suggestedQuantity(item)); else if (open[0]) onReceive(open[0]); };
 
   return (
     <section ref={area} className={styles.card} aria-label="Chosen product">
@@ -82,7 +77,9 @@ export default function StackCard({ item, units, held, items, orders, change, fa
       {failure ? (
         <div className={styles.now} role="alert">
           <p>{failure.text}</p>
-          <button type="button" className={styles.main} onClick={() => onSeen(failure)}>OK</button>
+          {failure.orderId && failure.orderId === open[0]?.id
+            ? <button type="button" data-next className={styles.main} onClick={() => onReceive(open[0])}>Try again</button>
+            : <button type="button" className={styles.main} onClick={() => onSeen(failure)}>OK</button>}
         </div>
       ) : asking ? (
         <div className={styles.now}>
@@ -95,10 +92,12 @@ export default function StackCard({ item, units, held, items, orders, change, fa
           <button type="button" className={styles.main} aria-disabled={!from} onClick={() => { if (from) onOrder(asking); }}>Order {n(asking)}</button>
         </div>
       ) : (
-        <div className={`${styles.now} ${held ? styles.held : ''}`}>
-          <p aria-live="polite">{said}{change && <button type="button" data-undo className={styles.undo} aria-disabled={change.state === 'undoing'} onClick={() => onUndo(change)}>Undo</button>}</p>
+        <div className={styles.now}>
+          <p aria-live="polite">{said}{change && !pulling && !receiving && <button type="button" data-undo className={styles.undo} aria-disabled={change.state === 'undoing'} onClick={() => onUndo(change)}>Undo</button>}
+            {also && !pulling && <span className={styles.also}>Also brings {also}.</span>}
+          </p>
           {/* The same button all the way, so that the focus stays on it. While something is saved, it waits. */}
-          {main && <button type="button" data-next className={styles.main} aria-disabled={busy} aria-busy={busy || update.isPending} onClick={() => { if (!busy) main.go(); }}>{main.label}</button>}
+          {main && !pulling && <button type="button" data-next className={styles.main} aria-disabled={busy} aria-busy={busy} onClick={() => { if (!busy) go(); }}>{label}</button>}
         </div>
       )}
       <details className={styles.more}>

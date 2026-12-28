@@ -6,7 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { DEMO, NEEDS_SERVER, SAMPLE, TOO_MANY_VISITS, startInBrowser } from '../../lib/demo';
 import Scene from '../floor/Scene';
-import { arrange, type SceneItem } from '../floor/plan';
+import { lowestFirst, type SceneItem } from '../floor/plan';
 import firstStock from '../floor/firstStock.json';
 import styles from './DemoGate.module.css';
 
@@ -71,7 +71,7 @@ function Gate({ children }: { children: ReactNode }) {
 
 /** By now it is clear that the server was asleep, so there is something to do meanwhile. */
 const OFFER_MS = 5_000;
-const STOCK: SceneItem[] = firstStock.map((item) => ({ ...item, incoming: 0, warehouse: item.warehouseName, category: '' }));
+const STOCK: SceneItem[] = firstStock.map((item) => ({ ...item, incoming: 0, ordered: 0, warehouse: item.warehouseName, category: '' }));
 
 /** The wait for the server. Every new copy starts with the same stock, so the floor can already stand there, and opening the app moves nothing. */
 function Waking({ mayStart }: { mayStart: boolean }) {
@@ -84,10 +84,10 @@ function Waking({ mayStart }: { mayStart: boolean }) {
   const slow = passed >= SLOW_MS;
   const stacked = useMediaQuery('(max-width: 1100px)');
   const narrow = useMediaQuery('(max-width: 719px)');
-  const groups = useMemo(() => arrange(STOCK, narrow ? 'lowest' : 'warehouse', narrow).map((group) => ({ ...group, plain: narrow })), [narrow]);
+  const groups = useMemo(() => lowestFirst(STOCK).map((group) => ({ ...group, plain: true })), []);
 
   return (
-    <Screen scene={<Scene items={STOCK} groups={groups} narrow={narrow} belt headroom={narrow ? 330 : stacked ? 300 : 230} />}>
+    <Screen scene={<Scene items={STOCK} groups={groups} narrow={narrow} headroom={narrow ? 330 : stacked ? 300 : 230} />}>
       <div role="status">
         <h1 className={styles.title}>{slow ? 'Waking up the demo server' : 'Opening the dashboard'}</h1>
         {slow && <p className={styles.text}>This usually takes under a minute. The dashboard then opens by itself.</p>}

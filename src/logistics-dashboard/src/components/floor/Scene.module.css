@@ -9,13 +9,10 @@
 .apron { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg-deep); }
 .ground { position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); }
 
-/* On the edge itself, in the window and not on the floor, so that it is there wherever the floor has been moved to. */
-.level { position: absolute; right: 16px; width: 62px; font-size: 13px; line-height: 1.1; font-weight: 650; text-align: right; color: var(--ink); pointer-events: none; }
-.oneLine { width: auto; line-height: 1; white-space: nowrap; }
-/* Where goods can be under it. */
-.flag { right: 0; width: auto; padding: 3px 8px 4px; background: var(--reorder); line-height: 1; white-space: nowrap; border-radius: 0 0 0 3px; }
+/* In a lane of its own before the first stack. */
+.level { position: absolute; font-size: 13px; line-height: 1; font-weight: 650; color: var(--ink); pointer-events: none; }
 .voice { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.stack { position: absolute; top: 0; bottom: 0; left: 0; transition: transform 0.7s cubic-bezier(0.5, 0, 0.1, 1); color: var(--ink); pointer-events: none; }
+.stack { position: absolute; top: 0; bottom: 0; left: 0; color: var(--ink); pointer-events: none; }
 .stack > * { pointer-events: none; }
 
 .hit { position: absolute; left: 0; right: 0; z-index: 1; border: 0; background: none; cursor: pointer; }
@@ -24,21 +21,22 @@
 .hit:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 .pulls { cursor: grab; user-select: none; -webkit-user-select: none; }
 
-.goods { position: absolute; left: 0; transition: filter 0.26s; }
-/* In the yellow, a stack turns as dark as its number. */
-.stack[data-low] .goods { filter: brightness(0.58) saturate(0.7); }
+.goods { position: absolute; left: 0; }
 
-/* What somebody is about to order, while the hand is up there: a shadow of the goods in a dashed outline. */
-.ordering { position: absolute; left: 3px; right: 3px; overflow: hidden; border: 1.5px dashed var(--text-primary); border-bottom: 0; }
-.ordering svg { position: absolute; left: -0.5px; bottom: 0; opacity: 0.4; }
+/* The box that tips under the hand, and those that hop off. In front of the hand, so that one can see them go. */
+.loose { position: absolute; left: 0; top: 0; z-index: 9; }
+.loose i { position: absolute; left: 1.5px; transform-origin: 100% 100%; }
+.loose svg { display: block; }
 
-/* In front of what falls, so that a number can always be read. */
-.counts { position: absolute; left: 0; z-index: 6; pointer-events: none; }
-.count { position: absolute; left: 0; top: 0; text-align: center; transition: transform 0.7s cubic-bezier(0.5, 0, 0.1, 1); }
-.count b { display: inline-block; padding: 1px 3px; border-radius: 2px; background: var(--reorder); color: var(--ink); font-size: 13.5px; line-height: 17px; font-weight: 760; font-stretch: 84%; letter-spacing: -0.01em; }
+/* What is ordered, from the moment the hand goes up until the goods are there: a shadow of them in a dashed outline. */
+.ordered { position: absolute; left: 3px; right: 3px; overflow: hidden; border: 1.5px dashed var(--text-primary); border-bottom: 0; }
+.ordered svg { position: absolute; left: -0.5px; bottom: 0; opacity: 0.4; }
+
+.count { position: absolute; left: 0; right: 0; text-align: center; }
+.count b { display: inline-block; padding: 1px 3px; border-radius: 2px; color: var(--ink); font-size: 13.5px; line-height: 17px; font-weight: 760; font-stretch: 84%; letter-spacing: -0.01em; }
 .middle .count b { font-size: 15.5px; }
-.narrow .count b { background: var(--bg-deep); font-size: 15px; }
-.count.few b { background: var(--ink); color: var(--reorder); }
+.narrow .count b { color: var(--text-primary); font-size: 15px; }
+.stack[data-low] .count b { background: var(--ink); color: var(--reorder); }
 
 /* What a stack is, only where the visitor is, over the top of it. */
 .tag {
@@ -64,7 +62,7 @@
 .tag svg { flex: none; }
 .tag[data-gone], .landing { visibility: hidden; }
 
-.group { position: absolute; padding-top: 3px; border-top: 2px solid var(--ink); font-size: 13px; line-height: 1.2; font-stretch: 88%; white-space: nowrap; color: var(--ink); z-index: 6; pointer-events: none; font-weight: 700; }
+.group { position: absolute; padding-top: 3px; border-top: 2px solid var(--ink); font-size: 13px; line-height: 1.2; font-stretch: 88%; white-space: nowrap; color: var(--ink); pointer-events: none; font-weight: 700; }
 /* Stays in sight while its stacks scroll by. */
 .group span { position: sticky; left: 14px; display: inline-block; }
 
@@ -75,6 +73,10 @@
 .live .grip, .live .pulls { cursor: grabbing; }
 .stack > .grip, .stack > .lift { pointer-events: auto; }
 .grip:focus-visible { outline: 3px solid var(--status-info); outline-offset: 0; border-radius: 6px; }
+/* While something about the stack is being saved. Not for the blink that most saves take. */
+.grip svg { transition: opacity 0.12s; }
+.locked { cursor: progress; }
+.locked svg { opacity: 0.25; transition-delay: 0.25s; }
 /* Over the name, where a stack can be carried away. */
 .lift { position: absolute; left: 50%; z-index: 8; width: 130px; height: 48px; margin: -44px 0 0 -65px; cursor: grab; touch-action: none; }
 
@@ -90,13 +92,5 @@
 
 .air { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
 
-.belt { position: absolute; left: 0; display: block; pointer-events: none; }
-.frameRail { fill: var(--g-steel); }
-.rail { stroke: var(--ink); stroke-width: 1.4; }
-.roller { fill: var(--g-steel-dark); stroke: var(--ink); stroke-width: 1.2; }
-.spokes { stroke: var(--ink); stroke-width: 1.4; }
-.band { fill: var(--g-black); stroke: var(--ink); stroke-width: 1.4; }
-.seams { stroke: var(--g-grey); stroke-width: 7; }
-
 /* Where the floor is wider than the window. */
-.next { position: absolute; right: 10px; bottom: 46px; z-index: 1; display: grid; place-items: center; width: 52px; height: 44px; border: 0; border-radius: 3px; background: var(--ink); color: var(--paper); cursor: pointer; }
+.next { position: absolute; right: 10px; bottom: 8px; z-index: 1; display: grid; place-items: center; width: 52px; height: 44px; border: 0; border-radius: 3px; background: var(--ink); color: var(--paper); cursor: pointer; }

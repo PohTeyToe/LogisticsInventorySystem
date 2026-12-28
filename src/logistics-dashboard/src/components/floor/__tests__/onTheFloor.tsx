@@ -34,10 +34,11 @@ export const ordered = () => stored(true).orders as { id: number; status: string
 /** How many there are to begin with. */
 export const ORDERS = 6
 
-/** Shows the floor, and pulls the label roll by its handle as a pointer does. One reorder level is as high as the yellow. */
-export async function labels(pointerType = 'mouse') {
+/** Shows the floor, chooses the label roll, and pulls it by its handle as a pointer does. One reorder level is as high as the yellow. */
+export async function labels(pointerType = 'mouse', adapter = client.defaults.adapter) {
+  client.defaults.adapter = adapter
   show()
-  await waitFor(() => expect(part('Units of Shipping Label Roll 4x6')).toBeInTheDocument())
+  await choose()
   const handle = () => part('Units of Shipping Label Roll 4x6')
   const line = parseFloat(document.querySelector<HTMLElement>('[class*="ground"]')!.style.top) - parseFloat(document.querySelector<HTMLElement>('[class*="zone"]')!.style.top)
   /** A hand on a stack: the grip, or anywhere on the goods. */
@@ -86,11 +87,15 @@ export const inStock = () => document.querySelector('[data-units]')?.textContent
 // By attribute: looking for a role among hundreds of drawn pieces takes seconds here.
 export const part = (name: string) => document.querySelector<HTMLElement>(`section [aria-label^="${name}"]`)!
 export const stack = (name: string) => part(name).closest<HTMLElement>('[data-stack]')!
+/** The dashed outline of what is ordered. */
+export const outlined = (name: string) => stack(name).querySelector('[class*="ordered"]')
+export const crane = () => document.querySelector('[data-crane]')
 export const onFloor = (name: string) => document.querySelector(`[data-count="${stack(name).dataset.stack}"]`)!.textContent
 
 beforeEach(() => {
   HTMLElement.prototype.setPointerCapture ??= () => {} // Not in jsdom.
   localStorage.clear()
+  sessionStorage.clear()
   forgetCopy()
   client.defaults.adapter = sampleAdapter
 })

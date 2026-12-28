@@ -14,7 +14,7 @@ import Piece from '../floor/Piece';
 import RestList from '../floor/RestList';
 import Scene from '../floor/Scene';
 import { unitsOnOrder } from '../floor/orders';
-import { arrange, standsOnFloor, toSceneItem } from '../floor/plan';
+import { byCategory, lowestFirst, standsOnFloor, toSceneItem } from '../floor/plan';
 import { useCarry } from './useCarry';
 import styles from './BuildingFloor.module.css';
 
@@ -52,7 +52,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
   const members = shown.map((i) => i.id).join();
   // The places stay as they were given out while counts change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const groups = useMemo(() => arrange(shown, narrow ? 'lowest' : 'category', narrow).map((group) => ({ ...group, plain: narrow })), [members, narrow]);
+  const groups = useMemo(() => (narrow ? lowestFirst : byCategory)(shown).map((group) => ({ ...group, plain: narrow })), [members, narrow]);
   const block = useMemo(() => (rest ? { count: rest, onOpen: () => setListOpen(true) } : undefined), [rest]);
 
   const chosen = stock.find((i) => i.id === picked && i.warehouseName === warehouse.name) ?? stock.find((i) => i.id === shown[0]?.id);

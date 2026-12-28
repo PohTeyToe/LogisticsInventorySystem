@@ -30,14 +30,9 @@
 - Header.tsx:15 uses `navigator.platform` (deprecated). Should use `navigator.userAgentData?.platform` with fallback.
 
 ### 2.2 Cross-module coupling
-- Reports.tsx imports Dashboard.module.css for layout classes.
-- PurchaseOrders.tsx imports Dashboard.module.css for pipeline styles.
-- Should extract shared styles into a dedicated CSS module.
+- `ReportNotice` takes its styles from `pages/CrudPage.module.css`. They could have a module of their own.
 
 ### 2.3 Hardcoded values
-- Hardcoded hex colors in TSX files: Dashboard.tsx (lines 202, 211, 220, 229, 316-320), Reports.tsx (90), Analytics.tsx (332, 337, 354, 375, 428, 436), Settings.tsx (118-120). Should use CSS variables from theme.css.
-- Dashboard.tsx hardcodes POLL_INTERVAL = 30_000 instead of reading settings.
-- Analytics.tsx hardcodes getInventory(1, 100) — incomplete if >100 items exist.
 - Settings about section (Settings.tsx:278) says "React 18" but project uses React 19.
 
 ### 2.4 Unused dependencies

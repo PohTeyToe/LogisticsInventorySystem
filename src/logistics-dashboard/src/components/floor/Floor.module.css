@@ -26,10 +26,6 @@
 .head b { font-weight: 720; }
 .head a, .retry { color: inherit; font: inherit; font-weight: 650; text-decoration: underline; background: none; border: 0; cursor: pointer; }
 
-.sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; font-size: 14px; }
-.sort button { min-height: 28px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-secondary); font: 550 14px var(--font-ui); cursor: pointer; }
-.sort button:hover { color: var(--text-primary); border-color: var(--border-muted); }
-.sort button[aria-pressed="true"] { color: var(--text-primary); font-weight: 700; border-color: currentColor; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .filters select, .search { height: 36px; border: 1.5px solid var(--border-subtle); border-radius: 3px; background: var(--bg-card); color: inherit; font: 600 14px var(--font-ui); }
 .filters select { max-width: 200px; padding: 0 6px; }
@@ -37,29 +33,24 @@
 .search svg { position: absolute; left: 9px; top: 9px; }
 .search input { width: 100%; height: 100%; padding: 0 8px 0 32px; border: 0; background: none; color: inherit; font: 500 15px var(--font-ui); }
 
-/* Beside the lane of the chosen stack, where the crane comes down. */
-.card { position: absolute; right: 28px; top: 24px; z-index: 3; transform: translateX(var(--aside, 0px)); }
+/* Beside the chosen stack: the floor says where. */
+.card { position: absolute; z-index: 3; }
 
 @media (max-width: 1390px) {
   .head p { font-size: 15px; margin-top: 10px; }
-  .sort { margin-top: 8px; }
 }
 
 /* One under the other: the words, the floor, and the label within reach of the thumb. */
 @media (max-width: 1100px) {
   .floor { --card: 118px; height: auto; min-height: 0; max-height: none; overflow: visible; background: var(--concrete); }
   .head { position: static; max-width: none; padding: 14px 18px 8px; }
-  .head h2 { font-size: clamp(33px, 9.6vw, 52px); }
+  .head h2 { font-size: clamp(28px, 9.6vw, 52px); }
   .head p { margin-top: 8px; font-size: 15px; line-height: 1.35; }
-  .sort { margin-top: 4px; }
-  .sort button { min-height: 38px; }
-  .scene { position: relative; inset: auto; height: clamp(300px, calc(100svh - var(--strip-height) - var(--header-height) - 128px - var(--card)), 660px); }
+  .scene { position: relative; inset: auto; height: clamp(220px, calc(100svh - var(--strip-height) - var(--header-height) - 94px - var(--card)), 660px); }
   .search { flex: 1 1 100%; }
   .filters select { flex: 1 1 40%; min-width: 0; max-width: none; height: 42px; font-size: 16px; }
   /* Always as high as a card, so that choosing a stack moves nothing. */
-  .card { position: relative; right: auto; top: auto; min-height: var(--card); background: var(--bg-deep); transform: none; }
+  .card { position: relative; min-height: var(--card); background: var(--bg-deep); }
   .card > .hint { display: grid; align-items: center; min-height: var(--card); padding: 0 18px; border-top: 2px solid var(--ink); font-size: 19px; line-height: 1.3; font-weight: 620; text-wrap: balance; }
 }
 @media (min-width: 720px) and (max-width: 1100px) { .scene { max-height: 680px; } .head h2 { max-width: none; } }
-@media (max-width: 719px) { .sort { flex-wrap: nowrap; justify-content: space-between; gap: 8px; white-space: nowrap; } }
-@media (max-width: 374px) { .sort { flex-wrap: wrap; } }

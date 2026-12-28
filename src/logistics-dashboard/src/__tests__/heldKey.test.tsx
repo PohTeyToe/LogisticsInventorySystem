@@ -55,7 +55,7 @@ describe('a key that stays down is one press', () => {
     await waitFor(() => expect(statusOf(id)).toBe('Shipped'))
   })
 
-  it('on the card of the floor: it orders and does not approve', async () => {
+  it('on the card of the floor: it orders and does not receive', async () => {
     await open('#/')
     await screen.findByText('Keep every stack out of the yellow.') // Before that, the same stacks stand on the waiting screen.
     const gasket = await screen.findByRole('button', { name: /^Neoprene Gasket/ })
@@ -66,7 +66,7 @@ describe('a key that stays down is one press', () => {
     await hold('Enter', 1_500)
     expect(orders()).toHaveLength(before + 1)
     expect(orders().at(-1)!.status).toBe('Pending')
-    await waitFor(() => expect(document.activeElement).toHaveTextContent('Approve the order'))
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Receive the delivery'))
   })
 
   it('does not press a button by letting go of Space that went down on another', async () => {

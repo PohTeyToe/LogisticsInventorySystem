@@ -3,66 +3,95 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useDashboardOrders } from '../../hooks/queries/useDashboardQueries';
-import { useCreatePurchaseOrder, useUpdatePurchaseOrderStatus } from '../../hooks/queries/usePurchaseOrderQueries';
+import { refreshOrders, useCreatePurchaseOrder, useUpdatePurchaseOrderStatus } from '../../hooks/queries/usePurchaseOrderQueries';
 import { suppliersQuery } from '../../hooks/queries/useSupplierQueries';
+import { invalidateStock } from '../../hooks/queries/stockWrites';
+import { getInventoryItem } from '../../api/inventory';
+import { getPurchaseOrder } from '../../api/purchaseOrders';
+import { getItemMovementHistory } from '../../api/stockMovements';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { getRefreshInterval } from '../../hooks/useSettings';
 import type { InventoryItem, PurchaseOrder } from '../../types';
 import { useReportState } from '../../utils/reportState';
 import { wholeProblem } from '../../utils/numbers';
-import { describeWriteError } from '../../utils/writeError';
+import { describeWriteError, isUnconfirmed } from '../../utils/writeError';
 import RestList from './RestList';
 import Scene from './Scene';
 import StackCard from './StackCard';
-import { UNCONFIRMED, likelySupplier, unitsOf, unitsOnOrder } from './orders';
-import { MOST_STACKS, arrange, standsOnFloor, toSceneItem, type Arrangement } from './plan';
-import { isLow, levels } from './stack';
+import { NEXT_STATUS, UNCONFIRMED, isOpen, likelySupplier, openOrdersFor, unitsOf, unitsOnOrder } from './orders';
+import { MOST_STACKS, lowestFirst, standsOnFloor, toSceneItem } from './plan';
+import { isLow } from './stack';
 import { useChanges, type Change } from './useChanges';
 import { useFloorStock } from './useFloorStock';
 import styles from './Floor.module.css';
 
-const ARRANGEMENTS: [Arrangement, string][] = [['lowest', 'Stock level'], ['warehouse', 'Warehouse'], ['category', 'Category']];
 const EVERYTHING = { search: '', warehouse: '', category: '' };
-/** What the card on the right takes at most, and the heading on the left with and without the filters. */
-const CARD = { width: 344, height: 236 };
-const TITLE = { share: 0.44, height: 262 };
-const CROWDED_TITLE = { share: 0.44, height: 306 };
-const HINT = 'Every stack is a product. Pull down to use some, up to order.';
+/** What the heading on the left takes, with and without the filters. */
+const TITLE = { share: 0.44, height: 212 };
+const CROWDED_TITLE = { share: 0.44, height: 262 };
 
 const inWords = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
 
 /** The first screen: the stock on one floor, with the yellow up to the reorder level. */
 export default function Floor() {
-  const { query, items, countNow, change } = useFloorStock(getRefreshInterval() * 1000);
-  const { changes, failures, add, undo, update, forget, fail, seen } = useChanges();
+  const { query, items, countNow, change, comesBack } = useFloorStock(getRefreshInterval() * 1000);
+  const { changes: made, failures, receiving, add, undo, update, forget, fail, seen, isOwn, own, receive } = useChanges();
   const { data: orders } = useDashboardOrders();
   const { gap, outdated } = useReportState(query);
   const narrow = useMediaQuery('(max-width: 719px)');
   const stacked = useMediaQuery('(max-width: 1100px)');
 
-  const [chosenOrder, setChosenOrder] = useState<Arrangement>();
-  const arrangement = chosenOrder ?? (narrow ? 'lowest' : 'warehouse');
   const [filters, setFilters] = useState(EVERYTHING);
   // Back from another page, the stack that was last changed is still in the hand, so to say, with its Undo.
-  const [picked, setPicked] = useState(changes[0]?.itemId);
-  const [holding, setHolding] = useState(false); // A hand is on a stack.
+  const [picked, setPicked] = useState(made[0]?.itemId);
+  const [byHand, setByHand] = useState(false); // It was chosen by pulling it, and not to look at its card.
+  const [pulling, setPulling] = useState(0); // Which way a hand pulls: down (-1), up (1), or no hand at all.
   const queryClient = useQueryClient();
   const { mutateAsync: createOrder } = useCreatePurchaseOrder();
   const { mutateAsync: moveOrder } = useUpdatePurchaseOrderStatus();
   const placing = useRef(new Set<number>()); // Products whose order the server has not confirmed.
   const [chosenSupplier, setChosenSupplier] = useState<Record<number, number>>({});
   const [asking, setAsking] = useState<{ id: number; units: number }>(); // Pulled up, and nobody knows who delivers it.
-  const back = useRef(new Set<number>()); // Stacks that get back what was only just taken off.
   const card = useRef<HTMLDivElement>(null);
   const [arrived, setArrived] = useState<{ id: number; units: number }>();
   const [counted, setCounted] = useState<{ id: number; quantity?: number }>();
   const [listOpen, setListOpen] = useState(false);
 
-  const onOrder = useMemo(() => unitsOnOrder(orders ?? []), [orders]);
-  const all = useMemo(() => items?.map((i) => toSceneItem(i, onOrder)) ?? [], [items, onOrder]);
+  // An order that is finished or gone, here or in another window, is not something that can still be undone.
+  const changes = useMemo(() => made.filter((c) => c.orderId === undefined || c.state !== 'saved' || !orders || orders.some((o) => o.id === c.orderId && isOpen(o))), [made, orders]);
 
-  // Starts at the stack that is closest to the yellow without being in it. The orders say which ones are taken care of,
-  // but a slow list of orders does not hold the product back.
+  // Nobody has chosen a stack at first.
+  const chosen = items?.find((i) => i.id === picked);
+  const chosenId = chosen?.id;
+  const lastChange = changes.find((c) => c.itemId === chosenId);
+  // The first one is what the card is about, with its words, its Undo and its button: the order just placed, or another one
+  // from here, or the one that is closest to arriving.
+  const open = useMemo(() => {
+    const rank = (o: PurchaseOrder) => (o.id === lastChange?.orderId ? 0 : isOwn(o) ? 1 : 2);
+    return openOrdersFor(orders ?? [], chosen?.sku ?? '').sort((a, b) => rank(a) - rank(b));
+  }, [orders, chosen?.sku, lastChange?.orderId, isOwn]);
+  // A hand that uses some of a stack is not asking for its orders.
+  const aboutOrder = byHand && (pulling || (lastChange && !lastChange.ordering)) ? undefined : open[0]?.id;
+
+  const onOrder = useMemo(() => unitsOnOrder(orders ?? []), [orders]);
+  // What was ordered here stands on its stack from the moment it is let go. So does everything in the order on the card.
+  const ordered = useMemo(() => {
+    const units = unitsOnOrder((orders ?? []).filter((o) => isOwn(o) || o.id === aboutOrder));
+    for (const { itemId, ordering, orderId } of changes) {
+      const sku = ordering && orderId === undefined && items?.find((i) => i.id === itemId)?.sku;
+      if (sku) units.set(sku, (units.get(sku) ?? 0) + ordering);
+    }
+    return units;
+  }, [orders, isOwn, aboutOrder, changes, items]);
+  const all = useMemo(() => items?.map((i) => toSceneItem(i, onOrder, ordered.get(i.sku) ?? 0)) ?? [], [items, onOrder, ordered]);
+  // Nobody can pull a stack while something about it is on its way to the server.
+  const locked = useMemo(() => {
+    const skus = new Set((orders ?? []).filter((o) => receiving.includes(o.id)).flatMap((o) => o.items.map((line) => line.itemSku)));
+    return new Set([...made.filter((c) => c.state !== 'saved').map((c) => c.itemId), ...(items ?? []).filter((i) => skus.has(i.sku)).map((i) => i.id)]);
+  }, [made, orders, receiving, items]);
+
+  // Starts at the scarcest stack that nobody has ordered yet. The orders say which ones those are, but a slow list of
+  // orders does not hold the product back.
   const [start, setStart] = useState<number>();
   const [waited, setWaited] = useState(false);
   const loaded = items !== undefined;
@@ -72,11 +101,10 @@ export default function Floor() {
     return () => clearTimeout(timer);
   }, [loaded]);
   if (items?.length && (orders || waited) && !items.some((i) => i.id === start)) {
-    const closest = all.filter((i) => !isLow(i) && !i.incoming).sort((a, b) => levels(a.quantity, a.reorderLevel) - levels(b.quantity, b.reorderLevel))[0];
-    setStart((closest ?? all[0]).id);
+    const order = lowestFirst(all).flatMap((group) => group.ids);
+    setStart(order.find((id) => !all.find((i) => i.id === id)!.incoming) ?? order[0]);
   }
-  // Nobody has chosen that one yet. It shows where to begin.
-  const chosenId = items?.some((i) => i.id === picked) ? picked : undefined;
+  // It only shows where to begin.
   const shownId = chosenId ?? start;
 
   const crowded = all.length > MOST_STACKS;
@@ -94,25 +122,45 @@ export default function Floor() {
   const shown = useMemo(() => matching.filter((i) => kept.ids.has(i.id)), [matching, kept]);
   const rest = matching.filter((i) => !kept.ids.has(i.id));
 
-  // The places are for the stock that was there when they were given out. A stack must not run away while it is pulled, but
-  // where the yellow has a place of its own, one that has gone in or come out follows a moment later.
+  // The places are for the stock that was there when they were given out. A stack does not walk away from the hand that has
+  // just refilled it. The next visit sorts them again.
   const members = shown.map((i) => i.id).join();
-  const inYellow = arrangement === 'lowest' ? shown.filter(isLow).map((i) => i.id).join() : '';
-  const [sorted, setSorted] = useState(inYellow);
-  useEffect(() => {
-    if (holding || sorted === inYellow) return;
-    const timer = setTimeout(() => setSorted(inYellow), 1_300);
-    return () => clearTimeout(timer);
-  }, [holding, sorted, inYellow]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const places = useMemo(() => arrange(shown, arrangement, narrow), [members, arrangement, narrow, sorted]);
-  const groups = useMemo(() => places.map((group) => ({ ...group, plain: arrangement === 'lowest' })), [places, arrangement]);
-
-  const chosen = items?.find((i) => i.id === chosenId);
+  const groups = useMemo(() => lowestFirst(shown).map((group) => ({ ...group, plain: true })), [members]);
   const low = all.filter(isLow);
   const covered = low.filter((i) => i.incoming).length;
 
-  const save = (item: InventoryItem, by: number, reason?: string) => change(item, by, reason).then((problem) => problem && `${item.name}: ${problem}`);
+  /** After an answer that never came, the server says how it is. The same thing again could happen twice. */
+  const cancel = async (item: InventoryItem, sent: Promise<PurchaseOrder | undefined>) => {
+    const order = await sent;
+    if (!order) return { problem: '' };
+    try {
+      await moveOrder({ id: order.id, status: 'Cancelled' });
+      return { problem: '' };
+    } catch (e) {
+      if (!isUnconfirmed(e)) return { problem: `${item.name}: ${describeWriteError(e, 'The order was not cancelled.', '')}` };
+      try {
+        const { status } = await getPurchaseOrder(order.id);
+        refreshOrders(queryClient);
+        return { lost: true, problem: status === 'Cancelled' ? '' : `${item.name}: The server did not answer, and the order is not cancelled.` };
+      } catch {
+        return { lost: true, problem: `${item.name}: ${UNCONFIRMED}` };
+      }
+    }
+  };
+  const putBack = async (item: InventoryItem, units: number, movement: number | undefined) => {
+    const reason = `Undone: movement ${movement}`; // By its number, so that this one can be told from any other.
+    const { problem, lost } = await change(item, units, reason);
+    if (!lost) return { problem: problem && `${item.name}: ${problem}` };
+    try {
+      const [movements, now] = await Promise.all([getItemMovementHistory(item.id), getInventoryItem(item.id)]);
+      invalidateStock(queryClient);
+      const back = movements.some((m) => m.reason === reason);
+      return { lost, problem: back ? '' : `${item.name}: The server did not answer, and nothing was put back. ${now.quantity.toLocaleString()} in stock.` };
+    } catch {
+      return { lost, problem: `${item.name}: No answer from the server. Check the stock movements before you put anything back.` };
+    }
+  };
   const order = (item: InventoryItem, units: number) => {
     if (wholeProblem(units, 1) || placing.current.has(item.id)) return;
     placing.current.add(item.id);
@@ -125,13 +173,13 @@ export default function Floor() {
     const sent = send();
     const failed = (e: unknown, words: string) => `${units.toLocaleString()} ${item.name}: ${describeWriteError(e, words, UNCONFIRMED)}`;
     const key = add({
-      itemId: item.id, doing: `Ordering ${units.toLocaleString()}.`, done: `Ordered ${units.toLocaleString()}.`, undoing: 'Cancelling the order.',
+      itemId: item.id, ordering: units, doing: `Ordering ${units.toLocaleString()}.`, done: `Ordered ${units.toLocaleString()}.`, undoing: 'Cancelling the order.',
       saved: sent.then(() => '', (e) => failed(e, 'Not ordered.')),
-      back: () => sent.then((made) => made && moveOrder({ id: made.id, status: 'Cancelled' })).then(() => '', (e) => failed(e, 'The order was not cancelled.')),
+      back: () => cancel(item, sent),
     });
     void sent.then((made) => {
       setAsking(made ? undefined : { id: item.id, units });
-      if (made) update(key, { orderId: made.id });
+      if (made) { own(made); update(key, { orderId: made.id }); }
       else forget((c) => c.key === key);
     }, () => {}).finally(() => placing.current.delete(item.id));
   };
@@ -143,21 +191,42 @@ export default function Floor() {
     const units = Math.max(by, -countNow(id));
     if (!units) return;
     const what = (-units).toLocaleString();
+    const taking = change(item, units, 'Taken from the stack');
     add({
       itemId: id, doing: `Taking ${what}.`, done: `Took ${what}.`, undoing: `Putting ${what} back.`,
-      saved: save(item, units), back: () => save(item, -units, 'Undone: taken from the stack'),
+      saved: taking.then(({ problem }) => problem && `${item.name}: ${problem}`), back: () => taking.then(({ id: movement }) => putBack(item, -units, movement)),
     });
   };
-  const takeBack = (change: Change) => void undo(change.key, ({ itemId, orderId }) => {
-    if (orderId === undefined) back.current.add(itemId);
+  const takeBack = (change: Change) => void undo(change.key, ({ itemId }) => {
     const stack = document.querySelector<HTMLElement>(`[data-stack="${itemId}"]`);
     const now = document.activeElement;
     if (!now || now === document.body || now.matches('[data-undo]')) (stack?.querySelector<HTMLElement>('[role="slider"]') ?? stack?.querySelector('button'))?.focus({ preventScroll: true });
   });
-  const stepped = (order: PurchaseOrder, item: InventoryItem, delivered: boolean) => {
+  /** All steps that an order still has to go. When one of them fails, the next press goes on from there. */
+  const bring = (order: PurchaseOrder, item: InventoryItem) => receive(order.id, async () => {
+    let { status } = order;
+    try {
+      // What this window knows can be old, and after a failure nobody knows how far it came. So the server says it first.
+      const known = await getPurchaseOrder(order.id).catch((e) => { if (isUnconfirmed(e)) throw e; return undefined; });
+      if (!known || !isOpen(known)) { // Received, cancelled or deleted somewhere else. The card shows how it is now.
+        refreshOrders(queryClient);
+        invalidateStock(queryClient);
+        forget((c) => c.orderId === order.id);
+        return;
+      }
+      status = known.status;
+      for (let next = NEXT_STATUS[status]; next; next = NEXT_STATUS[status]) {
+        if (next === 'Delivered') order.items.forEach((line) => items?.forEach((i) => { if (i.sku === line.itemSku) comesBack(i.id); })); // This does not come back, it is new.
+        await moveOrder({ id: order.id, status: next });
+        status = next;
+      }
+    } catch (e) {
+      fail(`${item.name}: The order is ${status === 'Pending' ? 'still pending' : `${status.toLowerCase()} so far`}. ${describeWriteError(e, 'The server refused the next step.', 'No answer from the server.')}`, order.id);
+      return;
+    }
     forget((c) => c.itemId === item.id); // Whoever goes on has accepted what was done before.
-    if (delivered) setArrived({ id: item.id, units: unitsOf(order, item.sku) });
-  };
+    setArrived({ id: item.id, units: unitsOf(order, item.sku) });
+  });
   useEffect(() => {
     if (!arrived) return;
     const timer = setTimeout(() => setArrived(undefined), 6_000);
@@ -166,17 +235,16 @@ export default function Floor() {
   // The units that the stacks show, piece by piece. The card says the same number at every moment.
   const shownUnits = useRef(new Map<number, number>());
   const pick = (id: number) => { setPicked(id); setCounted({ id, quantity: shownUnits.current.get(id) }); setAsking((now) => (now?.id === id ? now : undefined)); };
-  const hold = (id: number, held: boolean) => {
-    if (held && picked !== id) pick(id);
-    setHolding(held);
+  const hold = (id: number, way: number) => {
+    if (way && picked !== id) { pick(id); setByHand(true); }
+    setPulling(way);
   };
   // The floor is drawn again only for a change on it, not for every unit of a pull.
   const latest = useRef({ pick, hold, release });
   useEffect(() => { latest.current = { pick, hold, release }; });
-  const onSelect = useCallback((id: number) => latest.current.pick(id), []);
-  const onHold = useCallback((id: number, held: boolean) => latest.current.hold(id, held), []);
+  const onSelect = useCallback((id: number) => { latest.current.pick(id); setByHand(false); }, []);
+  const onHold = useCallback((id: number, way: number) => latest.current.hold(id, way), []);
   const onRelease = useCallback((id: number, by: number) => latest.current.release(id, by), []);
-  const comesBack = useCallback((id: number) => back.current.delete(id), []);
   const cardFor = useRef<number>(undefined);
   useLayoutEffect(() => { cardFor.current = chosen?.id; }, [chosen?.id]);
   const count = useCallback((id: number, quantity: number | undefined) => {
@@ -186,6 +254,8 @@ export default function Floor() {
   const failure = failures[0];
   const restCount = rest.length;
   const block = useMemo(() => (restCount ? { count: restCount, onOpen: () => setListOpen(true) } : undefined), [restCount]);
+
+  const hint = low.length ? 'Pull a low stack up to order more.' : 'Pull a stack up to order more, down to use some.';
 
   return (
     <section className={styles.floor} aria-labelledby="floor-title">
@@ -205,13 +275,6 @@ export default function Floor() {
             {gap === 'Unavailable' && <button type="button" className={styles.retry} onClick={() => void query.refetch()}>Try again</button>}
           </p>
         )}
-        {all.length > 0 && (
-          <div className={styles.sort} role="group" aria-label="Arrange the stacks">
-            {ARRANGEMENTS.map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={arrangement === key} onClick={() => setChosenOrder(key)}>{label}</button>
-            ))}
-          </div>
-        )}
         {crowded && (
           <div className={styles.filters}>
             <label className={styles.search}>
@@ -227,14 +290,14 @@ export default function Floor() {
           </div>
         )}
         {all.length > 0 && matching.length === 0 && <p>Nothing here has that name. <button type="button" className={styles.retry} onClick={() => setFilters(EVERYTHING)}>Show all products</button></p>}
-        {all.length > 0 && !stacked && <p className={styles.hint}>{HINT}</p>}
+        {all.length > 0 && !stacked && <p className={styles.hint}>{hint}</p>}
       </div>
       <div className={styles.scene}>
         <Scene
           items={shown} groups={groups} rest={block} narrow={narrow}
-          selectedId={shownId} cue={chosenId === undefined} card={card}
+          locked={locked} selectedId={shownId} cue={chosenId === undefined} cardRef={card}
           onSelect={onSelect} onHold={onHold} onRelease={onRelease} onCount={count} comesBack={comesBack}
-          headroom={stacked ? 96 : 150} label={stacked ? undefined : CARD} title={stacked ? undefined : crowded ? CROWDED_TITLE : TITLE}
+          title={stacked ? undefined : crowded ? CROWDED_TITLE : TITLE}
         />
       </div>
       <div ref={card} className={styles.card}>
@@ -243,10 +306,12 @@ export default function Floor() {
             key={chosen.id}
             item={chosen}
             units={(counted?.id === chosen.id ? counted.quantity : undefined) ?? chosen.quantity}
-            held={holding}
+            pulling={pulling}
             items={items}
             orders={orders ?? []}
-            change={changes.find((c) => c.itemId === chosen.id)}
+            open={open}
+            receiving={!!open[0] && receiving.includes(open[0].id)}
+            change={lastChange}
             failure={failure}
             arrived={arrived?.id === chosen.id ? arrived.units : undefined}
             supplier={chosenSupplier[chosen.id]}
@@ -255,10 +320,9 @@ export default function Floor() {
             onOrder={(units) => order(chosen, units)}
             onUndo={takeBack}
             onSeen={({ key }) => seen(key)}
-            onStep={(order, delivered) => stepped(order, chosen, delivered)}
-            onFail={fail}
+            onReceive={(order) => void bring(order, chosen)}
           />
-        ) : stacked && all.length > 0 && <p className={styles.hint}>{HINT}</p>}
+        ) : stacked && all.length > 0 && <p className={styles.hint}>{hint}</p>}
       </div>
       <RestList open={listOpen} items={rest} onClose={() => setListOpen(false)} onPick={(id) => { pick(id); setListOpen(false); }} />
     </section>

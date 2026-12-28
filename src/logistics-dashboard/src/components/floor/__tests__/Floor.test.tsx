@@ -2,30 +2,32 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
-import { COPY, choose, inStock, label, labels, onFloor, ordered, part, pause, press, queries, show, stored } from './onTheFloor'
+import { COPY, choose, inStock, label, labels, onFloor, ordered, part, pause, press, queries, show, stack, stored } from './onTheFloor'
 
 describe('Keep every stack out of the yellow', () => {
-  it('goes from a pull to the refilled stack, one step at a time, and counts the same everywhere', async () => {
-    const { pull } = await labels()
-    expect(screen.getByText('4 stacks of 32')).toBeInTheDocument()
+  it('begins with the grip on the scarcest stack, which stands first', async () => {
+    show()
+    expect(await screen.findByText('4 stacks of 32')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByRole('slider')).toHaveLength(1))
+    expect(screen.getByRole('slider')).toHaveAccessibleName('Units of Neoprene Gasket Sheet')
     expect(document.querySelector('[data-units]')).not.toBeInTheDocument() // Nobody has chosen anything.
-    pull.start()
-    pull.by(-4)
-    pull.end()
-    expect(await screen.findByText('5 stacks of 32')).toBeInTheDocument()
-    expect(part('Shipping Label Roll')).toHaveAccessibleName('Shipping Label Roll 4x6: 8 in stock, reorder at 8, needs reordering')
+    const x = (name: string) => parseFloat(/translateX\((.+)px\)/.exec(stack(name).style.transform)![1])
+    const row = ['Neoprene Gasket', 'Solid State Relay', 'N95', 'Copper Wire', 'Shipping Label', 'M8 Hex Nut'].map(x)
+    expect(row).toEqual([...row].sort((a, b) => a - b))
+  })
 
-    await press(/^Order 8 more$/) // Enough for twice the reorder level.
+  it('goes from the low stack to the refilled one: order, receive, out of the yellow', async () => {
+    show()
+    await choose('Neoprene Gasket Sheet')
+    expect(screen.getByText('8 below the reorder level.')).toBeInTheDocument()
+    await press(/^Order 18 more$/) // Enough for twice the reorder level.
     expect(await screen.findByText(/Two have an order on the way/)).toBeInTheDocument()
-    expect((stored(true).suppliers as { id: number; name: string }[]).find((s) => s.id === ordered().at(-1)!.supplierId)!.name).toBe('PackRight Solutions')
-    for (const step of [/^Approve the order$/, /^Mark as shipped$/, /^Receive the delivery$/]) {
-      expect(label().getAllByRole('button').filter((button) => !button.matches('[data-undo]'))).toHaveLength(1) // Only one next step.
-      await press(step)
-    }
-    await screen.findByText('4 stacks of 32')
-    expect(inStock()).toBe(onFloor('Shipping Label Roll'))
-    await waitFor(() => expect(inStock()).toBe('16'))
-    expect(onFloor('Shipping Label Roll')).toBe('16')
+    await waitFor(() => expect(label().getAllByRole('button').filter((button) => !button.matches('[data-undo]')).map((button) => button.textContent)).toEqual(['Receive the delivery']))
+    await press(/^Receive the delivery$/)
+    await screen.findByText('3 stacks of 32')
+    await waitFor(() => expect(inStock()).toBe('20'))
+    expect(onFloor('Neoprene Gasket')).toBe('20')
+    expect(ordered().at(-1)!.status).toBe('Delivered')
   })
 
   it('places one order for two taps, also while the list of orders is slow', async () => {
@@ -41,7 +43,7 @@ describe('Keep every stack out of the yellow', () => {
     order.click() // Before the page is drawn again.
     await waitFor(() => expect(ordered()).toHaveLength(before + 1))
     // The next step is there without waiting for the list.
-    expect(await screen.findByRole('button', { name: 'Approve the order' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Receive the delivery' })).toBeInTheDocument()
     await pause(300)
     expect(ordered()).toHaveLength(before + 1)
   })
@@ -51,10 +53,9 @@ describe('Keep every stack out of the yellow', () => {
     await choose('Neoprene Gasket Sheet')
     ;(await screen.findByRole('button', { name: 'Order 18 more' })).focus()
     fireEvent.click(document.activeElement!)
-    for (const next of ['Approve the order', 'Mark as shipped', 'Receive the delivery']) {
-      await waitFor(() => expect(document.activeElement).toHaveTextContent(next))
-      fireEvent.click(document.activeElement!)
-    }
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Receive the delivery'))
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-disabled', 'false'))
+    fireEvent.click(document.activeElement!)
     expect(await screen.findByText('18 delivered.')).toBeInTheDocument()
     expect(document.activeElement).toHaveTextContent('Neoprene Gasket Sheet') // Where another Enter does nothing.
   })
@@ -64,8 +65,13 @@ describe('Keep every stack out of the yellow', () => {
     client.defaults.adapter = (config) => { if (config.method === 'get') reads.push(config.url!); return sampleAdapter(config) }
     const { pull } = await labels()
     reads.length = 0
-    for (let i = 0; i < 8; i++) { pull.start(); pull.by(-1); pull.end() }
-    await waitFor(() => expect(stored().quantity).toBe(4))
+    for (let i = 0; i < 8; i++) {
+      pull.start()
+      pull.by(-1)
+      pull.end()
+      await waitFor(() => expect(part('Units of Shipping')).toHaveAttribute('aria-disabled', 'false'))
+    }
+    expect(stored().quantity).toBe(4)
     await waitFor(() => expect(reads).toContain('/api/inventory'))
     await pause(1_000)
     expect(reads.filter((url) => url === '/api/inventory')).toHaveLength(1)
