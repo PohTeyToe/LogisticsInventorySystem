@@ -300,7 +300,11 @@ const Stack = memo(function Stack({ item, x, width, line, floor, order, selected
   const drag = (e: PointerEvent) => {
     const h = hand.current;
     if (!h || h.pointer !== e.pointerId) return;
-    if (e.pointerType === 'mouse' && !e.buttons) { end(true); return; } // It was let go where the page could not see it.
+    if (e.pointerType === 'mouse' && !e.buttons) { // It was let go where the page could not see it.
+      end(true);
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+      return;
+    }
     const down = e.clientY - h.y;
     if (!h.live) {
       if (Math.abs(down) < CLEAR) return;
