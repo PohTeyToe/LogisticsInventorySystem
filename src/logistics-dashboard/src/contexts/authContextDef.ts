@@ -6,6 +6,8 @@ export interface User {
   tenantId: number;
   /** A visitor without an account, in a private copy of the sample data. */
   guest?: boolean;
+  /** A replacement guest workspace can reuse an old tenant number. */
+  visit?: string;
 }
 
 interface AuthState {

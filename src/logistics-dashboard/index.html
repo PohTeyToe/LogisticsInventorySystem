@@ -4,30 +4,23 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Warehouse stock drawn as stacks. Any product that sinks into the yellow is due for reorder." />
+    <meta name="description" content="See what’s running low, what’s already on order and what to buy on an interactive loading dock." />
     <meta name="theme-color" content="#17181a" />
     <link rel="preload" href="/src/assets/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/bricolage.woff2" as="font" type="font/woff2" crossorigin />
     <title>LogisticsPulse - Operations Dashboard</title>
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://logistics-dashboard-pi.vercel.app/" />
-    <meta property="og:title" content="Keep every stack out of the yellow" />
+    <meta property="og:title" content="What needs ordering today?" />
     <meta property="og:description" content="A warehouse where every product is a stack. Take stock off, order more and receive the delivery. All data is made up." />
     <meta property="og:image" content="https://logistics-dashboard-pi.vercel.app/share.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="32 stacks of stock standing on a yellow reorder line" />
+    <meta property="og:image:alt" content="Four low stacks and a crane bringing the masks already on order" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <!-- The empty floor, until the app has loaded. -->
-    <div id="root">
-      <style>
-        body { margin: 0; }
-        .shell { height: 100vh; background: linear-gradient(#17181a 32px, #eef0ed 0 86px, #17181a 0 88px, #e4e7e4 0 calc(100vh - 268px), #ffc60a 0); }
-        [data-theme="dark"] .shell { background: linear-gradient(#17181a 32px, #1a1c1d 0 86px, #8b9294 0 88px, #232628 0 calc(100vh - 268px), #ffc60a 0); }
-      </style>
-      <div class="shell"></div>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

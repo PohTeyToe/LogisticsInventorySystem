@@ -9,11 +9,13 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-![The dashboard: every product is a stack of the goods themselves, the lowest first, and the yellow reaches up to the reorder level. The first stack is being pulled up to order](docs/images/dashboard.webp)
+![Four products are low on the loading dock. A crane holds 25 masks, 30 hard hats and 40 gloves.](docs/images/dashboard.webp)
 
-Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering, and the lowest ones stand first. When the dashboard opens, it first tells why: the last delivery and the last goods out of the lowest stacks, one after the other, from the recorded stock movements. That is only a picture, so nothing is saved, and the first touch or key ends it.
+Four products are low, but only three need ordering. The masks already have a delivery hanging above them. The dock plays short rounds about the stock, including what happened to the power switches over the last two weeks and what a second order of masks would cost. The rounds marked **What if** are illustrations. Watching never changes the stock.
 
-Pull a stack up, and that many are ordered: their outline stays on it until the delivery comes, and a crane sets it down. Pull it down to use some, and the boxes fall on the belt and ride out, which is a stock movement. Both can be undone. Stock is only taken at the number that was on the screen: the page sends it along, and the API refuses when the stock is another one by now. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
+Grab a product to take over. Drag down to take some or up to put some back. The arrow keys do the same, one unit at a time, or ten with Shift. Pull a product’s dashed line to change its reorder level. Products at or below their line move onto the belt. The small pictures stay in fixed places. Hover, focus or tap one to see its name. Tap again or press Enter for its building, history, open orders and price. Tap a belt stack once to open its ticket.
+
+Use the arrows to check each delivery. Pull the crane down to receive the entire order, one parcel at a time. The order slip shows the proposed quantities and total before you send. **Send order** buys only what is still short after expected deliveries, aiming for twice the reorder level. The API checks the count you saw before taking stock. Undo stays available after a reload in the same tab. The clock along the bottom looks back through the last two weeks. Pause stops the rounds, and the menu opens the rest of the system.
 
 | | |
 |-|-|
@@ -28,7 +30,7 @@ Pull a stack up, and that many are ordered: their outline stays on it until the 
 | API (Swagger) | [logistics-inventory-api.onrender.com/swagger](https://logistics-inventory-api.onrender.com/swagger) |
 | Health Check | [logistics-inventory-api.onrender.com/api/health](https://logistics-inventory-api.onrender.com/api/health) |
 
-The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard shows the sample products while it waits, and after a few seconds offers to start in the browser instead. All data and accounts reset on every restart. The API runs on Render from the [`Dockerfile`](Dockerfile) in this folder, with SQLite inside the container, and deploys on each push to `main`. The dashboard runs on Vercel.
+The API sleeps when nobody uses it, so the first visit can take a minute. The dock opens immediately with sample stock. It keeps your changes in this tab until your private copy is ready. After a few seconds you can also choose to work entirely in the browser. All data and accounts reset on every restart. The API runs on Render from the [`Dockerfile`](Dockerfile) in this folder, with SQLite inside the container, and deploys on each push to `main`. The dashboard runs on Vercel.
 
 A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. Their sign-in opens only the copy it was made for. Each new account also gets its own organisation with the sample data, so nobody who registers sees or changes the data of another. `Demo__GuestAccess=true` turns this on. It is off by default.
 
@@ -78,7 +80,7 @@ graph TB
 - **Multi-tenant isolation** — all data scoped by tenant ID via EF Core global query filters
 - **Real-time inventory updates** — SignalR pushes stock changes to connected dashboard clients
 - **Purchase order pipeline** — full lifecycle workflow: Pending → Approved → Shipped → Delivered
-- **One floor for the whole stock** — take units, order, approve, ship and receive on the first screen, with the mouse, a finger or the keyboard. With many products it shows the ones that matter and keeps the rest in one block
+- **Loading dock** — move stock, adjust reorder levels, send orders and receive deliveries with a mouse, a finger or the keyboard
 - **Warehouse management** — multiple warehouses with capacity tracking and utilization metrics. Drag a stack to another building to transfer it
 - **Stock movements** — IN, OUT and ADJUSTMENT records. A delivered order, an edited quantity and a CSV import each add one
 - **CSV bulk import** — upload inventory data with row-level validation and error reporting
@@ -207,7 +209,7 @@ LogisticsInventorySystem/
 │   │   └── Program.cs            # Entry point, DI, middleware pipeline
 │   ├── logistics-dashboard/       # React 19 + TypeScript frontend
 │   │   └── src/
-│   │       ├── components/        # Shared UI. `floor/` has the stacks and the drawings of the goods
+│   │       ├── components/        # Shared UI and the interactive loading dock in `dock/`
 │   │       ├── pages/             # One file per route
 │   │       ├── sample/            # Answers without a server, from saved sample data
 │   │       ├── hooks/             # TanStack Query hooks, custom hooks

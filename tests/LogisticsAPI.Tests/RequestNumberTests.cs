@@ -90,6 +90,16 @@ namespace LogisticsAPI.Tests
         }
 
         [Fact]
+        public async Task RetryingADeletedOrderDoesNotCreateAnother()
+        {
+            var id = await IdAsync(await OrderAsync("deleted-order"));
+            (await _client.DeleteAsync($"/api/PurchaseOrder/{id}")).EnsureSuccessStatusCode();
+            await RefusedAsync("This order was already placed and has since been deleted.", await OrderAsync("deleted-order"));
+            using var context = CreateContext();
+            Assert.Empty(context.PurchaseOrders);
+        }
+
+        [Fact]
         public async Task TwoTabsThatOrderTheSameEachCancelTheirOwn()
         {
             var b = await IdAsync(await OrderAsync("tab-b-order"));

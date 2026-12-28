@@ -76,3 +76,17 @@ describe('the sample copy in the browser', () => {
     expect(heard).toEqual(['StockMovementCreated', 'InventoryUpdated', 'LowStockAlert'])
   })
 })
+
+it('refuses a repeated order after deletion, even when a new order has replaced it', async () => {
+  const labels = await item('LBL-SHP-024')
+  const request = {
+    supplierId: (await ask('get', '/api/supplier'))[0].id,
+    items: [{ inventoryItemId: labels.id, quantity: 8, unitPrice: labels.unitPrice }],
+    requestId: 'deleted-order',
+  }
+  const order = await ask('post', '/api/purchaseorder', request)
+  await ask('delete', '/api/purchaseorder/' + order.id)
+  const next = await ask('post', '/api/purchaseorder', { ...request, requestId: 'new-order' })
+  expect(next.id).not.toBe(order.id)
+  expect(await refused(ask('post', '/api/purchaseorder', request))).toEqual([400, 'This order was already placed and has since been deleted.'])
+})

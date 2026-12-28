@@ -39,15 +39,22 @@ export function markUtc(value: unknown): unknown {
  * Recursively converts all object keys from PascalCase to camelCase, and marks moments as UTC.
  */
 export function convertKeysToCamelCase(data: unknown): unknown {
-  if (Array.isArray(data)) {
-    return data.map(convertKeysToCamelCase);
-  }
-  if (data !== null && typeof data === 'object' && !(data instanceof Date)) {
+  // A single stock refresh repeats the same field names on hundreds of rows.
+  // Convert each name once, and only keep the map for the life of the response.
+  const names = new Map<string, string>();
+  function visit(row: unknown): unknown {
+    if (Array.isArray(row)) return row.map(visit);
+    if (row === null || typeof row !== 'object' || row instanceof Date) return row;
     const converted: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-      converted[toCamelCase(key)] = isMoment(key) ? markUtc(value) : convertKeysToCamelCase(value);
+    for (const [key, value] of Object.entries(row)) {
+      let name = names.get(key);
+      if (name === undefined) {
+        name = toCamelCase(key);
+        names.set(key, name);
+      }
+      converted[name] = MOMENTS.has(name) ? markUtc(value) : visit(value);
     }
     return converted;
   }
-  return data;
+  return visit(data);
 }

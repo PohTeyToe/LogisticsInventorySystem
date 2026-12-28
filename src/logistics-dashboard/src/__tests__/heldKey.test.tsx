@@ -55,18 +55,18 @@ describe('a key that stays down is one press', () => {
     await waitFor(() => expect(statusOf(id)).toBe('Shipped'))
   })
 
-  it('on the card of the floor: it orders and does not receive', async () => {
+  it('on the dock ticket: it orders and does not receive', async () => {
     await open('#/')
-    await screen.findByText('4 of 32 products are running low.') // Before that, the same stacks stand on the waiting screen.
-    const gasket = await screen.findByRole('button', { name: /^Neoprene Gasket/ })
+    await screen.findByText('Recent Stock Movements')
+    const gasket = await screen.findByRole('button', { name: /^Rubber seals/ })
     act(() => gasket.click())
-    const order = await screen.findByText('Order 18 to reach 20') // By its words: roles take seconds among so many drawn pieces.
+    const order = await screen.findByText(/Order 18 for/)
     act(() => order.focus())
     const before = orders().length
     await hold('Enter', 1_500)
     expect(orders()).toHaveLength(before + 1)
     expect(orders().at(-1)!.status).toBe('Pending')
-    await waitFor(() => expect(document.activeElement).toHaveTextContent('Bring it in'))
+    await screen.findByText(/Already covered/)
   })
 
   it('does not press a button by letting go of Space that went down on another', async () => {
