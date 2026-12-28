@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type MouseEvent } from 'react'
 import { X } from 'lucide-react'
 import { drawing } from './drawing'
 import { dayName, past, utc } from './past'
@@ -20,6 +20,34 @@ function Mark({ product }: { product: string }) {
   return <canvas ref={icon} width="180" height="180" aria-hidden="true" />
 }
 
+function useTicket(close: () => void) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const pressed = useRef(false)
+  useLayoutEffect(() => {
+    const el = dialog.current
+    el?.showModal()
+    return () => el?.close?.()
+  }, [])
+  return {
+    ref: dialog,
+    onCancel: close,
+    onPointerDownCapture: () => {
+      pressed.current = true
+    },
+    onClickCapture: (e: MouseEvent<HTMLDialogElement>) => {
+      // The dock opens on pointerup. On touch, Chrome can send the following
+      // click to the new backdrop or even to a button under the finger.
+      if (e.detail && !pressed.current) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
+      pressed.current = false
+      if (e.target === e.currentTarget) close()
+    },
+  }
+}
+
 /** The same product drawing and dashed limit, enlarged on a stock ticket. */
 export default function Ticket({
   stock,
@@ -32,16 +60,11 @@ export default function Ticket({
   close: () => void
   change: (action: Change) => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const ticket = useTicket(close)
   const m = manifest(stock)
   const i = m.index.get(sku)
   const { events, start } = past(stock)
   const entries = events.filter((e) => e.sku === sku)
-  useLayoutEffect(() => {
-    const el = dialog.current
-    el?.showModal()
-    return () => el?.close?.()
-  }, [])
   if (!i) return null
   const loads = m.loads.filter((o) => o.lines.some((l) => l.i.sku === sku))
   const sending = loads.some((o) => o.id < 0)
@@ -67,15 +90,7 @@ export default function Ticket({
     return <g key={idx}>{lineBefore != null && <path d={`M${left} ${y(lineBefore)}H${x}V${y(q)}`} />}</g>
   })
   return (
-    <dialog
-      ref={dialog}
-      className={styles.ticket}
-      aria-labelledby="stock-title"
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
-    >
+    <dialog {...ticket} className={styles.ticket} aria-labelledby="stock-title">
       <article>
         <header>
           <Mark product={i.key} />
@@ -187,23 +202,10 @@ export function OrderTicket({
   send: () => void
   close: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const el = dialog.current
-    el?.showModal()
-    return () => el?.close?.()
-  }, [])
+  const ticket = useTicket(close)
   const slip = orderSlip(missing)
   return (
-    <dialog
-      ref={dialog}
-      className={styles.ticket}
-      aria-label="Review order"
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
-    >
+    <dialog {...ticket} className={styles.ticket} aria-label="Review order">
       <header>
         <h2>Review order</h2>
         <button aria-label="Close" onClick={close}>

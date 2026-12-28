@@ -210,3 +210,28 @@ test('a confirmed take never flashes the old count or re-enables Send, even betw
   expect(snapshots).toEqual(['12 on hand false', '11 on hand false', '11 on hand true'])
   expect(orders).toBe(1)
 })
+
+test.describe('Confirming a long order by touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('the opening tap cannot close the review or submit the order', async ({ page }) => {
+    await openCopy(page)
+    const requests: number[] = []
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/api/purchaseorder'))
+        requests.push(req.postDataJSON().items.length)
+    })
+    await page.locator('[data-id="item:LBL-SHP-024"]').press('Shift+ArrowDown')
+    await page.locator('[data-id="item:SAF-KIT-044"]').press('Shift+ArrowDown')
+    const review = page.getByRole('button', { name: /^Review order for 5 products/ })
+    const dialog = page.getByRole('dialog', { name: 'Review order' })
+    await review.tap()
+    await expect(dialog.locator('strong')).toHaveCount(5)
+    await dialog.getByRole('button', { name: 'Close' }).tap()
+    await expect(dialog).toHaveCount(0)
+    expect(requests).toEqual([])
+    await review.tap()
+    await dialog.getByRole('button', { name: /^Send order for/ }).tap()
+    await expect(page.locator('[data-id=send]')).toHaveAccessibleName('All covered')
+    expect(requests).toEqual([5])
+  })
+})
