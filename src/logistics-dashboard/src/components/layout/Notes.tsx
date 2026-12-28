@@ -9,10 +9,10 @@ export default function Notes({ replacesCopy }: { replacesCopy: boolean }) {
     <div className={styles.guestNote}>
       <p>
         {SAMPLE
-          ? <><strong>Saved sample data.</strong><span className={styles.wide}> It stays in this browser.</span></>
+          ? <span title="It stays in this browser.">Saved sample data.</span>
           : replacesCopy
-            ? <><strong>Your earlier demo copy has ended.</strong> This is a new one, without your changes.</>
-            : <><strong>Try anything.</strong> This is your own copy of the sample data.</>}
+            ? <><strong>Your earlier copy has ended.</strong> This is a new one.</>
+            : <span title="This is your own copy. Nobody else sees what you change.">Sample data, only yours.</span>}
       </p>
       {SAMPLE && !SAMPLE_BUILD && (awake
         ? <button type="button" onClick={goToLiveServer}><span className={styles.wide}>The live server is ready. Go there</span><span className={styles.short}>Go to the live server</span></button>

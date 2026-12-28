@@ -3,14 +3,15 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
 import type { InventoryItem } from '../../../types'
-import { COPY, inStock, label, onFloor, part, pause, press, show, stack, stored } from './onTheFloor'
+import { COPY, choose, inStock, label, onFloor, part, pause, press, show, stack, stored } from './onTheFloor'
 
 describe('Keep every stack out of the yellow', () => {
   it('goes from taking units to the refilled stack, and counts the same everywhere', async () => {
     show()
     expect(await screen.findByText('4 stacks of 32')).toBeInTheDocument()
 
-    await press(/^Take 4 down to the yellow/)
+    await choose()
+    await press(/^Take 4 to the yellow/)
     expect(await screen.findByText('5 stacks of 32')).toBeInTheDocument()
     expect(part('Shipping Label Roll')).toHaveAccessibleName('Shipping Label Roll 4x6: 8 in stock, reorder at 8, needs reordering')
 
@@ -40,7 +41,8 @@ describe('Keep every stack out of the yellow', () => {
 
   it('places one order for two taps, also while the list of orders is slow', async () => {
     show()
-    await press(/^Take 4 down to the yellow/)
+    await choose()
+    await press(/^Take 4 to the yellow/)
     const order = await screen.findByRole('button', { name: 'Order 8' })
     await waitFor(() => expect(label().getByRole('combobox')).toHaveDisplayValue('PackRight Solutions'))
     const orders = () => stored(true).orders.length as number
@@ -62,7 +64,8 @@ describe('Keep every stack out of the yellow', () => {
   it('keeps the focus on the next step, from taking units to the delivery', async () => {
     show()
     const go = async (name: RegExp) => { const button = await screen.findByRole('button', { name }); button.focus(); fireEvent.click(button) }
-    await go(/^Take 4 down to the yellow/)
+    await choose()
+    await go(/^Take 4 to the yellow/)
     expect(document.activeElement).toHaveTextContent('Order 8')
     await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-disabled', 'false'))
     fireEvent.click(document.activeElement!)
@@ -79,6 +82,7 @@ describe('Keep every stack out of the yellow', () => {
     client.defaults.adapter = (config) => { if (config.method === 'get') reads.push(config.url!); return sampleAdapter(config) }
     show()
     await screen.findByText('4 stacks of 32')
+    await choose()
     await waitFor(() => expect(part('Take 1')).toBeInTheDocument())
     reads.length = 0
     for (let i = 0; i < 8; i++) fireEvent.click(part('Take 1'))
@@ -95,7 +99,8 @@ describe('Keep every stack out of the yellow', () => {
     const copy = JSON.parse(localStorage.getItem(COPY)!)
     copy.items.find((i: InventoryItem) => i.sku === 'LBL-SHP-024').quantity = 1
     localStorage.setItem(COPY, JSON.stringify(copy))
-    await press(/^Take 4 down to the yellow/)
+    await choose()
+    await press(/^Take 4 to the yellow/)
     expect(await screen.findByRole('alert')).toHaveTextContent('Insufficient stock. Available: 1, Requested: 4')
     await waitFor(() => expect(inStock()).toBe('1'))
   })

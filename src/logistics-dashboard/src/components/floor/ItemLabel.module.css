@@ -1,29 +1,29 @@
 /* Its own paper, because a white sheet is too bright in the dark. The slips are printed on the same. */
-.label { --paper: var(--label-paper); --ink: var(--label-ink); --ink-soft: var(--label-soft); --ink-faint: var(--label-faint); --paper-line: var(--label-line); --paper-shade: var(--label-shade); --paper-alarm: var(--label-alarm); position: relative; width: 372px; color: var(--ink); }
+.label { --paper: var(--label-paper); --ink: var(--label-ink); --ink-soft: var(--label-soft); --ink-faint: var(--label-faint); --paper-line: var(--label-line); --paper-shade: var(--label-shade); --paper-alarm: var(--label-alarm); position: relative; width: 344px; color: var(--ink); }
 .card { position: relative; z-index: 1; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.top { display: flex; gap: 14px; align-items: center; min-height: 66px; padding: 6px 14px; }
+.top { display: flex; gap: 12px; align-items: center; min-height: 50px; padding: 6px 14px; }
 /* The goods keep their own black outlines. */
-.picture { --ink: var(--on-reorder); flex: none; max-height: 52px; }
-.what { min-width: 0; }
-.what h3 { font-size: 19px; line-height: 1.1; font-weight: 760; letter-spacing: -0.015em; overflow-wrap: anywhere; }
-.what p { display: -webkit-box; margin-top: 3px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 1.25; color: var(--ink-soft); }
+.picture { --ink: var(--on-reorder); flex: none; max-height: 40px; }
+.top h3 { min-width: 0; font-size: 19px; line-height: 1.1; font-weight: 760; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 
-.code { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; border-top: 2px solid var(--ink); font-size: 13px; font-weight: 650; }
-.code svg { width: 200px; }
-/* The order comes out where the code was, so that the buttons above stay under the pointer. */
-.printed .code { display: none; }
-
-.facts { display: grid; grid-template-columns: 1.1fr 0.95fr 1fr 1.25fr; border-block: 2px solid var(--ink); }
-.facts > div { padding: 3px 4px 4px 9px; }
-.facts > div:first-child { padding-left: 14px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; border-block: 2px solid var(--ink); }
+.facts > div { display: flex; align-items: baseline; justify-content: space-between; padding: 3px 14px 4px; }
 .facts > div + div { border-left: 1px solid var(--ink); }
-.facts dt { font-size: 12px; line-height: 15px; color: var(--ink-soft); white-space: nowrap; }
-.facts dd { font-size: 16px; line-height: 27px; font-weight: 650; font-stretch: 86%; white-space: nowrap; }
-.facts > div:first-child dd { font-size: 29px; font-weight: 800; font-stretch: 100%; letter-spacing: -0.03em; }
+.facts dt { font-size: 13px; white-space: nowrap; }
+.facts dd { font-size: 19px; line-height: 29px; font-weight: 700; white-space: nowrap; }
+.facts > div:first-child dd { font-size: 27px; font-weight: 800; letter-spacing: -0.03em; }
 .facts .inYellow { background: var(--reorder); color: var(--on-reorder); }
-.facts .inYellow dt { color: inherit; }
+
+.more { border-top: 1px solid var(--ink); font-size: 14px; }
+.more summary { padding: 5px 14px 6px; color: var(--ink-soft); font-size: 13px; cursor: pointer; }
+.more > p, .more dl { padding: 0 14px 8px; line-height: 1.35; }
+.more dl { display: flex; gap: 22px; }
+.more dl div { display: flex; gap: 7px; }
+.more dd { font-weight: 700; }
+.code { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px 10px; font-size: 13px; font-weight: 650; }
+.code svg { width: 180px; }
 
 .moves { display: grid; grid-template-columns: 58px 1fr 58px; }
 .moves button { min-height: 44px; border: 0; background: none; color: inherit; font: 700 15px var(--font-ui); cursor: pointer; }
@@ -79,12 +79,11 @@
   .card { display: contents; }
   .card > *:not(.spoken) { position: relative; z-index: 1; background: var(--paper); }
   .top { padding: 7px 16px; }
-  .moves { border-block: 2px solid var(--ink); }
+  .moves { border-bottom: 2px solid var(--ink); }
   .moves button { min-height: 52px; font-size: 16px; }
   .moves > * { border-radius: 0 !important; }
-  .facts { order: 2; border-top: 2px solid var(--ink); }
-  .code { order: 3; border-top: 0; }
-  .printed .code { display: flex; }
+  .more { order: 2; border-top: 2px solid var(--ink); }
+  .more summary { min-height: 44px; align-content: center; }
   .slip { order: 1; margin-bottom: 18px; scroll-margin-bottom: 20px; }
   .slipRow select, .slipOrder input { height: 44px; font-size: 16px; }
   .slip .main { min-height: 46px; }

@@ -28,7 +28,6 @@ export default function OrderStops({ orders, gap }: { orders: PurchaseOrder[]; g
               <b>{orderNumber(order.id)}</b>
               <span className={styles.supplier}>{order.supplierName}</span>
               <span className={styles.goods}>{(order.items ?? []).slice(0, 5).map((line) => <Piece key={line.id} sku={line.itemSku} width={27} />)}</span>
-              <span>{order.status}</span>
               <strong>{formatCurrency(order.totalAmount, 0)}</strong>
             </li>
           ))}

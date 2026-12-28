@@ -1,5 +1,5 @@
 import { useCallback, useRef, useMemo, useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Package, DollarSign, AlertTriangle, ClipboardList, Lock, Unlock, RotateCcw } from 'lucide-react';
 import {
   ResponsiveGridLayout, GRID_GAP, GRID_ROW_HEIGHT, fromFirstDashboard, growWidget, layoutsToSave, rowsForHeight, type GridLayouts, type GridLayoutItem,
@@ -8,7 +8,6 @@ import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import Header from '../components/layout/Header';
 import Floor from '../components/floor/Floor';
-import LowTickets from '../components/dashboard/LowTickets';
 import OrderStops from '../components/dashboard/OrderStops';
 import Roll from '../components/dashboard/Roll';
 import StockPlan from '../components/dashboard/StockPlan';
@@ -33,8 +32,8 @@ import {
   useDashboardInventory,
   useDashboardCategories,
 } from '../hooks/queries/useDashboardQueries';
-import { formatCurrency, formatCurrencyCounter } from '../hooks/useSettings';
-import { isAffected, reportFigure, reportTitle, useReportState } from '../utils/reportState';
+import { formatCurrencyCounter } from '../hooks/useSettings';
+import { reportFigure, reportTitle, useReportState } from '../utils/reportState';
 import styles from './Dashboard.module.css';
 
 const LAYOUT_STORAGE_KEY = 'logistics-dashboard-layout-v3';
@@ -46,17 +45,17 @@ const DRAG_HANDLE_HEIGHT = 4; // As in Dashboard.module.css. Counted when locked
 const DEFAULT_LAYOUTS: GridLayouts = {
   lg: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 7, h: 19, minW: 3, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 7, h: 15, minW: 3, minH: 4 },
     { i: 'pipeline', x: 7, y: 3, w: 5, h: 7, minW: 3, minH: 5 },
-    { i: 'chart', x: 7, y: 10, w: 5, h: 12, minW: 3, minH: 5 },
-    { i: 'heatmap', x: 0, y: 22, w: 12, h: 14, minH: 4 },
+    { i: 'chart', x: 7, y: 10, w: 5, h: 8, minW: 3, minH: 5 },
+    { i: 'heatmap', x: 0, y: 18, w: 12, h: 12, minH: 4 },
   ],
   md: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 3, minH: 3 },
-    { i: 'movements', x: 0, y: 3, w: 12, h: 16, minH: 4 },
-    { i: 'pipeline', x: 0, y: 19, w: 6, h: 11, minW: 3, minH: 5 },
-    { i: 'chart', x: 6, y: 19, w: 6, h: 11, minW: 3, minH: 5 },
-    { i: 'heatmap', x: 0, y: 30, w: 12, h: 16, minH: 4 },
+    { i: 'movements', x: 0, y: 3, w: 12, h: 13, minH: 4 },
+    { i: 'pipeline', x: 0, y: 16, w: 6, h: 9, minW: 3, minH: 5 },
+    { i: 'chart', x: 6, y: 16, w: 6, h: 9, minW: 3, minH: 5 },
+    { i: 'heatmap', x: 0, y: 25, w: 12, h: 14, minH: 4 },
   ],
   sm: [
     { i: 'kpi', x: 0, y: 0, w: 12, h: 5, minH: 3 },
@@ -86,13 +85,8 @@ function loadLocked(): boolean {
 }
 
 const fmt = (n: number) => n.toLocaleString();
-const fmtCurrency = (n: number) => formatCurrency(n, 0);
-
-/** A gap already has its own note, which says why there is no figure. */
-const withNote = (figure: ReturnType<typeof reportFigure>, note: string) => ('note' in figure ? figure : { ...figure, note });
 
 export default function Dashboard() {
-  const navigate = useNavigate();
   const { toasts, addToast, dismiss } = useToast();
   const toastRef = useRef(addToast);
   useEffect(() => { toastRef.current = addToast; }, [addToast]);
@@ -177,9 +171,6 @@ export default function Dashboard() {
     prevLowStockCountRef.current = lowStock.length;
   }, [lowStock.length, lowStockUpdatedAt]);
 
-  // One time cannot speak for both reports when one of them is missing or old. The notice gives the time of old figures.
-  const lastUpdated = lowStockUpdatedAt && ![valuation, alerts].some(isAffected) ? new Date(lowStockUpdatedAt) : null;
-
   // Stable formatters for animated counters (avoid new refs each render)
   const fmtItems = useCallback((n: number) => fmt(Math.round(n)), []);
   const fmtCount = useCallback((n: number) => String(Math.round(n)), []);
@@ -212,12 +203,7 @@ export default function Dashboard() {
   const chartData = report?.categoryBreakdown?.map((c) => ({
     name: c.categoryName,
     value: c.totalValue,
-    items: c.itemCount,
   })) || [];
-
-  const lastUpdatedStr = lastUpdated
-    ? `Last updated: ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-    : '';
 
   const widgets: { key: string; className?: string; content: ReactNode }[] = [
     {
@@ -225,10 +211,10 @@ export default function Dashboard() {
       className: styles.kpiWidget,
       content: loading ? <SkeletonKpiRow /> : (
         <div className={styles.kpiRow} ref={kpiRowRef}>
-          <KpiCard {...withNote(reportFigure('Total Items', valuation, totalItems), `in ${chartData.length} ${chartData.length === 1 ? 'category' : 'categories'}`)} icon={<Package size={18} />} variant="teal" delay={50} />
-          <KpiCard {...withNote(reportFigure('Inventory Value', valuation, totalValue), 'Quantity in stock × unit price')} icon={<DollarSign size={18} />} variant="blue" delay={100} />
-          <KpiCard {...withNote(reportFigure('Low Stock Alerts', alerts, lowStockCounter), 'At or below the reorder level')} icon={<AlertTriangle size={18} />} variant="amber" delay={150} />
-          <KpiCard {...withNote(reportFigure('Open Purchase Orders', orderList, openOrderCounter), `${fmtCurrency(openOrders.reduce((sum, o) => sum + o.totalAmount, 0))} not delivered yet`)} icon={<ClipboardList size={18} />} variant="green" delay={200} />
+          <KpiCard {...reportFigure('Total Items', valuation, totalItems)} icon={<Package size={18} />} variant="teal" delay={50} />
+          <KpiCard {...reportFigure('Inventory Value', valuation, totalValue)} icon={<DollarSign size={18} />} variant="blue" delay={100} />
+          <KpiCard {...reportFigure('Low Stock Alerts', alerts, lowStockCounter)} icon={<AlertTriangle size={18} />} variant="amber" delay={150} />
+          <KpiCard {...reportFigure('Open Purchase Orders', orderList, openOrderCounter)} icon={<ClipboardList size={18} />} variant="green" delay={200} />
         </div>
       ),
     },
@@ -236,7 +222,7 @@ export default function Dashboard() {
       key: 'movements',
       content: (
         <Card title="Recent Stock Movements" actions={<Link to="/stock-movements">All movements</Link>} noPadding>
-          {loading ? <SkeletonTable rows={5} cols={3} standalone /> : <Roll movements={movements} orders={orders} most={11} empty={movementsGap ?? ordersGap ?? 'No recent activity'} />}
+          {loading ? <SkeletonTable rows={5} cols={3} standalone /> : <Roll brief movements={movements} most={8} empty={movementsGap ?? 'No recent activity'} />}
         </Card>
       ),
     },
@@ -268,34 +254,16 @@ export default function Dashboard() {
 
   return (
     <>
-      <Header quiet title="Operations Dashboard" subtitle={lastUpdatedStr} />
+      <Header quiet title="Operations Dashboard" />
       <Floor onChange={() => { ownChangeRef.current = Date.now(); }} />
       <main className={styles.content}>
         <ReportNotice reports={[{ name: 'inventory valuation', query: valuationQuery, state: valuation }, { name: 'low-stock alerts', query: lowStockQuery, state: alerts }]} />
-        {!loading && lowStock.length > 0 && (
-          <Card title={reportTitle('Low Stock Actions', alerts)} count={lowStock.length} noPadding actions={<Button onClick={() => navigate('/reports')}>Review alerts</Button>}>
-            <LowTickets alerts={lowStock} />
-          </Card>
-        )}
-
         {stacked ? (
           <div className={styles.stack}>
             {widgets.map(({ key, className, content }) => <div key={key} className={className}>{content}</div>)}
           </div>
         ) : (
           <>
-            <div className={styles.gridControls}>
-              <Button variant="ghost" size="sm" onClick={handleToggleLock} title={locked ? 'Unlock layout to drag and resize widgets' : 'Lock layout'}>
-                {locked ? <Lock size={14} /> : <Unlock size={14} />}
-                {locked ? 'Unlock Layout' : 'Lock Layout'}
-              </Button>
-              {!locked && (
-                <Button variant="ghost" size="sm" onClick={handleResetLayout}>
-                  <RotateCcw size={14} /> Reset Layout
-                </Button>
-              )}
-            </div>
-
             <ResponsiveGridLayout
               className={`${styles.gridLayout} ${locked ? styles.gridLocked : ''}`}
               layouts={shownLayouts}
@@ -316,6 +284,17 @@ export default function Dashboard() {
                 </div>
               ))}
             </ResponsiveGridLayout>
+            <div className={styles.gridControls}>
+              <Button variant="ghost" size="sm" onClick={handleToggleLock} title={locked ? 'Unlock layout to drag and resize widgets' : 'Lock layout'}>
+                {locked ? <Lock size={14} /> : <Unlock size={14} />}
+                {locked ? 'Unlock Layout' : 'Lock Layout'}
+              </Button>
+              {!locked && (
+                <Button variant="ghost" size="sm" onClick={handleResetLayout}>
+                  <RotateCcw size={14} /> Reset Layout
+                </Button>
+              )}
+            </div>
           </>
         )}
       </main>

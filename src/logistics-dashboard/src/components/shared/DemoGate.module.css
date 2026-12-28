@@ -1,6 +1,6 @@
 /* The same floor as the first screen, in the same place, so that opening the app moves nothing. */
-.page { --strip-height: 32px; display: flex; flex-direction: column; min-height: 100svh; }
-.strip { display: grid; place-items: center; height: var(--strip-height); background: var(--ink); color: var(--paper); font-size: 13px; }
+.page { --strip-height: 28px; display: flex; flex-direction: column; min-height: 100svh; }
+.strip { display: flex; align-items: center; justify-content: flex-end; height: var(--strip-height); padding: 4px 28px 0; color: var(--text-secondary); font-size: 13px; }
 .brand {
   display: flex;
   align-items: center;
@@ -19,9 +19,8 @@
 .seconds { margin-top: 12px; font-size: 16px; }
 .seconds b { margin-right: 8px; font-weight: 760; }
 
-.arrival { position: fixed; right: 28px; top: calc(var(--strip-height) + var(--header-height) + 24px); display: flex; align-items: center; gap: 18px; width: 372px; min-height: 104px; padding: 14px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); }
-.arrival p { font-size: 13px; line-height: 1.35; }
-.arrival b { display: block; margin-bottom: 3px; font-size: 19px; line-height: 1.1; font-weight: 760; letter-spacing: -0.015em; }
+.arrival { position: fixed; right: 28px; top: calc(var(--strip-height) + var(--header-height) + 24px); display: flex; align-items: center; gap: 18px; width: 344px; min-height: 104px; padding: 14px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.arrival b { font-size: 19px; line-height: 1.1; font-weight: 760; letter-spacing: -0.015em; }
 .piece { flex: none; }
 
 .retry { min-height: 44px; margin-top: 18px; padding: 0 20px; border: 0; border-radius: 3px; background: var(--text-primary); color: var(--bg-card); font: 700 15px var(--font-ui); cursor: pointer; }
@@ -32,9 +31,9 @@
 .start p { margin-top: 8px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
 
 @media (max-width: 1100px) {
-  .page { --strip-height: 44px; }
   .brand { padding-inline: 18px; }
   .floor { min-height: 560px; }
   .words { left: 18px; right: 18px; top: 16px; }
   .text { font-size: 15px; margin-top: 8px; }
 }
+@media (max-width: 640px) { .page { --strip-height: 36px; } .strip { justify-content: flex-start; padding: 0 18px; } }

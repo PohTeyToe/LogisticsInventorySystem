@@ -3,7 +3,7 @@
 .content a { color: inherit; font-weight: 650; text-underline-offset: 3px; }
 
 /* The user can make this widget narrow in a wide window, so its own width sets the columns. Cards that share a row are
-   at least 226px wide, which takes a figure of 12 characters, like $123,456,789, on one line. */
+   at least 162px wide. A longer figure takes a second line. */
 .kpiRow {
   display: grid;
   grid-template-columns: 1fr;
@@ -14,7 +14,7 @@
 /* What is below the label may use the card's padding on the right, 20px in KpiCard, before it wraps or shrinks. */
 .kpiRow > * > :not(:first-child) { margin-right: -20px; }
 
-@container (min-width: 468px) {
+@container (min-width: 340px) {
   .kpiRow { grid-template-columns: repeat(2, 1fr); }
 }
 
@@ -29,7 +29,7 @@
 .gridControls {
   display: flex;
   gap: 8px;
-  margin: 22px 0 14px;
+  margin-top: 14px;
   justify-content: flex-end;
 }
 

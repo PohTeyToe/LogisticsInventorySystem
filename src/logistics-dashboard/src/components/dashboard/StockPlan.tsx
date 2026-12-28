@@ -36,7 +36,7 @@ export default function StockPlan({ items, categories, warehouses }: StockPlanPr
               return (
                 <th key={w.id} scope="col">
                   <Link to={`/warehouses?show=${w.id}`}>{w.name}</Link>
-                  <span>{w.itemCount || 0} items, {w.isActive ? 'active' : 'inactive'}</span>
+                  {w.isActive === false && <span>Inactive</span>}
                   <span className={`${styles.full} ${full.over ? styles.over : ''}`} role="progressbar" aria-valuenow={Math.min(full.percent, 100)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={full.line} aria-label={`${w.name} utilization`}>
                     <i><i style={{ width: `${Math.min(full.percent, 100)}%` }} /></i><b>{full.label}</b>
                   </span>

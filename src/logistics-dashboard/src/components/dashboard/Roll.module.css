@@ -14,6 +14,11 @@
 .short { white-space: nowrap; }
 .time i { display: block; font-style: normal; font-weight: 450; color: var(--text-secondary); }
 
+/* With room for the goods instead of the words. */
+.brief { min-height: 88px; }
+.brief .what > svg { max-height: 54px; }
+.brief .what b { font-size: 15.5px; }
+
 .what { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 0; }
 .what > svg { flex: none; max-height: 38px; }
 .what div { min-width: 0; font-size: 13px; line-height: 1.32; }
@@ -27,18 +32,16 @@
 .out .what { grid-area: 1 / 3; padding-left: 8px; }
 .out .what strong { order: -1; margin: 0; min-width: 52px; }
 /* A count replaces what the books said, so it stands across both sides. */
-.count, .order { grid-template-columns: 118px minmax(0, 1fr); margin: 0 -14px; padding: 0 14px; background: var(--bg-elevated); }
-.count::before, .order::before { display: none; }
-.count .time, .order .time { grid-area: 1 / 1; justify-self: start; padding-left: 0; background: none; text-align: left; }
-.count .what, .order .what { grid-area: 1 / 2; }
+.count { grid-template-columns: 118px minmax(0, 1fr); margin: 0 -14px; padding: 0 14px; background: var(--bg-elevated); }
+.count::before { display: none; }
+.count .time { grid-area: 1 / 1; justify-self: start; padding-left: 0; background: none; text-align: left; }
+.count .what { grid-area: 1 / 2; }
 .count .what strong { order: -1; min-width: 118px; margin: 0; }
-.order { min-height: 46px; }
-.order .what { display: block; font-size: 14px; color: var(--text-primary); }
 
 /* Narrow: like a conversation. In stands left and out stands right. */
 @container (max-width: 620px) {
   .sides { display: flex; justify-content: space-between; }
-  .entry, .count, .order { display: block; min-height: 0; padding-block: 8px; }
+  .entry, .count { display: block; min-height: 0; padding-block: 8px; }
   .entry::before { display: none; }
   .time { display: block; padding: 0; background: none; text-align: left; }
   .time i { display: inline; margin-left: 7px; }

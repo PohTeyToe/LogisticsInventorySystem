@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { AxiosError } from 'axios'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
-import { inStock, labels, part, pause, queries, show, stored, taken } from './onTheFloor'
+import { ORDERS, choose, inStock, label, labels, movements, onFloor, ordered, part, pause, queries, show, stored, taken } from './onTheFloor'
 
 describe('Pulling a stack', () => {
   it('can be pulled with the keys, and saves what was taken', async () => {
@@ -52,37 +52,75 @@ describe('Pulling a stack', () => {
   it('takes a drag back with one press', async () => {
     const { pull } = await labels()
     pull.start()
-    pull.by(34)
+    pull.by(-7)
     pull.end()
-    expect(await screen.findByText('Put 34 on Shipping Label Roll 4x6.')).toBeInTheDocument()
-    await waitFor(() => expect(stored().quantity).toBe(46))
+    expect(await screen.findByText('Took 7 off Shipping Label Roll 4x6.')).toBeInTheDocument()
+    await waitFor(() => expect(stored().quantity).toBe(5))
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(stored().quantity).toBe(12))
     expect(document.activeElement).toBe(part('Units of Shipping Label Roll 4x6'))
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
   })
 
-  it('leaves the stock alone under a finger that swipes or rests for a moment, and pulls once it is held', async () => {
+  it('answers the first touch of any stack, without choosing it before', async () => {
+    const { of } = await labels('touch')
+    const kit = of('First Aid Kit', 3)
+    kit.start()
+    kit.by(-2)
+    expect(onFloor('First Aid Kit')).toBe('5')
+    await act(() => pause(320)) // Not a flick.
+    kit.end()
+    await waitFor(() => expect(movements('SAF-KIT-044')).toMatchObject([{ type: 'OUT', quantity: 2 }]))
+    expect(label().getByRole('heading', { name: 'First Aid Kit 100-Person' })).toBeInTheDocument()
+    expect(inStock()).toBe('5')
+  })
+
+  it('gives the page the quick swipes, and a finger that goes sideways', async () => {
     const { pull } = await labels('touch')
-    // A thumb on its way to scrolling, at once and after a rest.
-    for (const rest of [0, 220]) {
-      pull.start()
-      if (rest) await act(() => pause(rest))
-      pull.by(34)
-      pull.end()
-    }
-    expect(await screen.findByText(/hold the black handle/)).toBeInTheDocument()
+    const scrolled = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
     pull.start()
-    await act(() => pause(420))
+    pull.by(34)
+    pull.end(34)
+    expect(scrolled).toHaveBeenCalledOnce()
+    pull.start()
     pull.aside(60)
-    pull.end()
+    pull.cancel() // The browser moves the floor from here on.
     await pause(300)
     expect(taken()).toEqual([])
+    expect(ordered()).toHaveLength(ORDERS)
+    scrolled.mockRestore()
+  })
+
+  it('orders what is pulled up over the top, and cancels it with one press', async () => {
+    const { pull } = await labels()
     pull.start()
-    await act(() => pause(420))
-    pull.by(-3)
+    pull.by(20)
+    expect(taken()).toEqual([])
     pull.end()
-    await waitFor(() => expect(taken()).toMatchObject([{ type: 'OUT', quantity: 3 }]))
+    expect(await screen.findByText('Ordered 20 Shipping Label Roll 4x6.')).toBeInTheDocument()
+    await waitFor(() => expect(ordered()).toHaveLength(ORDERS + 1))
+    const order = () => ordered().find((o) => o.items.some((line) => line.itemId === stored().id && line.quantity === 20))!
+    expect(order().status).toBe('Pending')
+    expect(await screen.findByRole('button', { name: 'Approve the order' })).toBeInTheDocument()
+    await waitFor(() => expect(part('Shipping Label Roll')).toHaveAccessibleName(/12 in stock, reorder at 8, 20 on order$/))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(order().status).toBe('Cancelled'))
+    await waitFor(() => expect(part('Shipping Label Roll')).toHaveAccessibleName(/12 in stock, reorder at 8$/))
+    expect(stored().quantity).toBe(12)
+  })
+
+  it('takes the dashed tower down again when the order is refused, and says so', async () => {
+    const { pull } = await labels()
+    client.defaults.adapter = async (config) => {
+      if (config.method === 'post') throw new AxiosError('Refused', undefined, config, {}, { status: 503, data: '', statusText: '', headers: {}, config })
+      return sampleAdapter(config)
+    }
+    pull.start()
+    pull.by(20)
+    pull.end()
+    expect(await screen.findByText(/Check the purchase orders before you try again|Not ordered/)).toBeInTheDocument()
+    await waitFor(() => expect(part('Shipping Label Roll')).toHaveAccessibleName(/12 in stock, reorder at 8$/))
+    expect(ordered()).toHaveLength(ORDERS)
   })
 
   describe('Undo before the answer', () => {
@@ -124,7 +162,7 @@ describe('Pulling a stack', () => {
       expect(await screen.findByText(/^Nothing to undo\. /)).toBeInTheDocument()
       expect(posts).toHaveLength(1)
       expect(stored().quantity).toBe(12)
-      expect(inStock()).toBe('12')
+      await waitFor(() => expect(inStock()).toBe('12')) // The pieces come back.
     })
 
     it('leaves it to the visitor when the answer is lost', async () => {
@@ -151,6 +189,7 @@ describe('Pulling a stack', () => {
 
   it('counts a movement once when a read during it already has it', async () => {
     await labels()
+    await choose()
     // Saved at once, but the reply takes its time.
     let reply = () => {}
     client.defaults.adapter = async (config) => {

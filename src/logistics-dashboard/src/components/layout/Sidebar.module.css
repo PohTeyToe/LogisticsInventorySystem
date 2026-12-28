@@ -103,17 +103,6 @@
   opacity: 1;
 }
 
-.navBadge {
-  margin-left: auto;
-  background: var(--reorder);
-  color: var(--on-reorder);
-  font-size: 13px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 2px;
-  font-family: var(--font-data);
-}
-
 .footer {
   margin-top: auto;
   padding: 12px;
@@ -262,7 +251,6 @@
 .barNav > .navItem .navIcon { display: none; }
 .barNav .active { font-weight: 720; }
 .barNav > .active::before { left: 0; right: 0; top: auto; bottom: -2px; width: auto; height: 6px; background: var(--text-primary); border-radius: 0; }
-.barNav .navBadge { margin: 0; }
 .more { position: relative; display: flex; }
 .more summary { height: 100%; cursor: pointer; list-style: none; }
 .more summary::-webkit-details-marker { display: none; }

@@ -17,12 +17,14 @@ const NEXT: Partial<Record<PurchaseOrderStatus, { status: PurchaseOrderStatus; l
   Approved: { status: 'Shipped', label: 'Mark as shipped', sending: 'Shipping' },
   Shipped: { status: 'Delivered', label: 'Receive the delivery', sending: 'Receiving' },
 };
-const UNCONFIRMED = 'No answer from the server. Check the purchase orders before you try again.';
+export const UNCONFIRMED = 'No answer from the server. Check the purchase orders before you try again.';
 
 /** On a phone the paper can come out below the window. Follows it down, just far enough and after the pieces have flown. */
 function useInSight<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
+    // Only for someone who is down there at the buttons, and not for a hand on the floor.
+    if (!ref.current?.parentElement?.contains(document.activeElement)) return;
     const timer = setTimeout(() => ref.current?.scrollIntoView?.({ block: 'nearest', behavior: wantsStillness() ? 'instant' : 'smooth' }), 850);
     return () => clearTimeout(timer);
   }, []);
@@ -30,14 +32,14 @@ function useInSight<T extends HTMLElement>() {
 }
 
 /** The order that a product in the yellow needs, filled in. */
-export function DraftSlip({ item, items, orders }: { item: InventoryItem; items: InventoryItem[]; orders: PurchaseOrder[] }) {
+export function DraftSlip({ item, items, orders, units }: { item: InventoryItem; items: InventoryItem[]; orders: PurchaseOrder[]; units?: number }) {
   const { data: suppliers = [], isError } = useSuppliersList();
   const create = useCreatePurchaseOrder();
   const once = useOnce();
   const paper = useInSight<HTMLFormElement>();
   const [typed, setTyped] = useState<string>();
   const [chosen, setChosen] = useState<number>();
-  const quantity = typed === undefined ? suggestedQuantity(item) : wholeNumber(typed);
+  const quantity = typed === undefined ? units ?? suggestedQuantity(item) : wholeNumber(typed);
   const supplierId = chosen ?? likelySupplier(item, orders, items, suppliers)?.id ?? 0;
   const problem = wholeProblem(quantity, 1);
   const ready = !problem && supplierId > 0;

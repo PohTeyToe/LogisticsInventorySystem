@@ -14,13 +14,14 @@
 .over b { font-weight: 780; }
 
 .plan tbody th { padding: 8px 12px 8px 0; font-size: 15px; font-weight: 680; border-bottom: 1px solid var(--border-muted); }
-.plan tbody td { height: 78px; padding: 8px 12px; border-left: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-muted); vertical-align: top; }
+.plan tbody td { height: 68px; position: relative; padding: 8px 12px; border-left: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-muted); vertical-align: top; }
 .plan tbody tr:last-child > * { border-bottom: 0; }
 .plan strong { display: block; font-size: 21px; line-height: 1.1; font-weight: 760; letter-spacing: -0.03em; }
 .goods { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 5px; min-height: 20px; margin-top: 7px; }
 .goods svg { flex: none; }
 .goods i { font-style: normal; font-size: 13px; font-weight: 650; }
-.plan em { display: block; margin-top: 5px; font-size: 13px; line-height: 1.2; font-style: normal; font-weight: 650; }
+/* The colour says it. This is for who cannot see it. */
+.plan em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Yellow only where a product is at or below its reorder level. */
 .low { background: var(--reorder); color: var(--on-reorder); }
 .none { background: var(--bg-elevated); }

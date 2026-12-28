@@ -91,7 +91,8 @@ describe('Dashboard live updates', () => {
     server.lowStock = 6
     renderPage()
     await pass(100)
-    expect(screen.getByText('Low Stock Actions')).toHaveTextContent(/^Low Stock Actions\s*6$/) // Not 16.
+    await pass(1000) // The figure counts up.
+    expect(screen.getByText('Low Stock Alerts').closest('[class*="card"]')).toHaveTextContent(/^Low Stock Alerts\s*6$/) // Not 16.
     expect(screen.queryByText(/new low stock alert/)).not.toBeInTheDocument()
 
     server.lowStock = 7
@@ -180,18 +181,18 @@ describe('Dashboard live updates', () => {
     it('counts one that was added, moved or deleted elsewhere, from the stock alone', async () => {
       renderPage()
       await pass(3000)
-      expect(totalItems()).toMatch(/2.*in 1 category/)
+      expect(totalItems()).toMatch(/Total Items2$/)
       server.reads = []
 
       server.items = [product(1), product(2, 'Safety'), product(3)]
       act(() => send('InventoryUpdated', { itemId: 3, action: 'Created' }))
       await pass(3000)
-      expect(totalItems()).toMatch(/3.*in 2 categories/)
+      expect(totalItems()).toMatch(/Total Items3$/)
 
       server.items = [product(1)]
       act(() => send('InventoryUpdated', { itemId: 3, action: 'Deleted' }))
       await pass(6000)
-      expect(totalItems()).toMatch(/1.*in 1 category/)
+      expect(totalItems()).toMatch(/Total Items1$/)
       expect(reportReads()).toEqual([])
     })
 

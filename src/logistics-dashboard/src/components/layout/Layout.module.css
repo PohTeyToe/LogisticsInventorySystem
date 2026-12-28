@@ -12,35 +12,34 @@
 .skipNav:focus { left: 0; }
 
 .layout { position: relative; display: flex; flex-direction: column; min-height: 100vh; }
-.withNote { --strip-height: 32px; }
+.withNote { --strip-height: 28px; }
 
 .guestNote {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
+  justify-content: flex-end;
+  gap: 12px;
   min-height: var(--strip-height);
-  padding: 0 16px;
-  background: var(--ink);
-  color: var(--paper);
+  padding: 4px 28px 0;
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.25;
 }
 .guestNote strong { font-weight: 720; }
 .asleep { opacity: 0.75; }
 .short { display: none; }
-.guestNote button { flex: none; min-height: 32px; border: 0; background: none; color: inherit; font: 600 13px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.guestNote button:hover { color: var(--reorder); }
-.guestNote button:focus-visible { outline-color: var(--reorder); outline-offset: -3px; }
+.guestNote button { flex: none; min-height: 24px; border: 0; background: none; color: var(--text-primary); font: 600 13px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.guestNote button:hover { text-decoration-thickness: 2px; }
 
 .mainArea { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 /* Focused to mark the start of a page, not as a control, so it needs no ring. */
 .mainArea:focus { outline: none; }
 
 @media (max-width: 640px) {
-  .withNote { --strip-height: 44px; }
-  .guestNote { justify-content: space-between; gap: 10px; }
+  .withNote { --strip-height: 36px; }
+  .guestNote { justify-content: space-between; gap: 10px; padding: 0 18px; }
+  .guestNote button { min-height: 36px; }
   .asleep, .guestNote .wide { display: none; }
   .short { display: inline; }
 }

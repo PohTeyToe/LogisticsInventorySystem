@@ -19,20 +19,10 @@
   color: var(--text-muted);
 }
 
-.connection.connected { color: var(--status-success); font-weight: 650; }
-
 .connection.connecting,
 .connection.reconnecting {
   color: var(--amber);
 }
-
-.connectionDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
 
 .subtitle {
   font-size: 13px;
@@ -42,7 +32,6 @@
 
 .right { display: flex; align-items: center; gap: 6px; }
 .right .connection { margin-right: 10px; white-space: nowrap; }
-.right .subtitle { margin-right: 6px; white-space: nowrap; }
 
 /* .btn below also sets display, so these need the extra class to win. */
 .btn.menuBtn {
@@ -114,17 +103,6 @@ button.searchWrap:hover {
   color: var(--accent-teal);
 }
 
-.notifDot {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--status-danger);
-  border: 2px solid var(--bg-surface);
-}
-
 .kbd {
   position: absolute;
   right: 8px;
@@ -150,20 +128,11 @@ button.searchWrap:hover {
   .right { gap: 0; }
   .brand { display: block; font-size: 19px; font-weight: 800; font-stretch: 108%; letter-spacing: -0.04em; }
 }
-/* The menu stands in the same bar and needs the room. */
-@media (max-width: 1360px) { .right .subtitle { display: none; } }
-@media (min-width: 1025px) and (max-width: 1180px) {
-  .right .local { display: none; }
-  .right .connection { gap: 0; margin-right: 6px; font-size: 0; }
-}
 @media (max-width: 640px) {
-  .subtitle, .local { display: none; } /* The strip above says it. */
+  .subtitle { display: none; }
   .settingsBtn { display: none; } /* It is in the menu. */
-  /* Only the dot, and the word for a screen reader: these are longer than the room beside the name of the app. */
-  .connecting, .reconnecting { font-size: 0; }
 }
 @media (max-width: 374px) {
-  .connection { font-size: 0; }
   .left { gap: 4px; }
   .brand { font-size: 17.5px; }
   .title { font-size: 17.5px; }

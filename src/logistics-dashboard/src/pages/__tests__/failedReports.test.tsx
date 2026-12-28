@@ -72,7 +72,7 @@ const LOW = [{ itemId: 7, sku: 'SYN-7', name: 'Widget', currentQuantity: 3, reor
 // `value` and `alerts` are the labels of summary cards.
 const dashboard = {
   page: 'Dashboard', element: <Dashboard />, value: 'Inventory Value', alerts: 'Low Stock Alerts',
-  table: 'Low Stock Actions', chart: 'Inventory Value by Category', noData: 'No category data available',
+  table: undefined, chart: 'Inventory Value by Category', noData: 'No category data available',
 }
 const reports = {
   page: 'Reports', element: <Reports />, value: 'Total Value', alerts: 'Low Stock Items',
@@ -138,7 +138,7 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
     await shows(value, '$900')
     await shows(alerts, '1')
     expect(screen.getByText('Parts')).toBeInTheDocument()
-    expect(screen.getByText('Widget')).toBeInTheDocument()
+    if (table) expect(screen.getByText('Widget')).toBeInTheDocument()
     noNotice()
     expect(server.sent).toEqual([VALUE, ALERTS])
   })
@@ -162,7 +162,7 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
     await shows('Total Items', '—Unavailable')
     await shows(value, '—Unavailable')
     await shows(alerts, '1')
-    expect(screen.getByText('Widget')).toBeInTheDocument()
+    if (table) expect(screen.getByText('Widget')).toBeInTheDocument()
     expect(screen.getByText(chart)).toBeInTheDocument()
     expect(screen.queryByText(noData)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
@@ -189,7 +189,7 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
     server.down = []
     fireEvent.click(tryAgain())
     await shows(alerts, '1')
-    expect(screen.getByText('Widget')).toBeInTheDocument()
+    if (table) expect(screen.getByText('Widget')).toBeInTheDocument()
     noNotice()
     expect(server.sent).toEqual([VALUE, ALERTS, ALERTS])
   })
@@ -269,14 +269,12 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
     await shows(alerts, '1')
     expect(screen.getByText(`${chart} (may be out of date)`)).toBeInTheDocument()
     expect(screen.getByText('Parts')).toBeInTheDocument()
-    expect(screen.getByText(table)).toBeInTheDocument()
-    expect(screen.queryByText(/Last updated/)).not.toBeInTheDocument()
+    if (table) expect(screen.getByText(table)).toBeInTheDocument()
 
     Object.assign(server, { valuation: { ...FULL, totalItems: 11 }, down: [] })
     fireEvent.click(tryAgain())
     await shows('Total Items', '11')
     noNotice()
-    if (page === 'Dashboard') expect(screen.getByText(/Last updated/)).toBeInTheDocument()
     expect(server.sent).toEqual([VALUE, ALERTS, VALUE, ALERTS, VALUE])
   })
 
@@ -289,8 +287,10 @@ describe.each([dashboard, reports])('$page', ({ page, element, value, alerts, ta
     expect(await screen.findByText(/Not refreshed: low-stock alerts\./)).toBeInTheDocument()
     await shows(`${alerts} (old)`, '1')
     await shows('Total Items', '12')
-    expect(screen.getByText(`${table} (may be out of date)`)).toBeInTheDocument()
-    expect(screen.getByText('Widget')).toBeInTheDocument()
+    if (table) {
+      expect(screen.getByText(`${table} (may be out of date)`)).toBeInTheDocument()
+      expect(screen.getByText('Widget')).toBeInTheDocument()
+    }
     expect(screen.getByText(chart)).toBeInTheDocument()
   })
 

@@ -23,7 +23,15 @@ export const pause = (ms: number) => new Promise((next) => setTimeout(next, ms))
 /** What the server has: the label roll that the floor starts at, or everything. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const stored = (all = false): any => { const copy = JSON.parse(localStorage.getItem(COPY)!); return all ? copy : copy.items.find((i: InventoryItem) => i.sku === 'LBL-SHP-024') }
-export const taken = () => (stored(true).movements as { id: number; itemId: number; type: string; quantity: number }[]).filter((m) => m.id >= 1000 && m.itemId === stored().id)
+/** What was moved in this test. */
+export const movements = (sku: string) => {
+  const { items, movements: all } = stored(true) as { items: InventoryItem[]; movements: { id: number; itemId: number; type: string; quantity: number }[] }
+  return all.filter((m) => m.id >= 1000 && m.itemId === items.find((i) => i.sku === sku)!.id)
+}
+export const taken = () => movements('LBL-SHP-024')
+export const ordered = () => stored(true).orders as { status: string; items: { itemId: number; quantity: number }[] }[]
+/** How many there are to begin with. */
+export const ORDERS = 6
 
 /** Shows the floor, and pulls the label roll by its handle as a pointer does. One reorder level is as high as the yellow. */
 export async function labels(pointerType = 'mouse') {
@@ -31,17 +39,29 @@ export async function labels(pointerType = 'mouse') {
   await waitFor(() => expect(part('Units of Shipping Label Roll 4x6')).toBeInTheDocument())
   const handle = () => part('Units of Shipping Label Roll 4x6')
   const line = parseFloat(document.querySelector<HTMLElement>('[class*="ground"]')!.style.top) - parseFloat(document.querySelector<HTMLElement>('[class*="zone"]')!.style.top)
-  const at = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number, y: number) => fireEvent[type](handle(), { button: 0, clientX: 100 + x, clientY: 500 + y, pointerType, pointerId: 1 })
+  /** A hand on a stack, by its handle or anywhere on it. */
+  const hand = (element: () => HTMLElement, reorderLevel: number) => {
+    const at = (type: 'pointerDown' | 'pointerMove' | 'pointerUp' | 'pointerCancel', x: number, y: number) => fireEvent[type](element(), { button: 0, clientX: 100 + x, clientY: 500 + y, pointerType, pointerId: 1 })
+    const upTo = (units: number) => (-units * line) / reorderLevel - Math.sign(units) * 4 // The first pixels only tell where it goes.
+    return {
+      start: () => at('pointerDown', 0, 0),
+      by: (units: number) => at('pointerMove', 0, upTo(units)),
+      aside: (pixels: number) => at('pointerMove', pixels, 2),
+      end: (units = 0) => at('pointerUp', 0, units && upTo(units)),
+      cancel: () => at('pointerCancel', 0, 0),
+    }
+  }
   return {
     item: stored() as InventoryItem,
     handle: handle(),
-    pull: {
-      start: () => at('pointerDown', 0, 0),
-      by: (units: number) => at('pointerMove', 0, (-units * line) / 8),
-      aside: (pixels: number) => at('pointerMove', pixels, 10),
-      end: () => at('pointerUp', 0, 0),
-    },
+    pull: hand(handle, 8),
+    of: (name: string, reorderLevel: number) => hand(() => part(name), reorderLevel),
   }
+}
+/** The label comes with the stack that somebody chooses. */
+export const choose = async (name = 'Shipping Label Roll') => {
+  await waitFor(() => expect(part(name)).toBeInTheDocument())
+  fireEvent.click(part(name))
 }
 export const press = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }))
 export const label = () => within(screen.getByRole('region', { name: 'Chosen product' }))
