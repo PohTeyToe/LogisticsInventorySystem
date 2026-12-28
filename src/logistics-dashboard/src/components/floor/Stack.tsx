@@ -231,7 +231,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
         if (there === count) done();
       });
     } else {
-      yard.current.deliver({ stack: id, x: left, y: f - to * perUnit, width: w, ...drawLoad(sku, from, to, reorderLevel, w, l, id) }, () => { show(to); done(); });
+      yard.current.deliver({ stack: id, x: left, y: f - to * perUnit, width: w, ...drawLoad(sku, from, to, reorderLevel, w, l, id) }, () => show(to), done);
     }
     timers.push(window.setTimeout(() => { arriveNow(); show(to); }, 5_000)); // A window that nobody sees draws nothing.
     return arriveNow;
@@ -308,8 +308,8 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
   const drag = (e: PointerEvent) => {
     const h = hand.current;
     if (!h || h.pointer !== e.pointerId) return;
-    if (e.pointerType === 'mouse' && !e.buttons) { // It was let go where the page could not see it.
-      end(true);
+    if (e.pointerType === 'mouse' && !e.buttons) { // It was let go where the page could not see it, so nobody knows how far it was meant to go.
+      end(false);
       if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       return;
     }

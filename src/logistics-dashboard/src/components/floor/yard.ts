@@ -23,7 +23,7 @@ interface Body extends PieceOf, Pose {
   lasts: number;
   onLand?: () => void;
 }
-interface Crane { stack: number; element: HTMLElement; load: Element; y: number; high: number; since: number; onLand?: () => void }
+interface Crane { stack: number; element: HTMLElement; load: Element; y: number; high: number; since: number; onLand?: () => void; onGone: () => void }
 
 const GRAVITY = 2600;
 /** A heap that gets higher than this slides apart. */
@@ -152,7 +152,7 @@ export function createYard(layer: HTMLElement) {
       crane.load.remove(); // It is part of the stack now.
       onLand();
     }
-    if (t > DOWN_MS + REST_MS + UP_MS) { crane.element.remove(); cranes.delete(crane); }
+    if (t > DOWN_MS + REST_MS + UP_MS) { crane.element.remove(); cranes.delete(crane); crane.onGone(); }
   }
 
   function step(now: number) {
@@ -254,14 +254,14 @@ export function createYard(layer: HTMLElement) {
       wake();
     },
     /** New goods, all at once. */
-    deliver({ stack, x, y, width, height, svg }: Load, onLand: () => void) {
+    deliver({ stack, x, y, width, height, svg }: Load, onLand: () => void, onGone: () => void) {
       const w = width + 12;
       const element = document.createElement('div');
       element.style.cssText = `position:absolute;left:${x}px;top:0;will-change:transform`;
       element.innerHTML = `<svg width="${width}" height="${height}" overflow="visible" style="display:block"><g data-load>${svg}</g>`
         + `<g transform="translate(${width / 2} -6)" stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round"><path d="M0 -2400V-28" stroke-width="2.4"/><path d="M-7 -30h14v11h-14z" fill="var(--g-steel)"/><path d="M0 -19L${4 - w / 2} -6M0 -19L${w / 2 - 4} -6" fill="none"/>`
         + `<path d="M${-w / 2} -7H${w / 2}V1H${-w / 2}Z" fill="var(--g-orange)"/><path d="M${2 - w / 2} 1v9l4 -3v-6zM${w / 2 - 2} 1v9l-4 -3v-6z" fill="var(--g-black)"/></g></svg>`;
-      const crane: Crane = { stack, element, load: element.querySelector('[data-load]')!, y, high: -height - 60, since: performance.now(), onLand };
+      const crane: Crane = { stack, element, load: element.querySelector('[data-load]')!, y, high: -height - 60, since: performance.now(), onLand, onGone };
       element.style.transform = `translate3d(0, ${crane.high}px, 0)`;
       layer.append(element);
       cranes.add(crane);

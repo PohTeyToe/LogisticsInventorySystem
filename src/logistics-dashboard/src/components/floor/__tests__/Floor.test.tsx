@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
-import { COPY, choose, inStock, label, labels, onFloor, ordered, part, pause, press, show, stored } from './onTheFloor'
+import { COPY, choose, inStock, label, labels, onFloor, ordered, part, pause, press, queries, show, stored } from './onTheFloor'
 
 describe('Keep every stack out of the yellow', () => {
   it('goes from a pull to the refilled stack, one step at a time, and counts the same everywhere', async () => {
@@ -79,6 +79,19 @@ describe('Keep every stack out of the yellow', () => {
     await press(/^Try again$/)
     expect(await screen.findByText('4 stacks of 32')).toBeInTheDocument()
   })
+})
+
+it('says that the counts may be old when they cannot be read again, and stops saying so', async () => {
+  show()
+  await screen.findByText('4 stacks of 32')
+  expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
+  client.defaults.adapter = async () => { throw new Error('Down') }
+  await act(() => queries.invalidateQueries())
+  expect(await screen.findByText('These counts may be out of date.')).toBeInTheDocument()
+  expect(screen.getByText('4 stacks of 32')).toBeInTheDocument()
+  client.defaults.adapter = sampleAdapter
+  await act(() => queries.invalidateQueries())
+  await waitFor(() => expect(screen.queryByText(/out of date/)).not.toBeInTheDocument())
 })
 
 describe('A floor with 300 products', () => {

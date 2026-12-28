@@ -80,6 +80,16 @@ describe('Pulling a stack', () => {
     expect(ordered()).toHaveLength(ORDERS)
   })
 
+  it('saves nothing when nobody saw where the stack was let go', async () => {
+    const { pull } = await labels()
+    pull.start()
+    pull.by(-5)
+    pull.endUnseen()
+    await act(() => pause(400))
+    expect(onFloor(ROLL)).toBe('12')
+    expect(taken()).toEqual([])
+  })
+
   it('leaves the goods alone under a finger, and pulls them by the grip', async () => {
     const { of, pull } = await labels('touch')
     for (const name of ['First Aid Kit', ROLL]) {

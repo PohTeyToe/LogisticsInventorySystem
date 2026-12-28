@@ -49,6 +49,8 @@ export async function labels(pointerType = 'mouse') {
       by: (units: number) => at('pointerMove', 0, upTo(units)),
       to: (pixels: number) => at('pointerMove', 0, pixels),
       end: () => at('pointerUp', 0, 0),
+      /** The page hears of it only when the pointer comes back without a button. */
+      endUnseen: () => fireEvent.pointerMove(element(), { button: 0, buttons: 0, clientX: 100, clientY: 540, pointerType, pointerId }),
       click: () => fireEvent.click(element()),
     }
   }
