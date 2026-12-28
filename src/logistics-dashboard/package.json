@@ -13,7 +13,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@microsoft/signalr": "^10.0.0",
+    "@microsoft/signalr": "^11.0.0",
     "@tanstack/react-query": "^5.90.21",
     "axios": "^1.13.6",
     "jspdf": "^4.2.0",
