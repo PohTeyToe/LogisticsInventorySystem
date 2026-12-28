@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { AxiosError } from 'axios'
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
-import { ORDERS, choose, crane, inStock, label, labels, onFloor, ordered, pause, press, queries, server, stored, taken } from './onTheFloor'
+import { ORDERS, choose, crane, inStock, label, labels, onFloor, ordered, part, pause, press, queries, server, stored, taken } from './onTheFloor'
 
 const ROLL = 'Shipping Label Roll 4x6'
 const line = () => document.querySelector('[aria-label="Chosen product"] p[aria-live]')?.firstChild?.textContent
@@ -276,7 +276,9 @@ describe('Two tabs that do the same', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The stock has changed to 9 meanwhile, so nothing was saved.')
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
     await press(/^OK$/)
-    await waitFor(() => expect(inStock()).toBe('9'))
+    // On the way back to twelve the count passes nine as well. The name has what was read from the server.
+    await waitFor(() => expect(part(ROLL)).toHaveAccessibleName(/: 9 in stock/))
+    await waitFor(() => expect(onFloor(ROLL)).toBe('9'))
     pull.start()
     pull.by(-3)
     pull.end()
