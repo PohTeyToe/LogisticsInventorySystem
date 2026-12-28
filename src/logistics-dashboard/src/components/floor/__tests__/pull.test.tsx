@@ -55,6 +55,19 @@ describe('Pulling a stack', () => {
     })
   })
 
+  it('says what letting go would do, as soon as the direction is clear', async () => {
+    const { pull } = await labels()
+    pull.start()
+    pull.to(5)
+    expect(line()).toBe('Reorder at 8.')
+    pull.by(-1)
+    expect(line()).toBe('Let go to use them.')
+    pull.by(2)
+    expect(line()).toBe('Let go to order them.')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(line()).toBe('Reorder at 8.')
+  })
+
   it('gives a pull up on Escape', async () => {
     const { handle, pull } = await labels()
     pull.start()

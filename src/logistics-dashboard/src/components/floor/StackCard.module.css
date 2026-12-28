@@ -15,7 +15,9 @@
 /* In a line of its own. */
 .also { display: block; font-size: 13.5px; line-height: 1.25; color: var(--ink-soft); }
 .undo { margin-left: 5px; padding: 0 4px; border: 0; background: none; color: inherit; font: 700 15px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.undo[aria-disabled="true"] { color: var(--ink-faint); text-decoration: none; cursor: default; }
+/* It has been pressed. It stays there for the focus, until that has moved on. */
+.undo[aria-disabled="true"] { opacity: 0; cursor: default; }
+.card button { -webkit-tap-highlight-color: transparent; }
 .main { min-height: 44px; padding: 0 16px; border: 0; border-radius: 3px; background: var(--ink); color: var(--paper); font: 720 15.5px var(--font-ui); cursor: pointer; }
 .main:hover { background: var(--ink-soft); }
 .main[aria-disabled="true"] { background: var(--ink-faint); cursor: default; }

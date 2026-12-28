@@ -66,6 +66,8 @@ interface Hand {
   y: number;
   pointer?: number;
   live: boolean;
+  /** Down (-1) or up (1), as soon as that is clear. */
+  way: number;
 }
 
 const alike = <T extends object>(a: T, b: T) => (Object.keys(a) as (keyof T)[]).every((key) => Object.is(a[key], b[key])) && Object.keys(a).length === Object.keys(b).length;
@@ -156,7 +158,7 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     }
     arriveNow();
     if (shownNow.current !== item.quantity) show(item.quantity);
-    hand.current = { by: 0, y: 0, live: false, ...from };
+    hand.current = { by: 0, y: 0, live: false, way: 0, ...from };
     handsRef.current = { id, keyed: from.pointer === undefined, drop: () => now.current.end(false) };
     return true;
   };
@@ -164,11 +166,14 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     const h = hand.current;
     if (!h) return;
     const stock = shownNow.current;
-    const [before, way] = h.live ? [Math.round(h.by), Math.sign(Math.round(h.by))] : [0, 0];
+    const before = Math.round(h.by);
     h.by = Math.max(-stock, by);
+    if (!h.live && !h.by) return; // Nobody knows yet which way it goes.
+    const way = Math.sign(h.by) || h.way;
     setPull(h.by);
     const whole = Math.round(h.by);
-    if (!h.live || Math.sign(whole) !== way) actsRef.current.onHold?.(id, Math.sign(whole) || Math.sign(h.by) || 1);
+    if (way !== h.way) actsRef.current.onHold?.(id, way);
+    h.way = way;
     h.live = true;
     if (whole !== before) actsRef.current.onCount?.(id, stock + Math.min(whole, 0));
   };

@@ -191,8 +191,10 @@ const Scene = memo(function Scene({
     const element = scroller.current;
     if (chosenAt === undefined || cue || !element?.scrollTo || full <= size.width + 1) return;
     const { scrollLeft, clientWidth } = element;
-    if (chosenAt >= scrollLeft + 4 && chosenAt + width <= scrollLeft + clientWidth - 4) return;
-    element.scrollTo({ left: chosenAt - clientWidth * 0.42, behavior: wantsStillness() ? 'instant' : 'smooth' });
+    // Just as far as it takes, so that things keep their place.
+    const [first, last] = [chosenAt + width + 14 - clientWidth, chosenAt - 14];
+    if (scrollLeft >= first && scrollLeft <= last) return;
+    element.scrollTo({ left: scrollLeft < first ? first : last, behavior: wantsStillness() ? 'instant' : 'smooth' });
   }, [chosenAt, cue, full, size.width, width]);
 
   return (
