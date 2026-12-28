@@ -91,3 +91,28 @@
   cursor: pointer;
   font: inherit;
 }
+.controls button[data-name] {
+  cursor: grab;
+}
+.controls button[data-peek] {
+  z-index: 2;
+}
+.controls button[data-peek]::after {
+  content: attr(data-name);
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% + var(--shift));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(40vw, 210px);
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 2px solid var(--dock-ink);
+  background: var(--dock-yellow);
+  color: var(--dock-ink);
+  font:
+    760 clamp(14px, 1.3vw, 20px)/1.1 Dock,
+    sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

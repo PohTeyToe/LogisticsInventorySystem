@@ -301,7 +301,7 @@ export function drawing(context: CanvasRenderingContext2D) {
     box(-124, -3, 248, 14, swatch.turquoise, 4, 3)
     box(-106, 20, 212, 69, snow, 4, 6)
     const leadLine = o.lines[0]
-    if (leadLine.i.key === 'PPE-RSP' || o.lines.length === 1) {
+    if (o.lines.length === 1) {
       if (leadLine.i.key === 'PPE-RSP') mask(-57, 55, 0.78)
       else {
         at(-57, 55, 1.26)
@@ -310,15 +310,18 @@ export function drawing(context: CanvasRenderingContext2D) {
       }
       label('+' + leadLine.n, 39, 59, 59, ink, 'center', 800, 112, 0.005)
     } else {
-      const list = o.lines.slice(0, 4)
-      list.forEach(({ i, n }, j) => {
-        const x = 198 * ((j + 0.5) / list.length - 0.5)
-        at(x, 42, 0.86)
+      const columns = Math.min(o.lines.length, Math.max(4, Math.ceil(Math.sqrt(o.lines.length * 2))))
+      const rows = Math.ceil(o.lines.length / columns)
+      const width = 204 / columns,
+        height = 68 / rows
+      o.lines.forEach(({ i, n }, j) => {
+        const x = -102 + ((j % columns) + 0.5) * width
+        const top = 21 + Math.floor(j / columns) * height
+        at(x, top + height * 0.31, Math.min(width / 56, height / 81))
         stamp(i.key)
         end()
-        label('+' + n, x, 75, 25, ink, 'center', 800, list.length === 4 ? 45 : 58)
+        label(n, x, top + height * 0.81, height * 0.42, ink, 'center', 800, width - 3)
       })
-      if (o.lines.length > 4) label('+' + (o.lines.length - 4), 0, 101, 20, snow)
     }
     for (const x of [-108, 109]) bolt(x, 101, 4)
   }
@@ -633,6 +636,7 @@ export function drawing(context: CanvasRenderingContext2D) {
 
   return {
     swatch,
+    blit: (sprite: HTMLCanvasElement, w: number, h: number) => c.drawImage(sprite, 0, 0, w, h),
     dash: (d: number[]) => c.setLineDash(d),
     use,
     at,

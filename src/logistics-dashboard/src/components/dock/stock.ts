@@ -48,7 +48,9 @@ export function manifest(stock: Stock) {
       const i = index.get(itemSku)
       if (i) {
         i.incoming += quantity
-        lines.push({ i, n: quantity })
+        const existing = lines.find((line) => line.i === i)
+        if (existing) existing.n += quantity
+        else lines.push({ i, n: quantity })
       }
     }
     if (lines.length)

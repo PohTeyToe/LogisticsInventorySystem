@@ -9,13 +9,13 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-![Four products are low on the loading dock. A crane holds the 25 boxes of masks already on order.](docs/images/dashboard.webp)
+![Four products are low on the loading dock. A crane holds 25 masks, 30 hard hats and 40 gloves.](docs/images/dashboard.webp)
 
 Four products are low, but only three need ordering. The masks already have a delivery hanging above them. The dock plays short rounds about the stock, including what happened to the power switches over the last two weeks and what a second order of masks would cost. The rounds marked **What if** are illustrations. Watching never changes the stock.
 
-Grab a product to take over. Drag down to take some or up to put some back. The arrow keys do the same, one unit at a time, or ten with Shift. Pull a product’s dashed line to change its reorder level. Products at or below their line move onto the belt. Tap any product for its building, history, open orders and price.
+Grab a product to take over. Drag down to take some or up to put some back. The arrow keys do the same, one unit at a time, or ten with Shift. Pull a product’s dashed line to change its reorder level. Products at or below their line move onto the belt. The small pictures stay in fixed places. Hover, focus or tap one to see its name. Tap again or press Enter for its building, history, open orders and price. Tap a belt stack once to open its ticket.
 
-Pull the crane down to receive the entire order, including its other products. **Send order** buys only what is still short after outstanding orders, aiming for twice the reorder level. The API checks the count you saw before taking stock. Undo stays available after a reload in the same tab. The clock along the bottom looks back through the last two weeks. Pause stops the rounds, and the menu opens the rest of the system.
+Pull the crane down to receive the entire order, one parcel at a time. **Send order** buys only what is still short after outstanding orders, aiming for twice the reorder level. The API checks the count you saw before taking stock. Undo stays available after a reload in the same tab. The clock along the bottom looks back through the last two weeks. Pause stops the rounds, and the menu opens the rest of the system.
 
 | | |
 |-|-|

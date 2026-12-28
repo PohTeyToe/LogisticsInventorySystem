@@ -9,17 +9,16 @@ export interface Rect extends Point {
   h: number
 }
 export type Place = Rect & { belt: boolean }
-export function layout(W: number, H: number, stocked = 28) {
+export function layout(W: number, H: number) {
   const phone = W / H < 1.03
   const u = phone ? Math.min(W / 390, H / 844) : Math.min(W / 1440, H / 900)
   const bottom = 100 * u
-  const cols = Math.max(phone ? 7 : 14, Math.ceil(Math.min(32, stocked) / (phone ? 4 : 2)))
+  const cols = phone ? 8 : 16
   const rackH = (phone ? 59 : 82) * u
   const span = phone ? W - 12 * u : Math.min(W - 48 * u, 1620 * u)
   const rackW = span / cols
-  // Changing the number of columns only moves the stamps. Their drawings still fit the narrowest bin.
-  const stampW = span / (phone ? 8 : 16)
-  const lip = (phone ? 76 : 89) * u
+  const stampW = rackW
+  const lip = (phone ? 84 : 89) * u
   const base = H - bottom - rackH * (phone ? 4 : 2)
   const deck = base - lip
   const rise = (phone ? 101 : 165) * u

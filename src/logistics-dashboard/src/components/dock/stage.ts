@@ -3,11 +3,12 @@ import { layout, type Layout, type Place, type Rect } from './layout'
 import { dockside } from './dockside'
 import { motion, wave } from './motion'
 import { dayName, past } from './past'
-import { answer, clamp, ramp, reel, type Caption, type Shot } from './story'
+import { answer, clamp, contents, landing, ramp, reel, unloaded, type Caption, type Shot } from './story'
 import { manifest, project, purchase, type Good, type Stock, type Change, type Load } from './stock'
 
 export interface Feed {
   stock: Stock
+  clock?: { elapsed: number; paused: boolean; rest: number }
   change: (change: Change) => void
   details: (sku: string) => void
   menu?: () => void
@@ -25,6 +26,7 @@ interface Hand {
   x: number
   y: number
   by: number
+  nameOnly: boolean
   item?: Good
   load?: Load
   change?: Change
@@ -50,19 +52,28 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     hand: Hand | undefined,
     hover = '',
     picked = '',
-    message = '',
     loadIndex = 0,
     page = 0
   let offset = 0,
     position = 1,
     time = 0,
-    screenTime = 0,
-    rest = 0,
+    screenTime = initial.clock?.elapsed ?? 0,
+    rest = initial.clock?.rest ?? 0,
     frame = 0,
     previous: number | undefined
-  let paused = reduced.matches,
+  let paused = reduced.matches || !!initial.clock?.paused,
     still = 0
   let places = new Map<string, Place>()
+  let bins = new Map<string, Place>()
+  let receipt: { load: Load; start: number; drop: number; before: ReturnType<typeof manifest> } | undefined
+  let named: HTMLButtonElement | undefined
+  function showName(target?: EventTarget | null) {
+    const button = target instanceof HTMLButtonElement && target.dataset.name ? target : undefined
+    if (named === button) return
+    named?.removeAttribute('data-peek')
+    named = button
+    named?.setAttribute('data-peek', '')
+  }
   let flight: { sku: string; from: Place; start: number } | undefined
   let lastLayout = '',
     lastText = '',
@@ -88,7 +99,6 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       if (rest === 0) {
         position = 1
         picked = ''
-        message = ''
         loadIndex = 0
         screenTime = 0
       }
@@ -100,9 +110,13 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   function takeOver() {
     rest = 5
     position = 1
-    message = ''
     picked = ''
     flight = undefined
+    receipt = undefined
+  }
+  function receive(o: Load, drop = 0) {
+    if (!frozen()) receipt = { load: o, start: time, drop, before: m }
+    feed.change({ kind: 'receive', id: o.id })
   }
   function button(id: string, text: string, rect: Rect, slider?: [number, number, string]) {
     let el = targets.get(id)
@@ -150,6 +164,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     pos: number,
     bar: number,
     side: number,
+    scene?: Shot,
   ) {
     visible.clear()
     const { u, W, H, trackL, trackY, trackR, send, phone, craneX, loadY, load: s } = l
@@ -172,7 +187,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         area(send.x + (phone ? 57 : 328) * u, send.y + (phone ? 71 : 34) * u, 116 * u, 43 * u),
       )
     const o = load()
-    if (o) {
+    if (o && pos === 1 && scene?.kind !== 'then' && !receipt) {
       button(
         'cargo',
         'Pull it down to receive ' +
@@ -189,6 +204,15 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
             area(craneX + side * d, bar, 48 * u, 44 * u),
           )
     }
+    function name(el: HTMLButtonElement, i: Good, p: Place) {
+      if (p.belt) {
+        if (el.dataset.name) delete el.dataset.name
+        if (el === named) showName()
+      } else {
+        if (el.dataset.name !== i.name) el.dataset.name = i.name
+        el.style.setProperty('--shift', clamp(p.x, 88 * u, W - 88 * u) - p.x + 'px')
+      }
+    }
     for (const [sku, p] of places) {
       const i = shown.index.get(sku)!
       const q = counts?.has(sku) ? counts.get(sku) : i.quantity
@@ -196,14 +220,27 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         'item:' + sku,
         i.name +
           ', ' +
-          (q == null ? 'not counted yet' : q + ' on hand') +
+          (q == null
+            ? 'not counted yet'
+            : scene?.tag === 'What if' && counts?.has(sku)
+              ? q + ' in this what-if'
+              : q + ' on hand') +
           ', low at ' +
           i.reorderLevel +
-          ', ' +
-          i.incoming +
-          ' on order. Open details or drag down to take, up to return.',
+          (pos === 1 && scene?.kind !== 'then' ? ', ' + i.incoming + ' on order' : '') +
+          '. Open details or drag down to take, up to return.',
         tileRect(p),
       )
+      name(el, i, p)
+      const bin = bins.get(sku)
+      if (p.belt && bin) {
+        const copy = button('rack:' + sku, i.name, tileRect(bin))
+        if (copy.tabIndex !== -1) {
+          copy.tabIndex = -1
+          copy.ariaHidden = 'true'
+        }
+        name(copy, i, bin)
+      }
       if (el.dataset.stack !== String(i.id)) el.dataset.stack = String(i.id)
       el.toggleAttribute('data-low', q != null && q <= i.reorderLevel)
       if (p.belt)
@@ -221,7 +258,11 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       pos === 1 ? 'Today' : dayName(history.start + pos * (stock.today - history.start)),
     ])
     if (pages > 1) button('page', 'More stock', area(W / 2, H - 24 * u, 152 * u, 42 * u))
-    for (const [id, el] of targets) if (!visible.has(id)) el.hidden = true
+    for (const [id, el] of targets)
+      if (!visible.has(id)) {
+        el.hidden = true
+        if (el === named) showName()
+      }
   }
   function manual(shown: ReturnType<typeof manifest>): Caption {
     if (position < 1) {
@@ -248,23 +289,32 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     const current = answer(shown, load())
     const i = shown.index.get(hand?.item?.sku ?? picked)
     if (i) current.note = i.name + ' · ' + i.quantity + ' left · low at ' + i.reorderLevel
-    if (hand?.id === 'cargo')
-      current.note =
-        hand.by > 45 * l.u
-          ? 'Let go to receive the whole order.'
-          : (load()
-              ?.lines.map((v) => v.i.name)
-              .join(', ') ?? '')
-    if (message && feed.pending) current.note = message
+    if (hand?.id === 'cargo' && hand.load) {
+      if (hand.by > 45 * l.u) current.title = 'Let go to receive'
+      current.note = contents(hand.load) + '.'
+    }
+    if (receipt && time - receipt.start < unloaded(receipt.load)) {
+      current.title = 'Unloading'
+      current.note = contents(receipt.load) + '.'
+    }
     return current
   }
   function animate(scene: Shot | undefined) {
     const changing = scene?.kind === 'take' && scene.spotlight
     const o = load()
     const dy = hand?.id === 'cargo' ? clamp(hand.by, 0, l.deck - l.loadY - 115 * l.load) : 0
-    const coords = move.crane(l, o, time, scene, dy, m.loads.length > 1)
-    if (scene?.kind === 'twice') move.spill(l, scene.t, o?.lines[0].n ?? 0)
-    if (scene?.kind === 'then' || scene?.kind === 'truck') move.drive(l, scene)
+    const delivery = receipt && { ...receipt, t: time - receipt.start }
+    const historic = position < 1 || scene?.kind === 'then'
+    const coords = historic
+      ? { bar: 0, side: 0 }
+      : move.crane(l, o, time, scene, dy, m.loads.length > 1, delivery)
+    if (scene?.kind === 'twice' && o) {
+      move.unload(l, o, scene.t, places, l.deck - l.loadY - 196 * l.load, true)
+      move.spill(l, scene.t, o.lines.find((v) => v.i === scene.spotlight)?.n ?? 0)
+    }
+    if (delivery) move.unload(l, delivery.load, delivery.t, places, delivery.drop)
+    if (scene?.kind === 'then' || scene?.kind === 'truck')
+      move.drive(l, scene, scene.spotlight && places.get(scene.spotlight.sku))
     if (changing) {
       const place = places.get(changing.sku)
       if (place) move.armful(l, scene!, place)
@@ -282,12 +332,26 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
             : undefined
         : undefined
     const pos = scene?.position ?? position
+    if (receipt && (frozen() || feed.problem || time - receipt.start >= unloaded(receipt.load) + 0.8))
+      receipt = undefined
+    const unloading = receipt && time - receipt.start < unloaded(receipt.load) ? receipt : undefined
+    const landingCounts =
+      unloading &&
+      new Map(
+        unloading.load.lines.map(({ i, n }, j) => [
+          i.sku,
+          i.quantity + (time - unloading.start >= landing(unloading.load.lines.length, j) ? n : 0),
+        ]),
+      )
     const counts =
+      landingCounts ??
       scene?.quantities ??
       (pos === 1 ? undefined : new Map(m.goods.map((i) => [i.sku, history.count(i.sku, pos, i.quantity)])))
     const hint = scene && scene.t > 2.75 ? 'Pull the line' : 'Drag any item'
     const paintKey = [
       scene?.title,
+      !!receipt,
+      !!unloading,
       scene?.note,
       hint,
       hover,
@@ -311,20 +375,16 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       return
     }
     lastPaint = paintKey
-    const shown = hand?.change ? manifest(project(stock, hand.change)) : m
+    const shown = hand?.change ? manifest(project(stock, hand.change)) : (unloading?.before ?? m)
     const cap = scene ?? manual(shown)
     const { u, phone, capacity } = l
     const belt = [...shown.belt]
     const changing = scene?.kind === 'take' && scene.spotlight
-    if (changing && counts?.get(changing.sku) === changing.reorderLevel) belt.push(changing)
+    if (changing && (counts?.get(changing.sku) ?? Infinity) <= changing.reorderLevel) belt.push(changing)
     if (!belt.length) belt.push(...shown.goods.slice(0, 4))
-    const remaining = shown.goods.filter((i) => !belt.includes(i))
-    const rows = phone ? 4 : 2
-    const cols = Math.max(phone ? 7 : 14, Math.ceil(Math.min(32, remaining.length) / rows))
-    if (cols !== l.cols) {
-      l = layout(l.W, l.H, remaining.length)
-    }
-    const perPage = cols * rows
+    // The rack is an index of the entire storeroom. A close-up on the belt never moves its bin.
+    const remaining = shown.goods
+    const perPage = l.cols * (phone ? 4 : 2)
     const pages = Math.max(1, Math.ceil(belt.length / capacity), Math.ceil(remaining.length / perPage))
     if (page >= pages) page = 0
     const focus = hand?.item?.sku || picked
@@ -339,26 +399,31 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     const restItems = remaining
       .slice((page % Math.max(1, Math.ceil(remaining.length / perPage))) * perPage)
       .slice(0, perPage)
-    const next = l.slots(stars, restItems)
-    for (const [sku, p] of next) {
-      const old = places.get(sku)
-      if (old && old.belt !== p.belt && !frozen()) flight = { sku, from: old, start: time }
+    if (!unchanged) {
+      bins = l.slots([], restItems)
+      const next = new Map([...bins, ...l.slots(stars, [])])
+      for (const [sku, p] of next) {
+        const old = places.get(sku)
+        if (old && old.belt !== p.belt && !frozen()) flight = { sku, from: old, start: time }
+      }
+      places = next
     }
-    places = next
     art.stationary(true)
-    paint.background(l)
-    paint.heading(l, cap, !m.missing.length, !!feed.undo, hint)
     const pulled = hand?.id.startsWith('line:') ? hand.item?.sku : undefined
-    paint.cutoff(l, offset, pulled ? places.get(pulled) : undefined)
-    paint.track(
-      l,
-      history,
-      pos,
-      paused,
-      pages,
-      page,
-      feed.pending ? 'Saving…' : feed.sample ? 'Sample data' : '',
-    )
+    if (!unchanged) {
+      paint.background(l)
+      paint.heading(l, cap, !m.missing.length, !!feed.undo, hint)
+      paint.cutoff(l, offset, pulled ? places.get(pulled) : undefined)
+      paint.track(
+        l,
+        history,
+        pos,
+        paused,
+        pages,
+        page,
+        feed.pending ? 'Saving…' : feed.sample ? 'Sample data' : '',
+      )
+    }
     for (const [sku, p] of places) {
       if (unchanged && !p.belt && sku !== flight?.sku) continue
       const i = shown.index.get(sku)!
@@ -371,7 +436,11 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       const grow = truck < 1 ? 1 - 0.68 * Math.exp(-5 * truck) * Math.cos(truck * 9) : 1
       const moving = flight?.sku === sku ? ramp(0, 0.48, time - flight.start) : 1
       const lift = bounce * (phone ? 13 : 31) * u + Math.sin(moving * Math.PI) * u * 17
-      paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, pos !== 1)
+      const quiet = (scene?.kind === 'then' && scene.spotlight?.sku !== sku) || (pos < 1 && !scene)
+      const preview = scene?.tag === 'What if' && !!counts?.has(sku)
+      const bin = bins.get(sku)
+      if (!unchanged && p.belt && bin) paint.stack(l, i, bin, q, hot, 0, 0, 1, quiet, preview)
+      paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, quiet, preview)
       if (moving < 1 && flight) {
         art.stationary(false)
         const { from } = flight
@@ -401,13 +470,17 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     art.stationary(false)
     const { bar, side } = animate(scene)
     art.finish(unchanged)
+    if (unchanged) return
     const text = [cap.tag, cap.title, cap.note].filter(Boolean).join(' ')
     if (text !== lastText) {
       caption.textContent = text
       lastText = text
     }
     const sig = [
-      text,
+      scene?.kind,
+      !!receipt,
+      stars.map((i) => i.sku),
+      hand?.change && 'to' in hand.change ? hand.change.to : '',
       paused,
       loadIndex,
       !!feed.undo,
@@ -417,7 +490,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       ...(counts?.values() ?? []),
     ].join('/')
     if (sig !== lastLayout) {
-      arrange(shown, counts, pages, pos, bar, side)
+      arrange(shown, counts, pages, pos, bar, side, scene)
       lastLayout = sig
     }
   }
@@ -449,14 +522,13 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     takeOver()
     if (id === 'send' && m.missing.length) {
       feed.change(purchase(m.goods))
-      message = 'Ordering ' + m.missing.length + ' products.'
     }
     if (id === 'undo') feed.undo?.()
-    if (id === 'cargo' && load()) feed.change({ kind: 'receive', id: load().id })
+    if (id === 'cargo' && load()) receive(load())
     if (id === 'next' || id === 'previous')
       loadIndex = (loadIndex + (id === 'next' ? 1 : -1) + m.loads.length) % m.loads.length
     if (id === 'page') page++
-    if (id.startsWith('item:')) feed.details(id.slice(5))
+    if (id.startsWith('item:') || id.startsWith('rack:')) feed.details(id.slice(5))
     draw()
   }
   function key(e: KeyboardEvent) {
@@ -501,8 +573,12 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     if (hand || e.button !== 0 || !(e.target instanceof HTMLButtonElement)) return
     const id = e.target.dataset.id!
     if (e.target.disabled) return
+    const nameOnly = e.pointerType === 'touch' && !!e.target.dataset.name && e.target !== named
+    showName(e.target)
+    if (id.startsWith('rack:')) e.preventDefault()
     takeOver()
     hand = {
+      nameOnly,
       id,
       pointer: e.pointerId,
       x: e.clientX,
@@ -518,6 +594,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   }
   function drag(e: PointerEvent) {
     if (!hand) {
+      if (e.pointerType !== 'touch') showName(e.target)
       const id = (e.target as HTMLElement).dataset.id ?? ''
       if (id !== hover) {
         hover = id
@@ -528,6 +605,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     if (e.pointerId !== hand.pointer) return
     const by = e.clientY - hand.y
     hand.by = by
+    if (Math.abs(by) > 5) showName()
     const i = hand.item
     if (hand.id === 'time') scrub(e.clientX - buttons.getBoundingClientRect().left)
     if (i) {
@@ -545,7 +623,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   function up(e: PointerEvent) {
     if (!hand || e.pointerId !== hand.pointer) return
     feed.hold?.(false)
-    const { id, by, change, item, load: o, x } = hand
+    const { id, by, change, item, load: o, x, nameOnly } = hand
     hand = undefined
     offset = 0
     if (e.type === 'pointerup') {
@@ -554,10 +632,10 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         feed.change(change)
         return
       } else if (id === 'cargo' && o && by >= 45 * l.u) {
-        feed.change({ kind: 'receive', id: o.id })
-        message = 'Receiving the delivery.'
+        receive(o, clamp(by, 0, l.deck - l.loadY - 115 * l.load))
         return
       } else if (
+        !nameOnly &&
         id !== 'cargo' &&
         id !== 'time' &&
         !id.startsWith('line:') &&
@@ -584,6 +662,31 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   }
   const observer = new ResizeObserver(resize)
   observer.observe(picture)
+  buttons.addEventListener(
+    'pointerleave',
+    (e) => {
+      if (e.pointerType !== 'touch') {
+        hover = ''
+        showName()
+        if (frozen()) draw()
+      }
+    },
+    { signal },
+  )
+  buttons.addEventListener(
+    'focusin',
+    (e) => {
+      if (!hand) showName(e.target)
+    },
+    { signal },
+  )
+  buttons.addEventListener(
+    'focusout',
+    (e) => {
+      if (e.target === named) showName()
+    },
+    { signal },
+  )
   buttons.addEventListener('pointerdown', down, { signal })
   buttons.addEventListener('pointermove', drag, { signal })
   buttons.addEventListener('pointerup', up, { signal })
@@ -631,6 +734,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       draw()
     },
     dispose() {
+      if (feed.clock) Object.assign(feed.clock, { elapsed: screenTime, paused, rest })
       stop()
       abort.abort()
       observer.disconnect()

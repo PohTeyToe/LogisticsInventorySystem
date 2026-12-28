@@ -91,7 +91,10 @@ export function dockside(a: Layers) {
             phone ? 112 : 189,
           )
         }
-        if (split) {
+        if (phone && title === 'Power switches') {
+          label('Power', 0, top + 9, 40, ink, 'left', 800, max)
+          label('switches', 0, top + 47, 40, ink, 'left', 800, max)
+        } else if (split) {
           label(lines[0] + '.', -2, top, 54, ink, 'left', 800, max, -0.018)
           label(lines[1], -2, top + 51, 54, ink, 'left', 800, max, -0.018)
         } else
@@ -105,8 +108,13 @@ export function dockside(a: Layers) {
               Math.abs(words.slice(0, cut).join(' ').length - note.length / 2)
             )
               cut = j
+          const items = note.split(', ')
           const text =
-            note.length <= 21 ? [note] : [words.slice(0, cut).join(' '), words.slice(cut).join(' ')]
+            items.length === 3 && items[0].length + items[1].length <= 22
+              ? [items[0] + ', ' + items[1] + ',', items[2]]
+              : note.length <= 21
+                ? [note]
+                : [words.slice(0, cut).join(' '), words.slice(cut).join(' ')]
           text.forEach((s, j) => label(s, 0, top + 94 + j * 23, 20, ink, 'left', 650, max))
         } else label(note, 0, 223 + gap * 0.39, 36, ink, 'left', 610, max)
         end()
@@ -223,23 +231,24 @@ export function dockside(a: Layers) {
     offset: number,
     lift: number,
     grow: number,
-    past: boolean,
+    quiet: boolean,
+    preview: boolean,
   ) {
     const { x, y, w: slotWidth, h, belt } = place
     const { phone, u, lip } = l
     const f =
-      q == null
+      q == null || quiet
         ? steel
         : q > i.reorderLevel
           ? forest
-          : !past && q + i.incoming > i.reorderLevel
+          : q + i.incoming > i.reorderLevel
             ? sea
             : p.berry
-    const key = [q, i.reorderLevel, hot, f, i.name].join()
+    const key = [q, i.reorderLevel, hot, f, i.name, preview].join()
     if (!belt) {
       const width = l.stampW
-      tile('bin' + i.sku, [q, hot, i.key].join(), width, h, x - width / 2, y - h / 2, () => {
-        if (hot) box(2 * u, 2 * u, width - 4 * u, h - 8 * u, yellow, 0, 4 * u)
+      tile('bin' + i.sku, [q, hot, i.key, preview].join(), width, h, x - width / 2, y - h / 2, () => {
+        if (hot || preview) box(2 * u, 2 * u, width - 4 * u, h - 8 * u, yellow, 0, 4 * u)
         const s = Math.min(width / 68, h / 86)
         at(width / 2, h * 0.36, s)
         stamp(i.key)
@@ -248,51 +257,45 @@ export function dockside(a: Layers) {
       })
       return
     }
-    // A fifth stack can join the belt mid-drag. Slide and scale the other drawings
-    // without allocating new canvases or rasterising every product again.
-    const w = l.beltWidth
+    // The nameplates fit the actual slots. Reuse the product art at a smaller scale.
+    const w = slotWidth
     const step = w,
       scale = Math.min(phone ? 0.69 : 1, w / (phone ? 132 : 263) / u) * u
     const top = h * 1.4
     const bx = w / 2,
       by = top + lip * 0.32
-    tile(
-      'plate' + i.sku,
-      key + offset,
-      w,
-      top + lip,
-      x - slotWidth / 2,
-      y - top,
-      () => {
-        const X = bx - step * 0.375
-        const Y = top - h + offset
-        if (q !== null) {
-          const level = top - (h - offset) * clamp(q / Math.max(1, i.reorderLevel), 0, 1.18)
-          line(X, Y, X, top - 6 * u, p.smoke, 7 * scale)
-          line(X, level, X, top - 6 * u, f, 5 * scale)
-          dot(X, level, 6 * scale, f, 2 * scale, snow)
-          at(X, Y, scale)
-          box(-20, -14, 40, 28, f, 0, 6)
-          label(i.reorderLevel, 0, 2, 20, snow, 'center', 740, 35)
-          end()
-        }
-        const bw = Math.min(w - 5 * u, (phone ? 103 : 270) * u),
-          bh = lip * 0.55
-        box(bx - bw / 2, by, bw, bh, f, hot ? 4 * u : 3 * u, 6 * u, hot ? yellow : ink)
-        if (phone || w < 195 * u) {
-          label(q ?? '?', bx, by + bh * 0.29, 23 * u, snow, 'center', 800, bw - 8 * u)
-          label(i.name, bx, by + bh * 0.77, 14 * u, snow, 'center', 690, bw - 6 * u)
-        } else {
-          label(q ?? '?', bx - bw * 0.34, by + bh * 0.55, 38 * u, snow, 'center', 800, bw * 0.27)
-          line(bx - bw * 0.19, by + 10 * u, bx - bw * 0.19, by + bh - 10 * u, p.smoke, 2 * u)
-          label(i.name, bx + bw * 0.13, by + bh * 0.55, 25 * u, snow, 'center', 700, bw * 0.61)
-        }
-      },
-      0,
-      slotWidth / w,
-      1,
-    )
-    const width = Math.min(w * 0.78, (phone ? 80 : 203) * u)
+    tile('plate' + i.sku, key + offset, w, top + lip, x - slotWidth / 2, y - top, () => {
+      const X = Math.max(bx - step * 0.37, 23 * scale)
+      const Y = top - h + offset
+      if (q !== null) {
+        const level = top - (h - offset) * clamp(q / Math.max(1, i.reorderLevel), 0, 1.18)
+        line(X, Y, X, top - 6 * u, p.smoke, 7 * scale)
+        line(X, level, X, top - 6 * u, f, 5 * scale)
+        dot(X, level, 6 * scale, f, 2 * scale, snow)
+        at(X, Y, scale)
+        box(-20, -14, 40, 28, f, 0, 6)
+        label(i.reorderLevel, 0, 2, 20, snow, 'center', 740, 35)
+        end()
+      }
+      const bw = Math.min(w - 5 * u, (phone ? 103 : 270) * u),
+        bh = lip * (phone ? 0.625 : 0.55)
+      box(bx - bw / 2, by, bw, bh, preview ? yellow : f, hot ? 4 * u : 3 * u, 6 * u, hot ? yellow : ink)
+      const text = preview ? ink : snow
+      if (phone || w < 195 * u) {
+        const split = phone && w < 90 * u && i.name.includes(' ')
+        label(q ?? '?', bx, by + bh * 0.265, 22 * u, text, 'center', 800, bw - 8 * u)
+        if (split) {
+          const [word, ...rest] = i.name.split(' ')
+          label(word, bx, by + bh * 0.58, 13 * u, text, 'center', 720, bw - 4 * u)
+          label(rest.join(' '), bx, by + bh * 0.84, 13 * u, text, 'center', 720, bw - 4 * u)
+        } else label(i.name, bx, by + bh * 0.74, 15 * u, text, 'center', 700, bw - 6 * u)
+      } else {
+        label(q ?? '?', bx - bw * 0.34, by + bh * 0.55, 38 * u, text, 'center', 800, bw * 0.27)
+        line(bx - bw * 0.19, by + 10 * u, bx - bw * 0.19, by + bh - 10 * u, p.smoke, 2 * u)
+        label(i.name, bx + bw * 0.13, by + bh * 0.55, 25 * u, text, 'center', 700, bw * 0.61)
+      }
+    })
+    const width = Math.min(l.beltWidth * 0.78, (phone ? 80 : 203) * u)
     const fitted = Math.min(width, slotWidth * 0.78)
     const high = h * 1.28
     const dx = x + (phone ? 6 : 3) * u

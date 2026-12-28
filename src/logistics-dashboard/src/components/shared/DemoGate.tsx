@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 import client from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
 import { DEMO, SESSION, NEEDS_SERVER, SAMPLE, TOO_MANY_VISITS, startInBrowser } from '../../lib/demo';
+import { DockClock } from '../dock/clock';
 import { Preview } from '../dock/LoadingDock';
 import { beginCopy } from '../dock/journal';
 import styles from './DemoGate.module.css';
@@ -23,6 +24,7 @@ export default function DemoGate({ children }: { children: ReactNode }) {
 function Gate({ children }: { children: ReactNode }) {
   const { isAuthenticated, startGuest, user } = useAuth();
   const { pathname } = useLocation();
+  const [clock] = useState(() => ({ elapsed: 0, paused: false, rest: 0 }));
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [tooMany, setTooMany] = useState(false);
@@ -79,19 +81,21 @@ function Gate({ children }: { children: ReactNode }) {
     };
   }, [attempt, prepare, finish]);
 
-  if (open) return <>{children}</>;
+  if (open) return <DockClock.Provider value={clock}>{children}</DockClock.Provider>;
   const preview = pathname === '/' && (asGuest || user?.guest);
   return (
     <>
       {preview && (
-        <Preview
-          user={asGuest ? null : user}
-          menu={() => document.getElementById('connection')?.scrollIntoView()}
-          hold={(active) => {
-            held.current = active;
-            if (!active) queueMicrotask(finish);
-          }}
-        />
+        <DockClock.Provider value={clock}>
+          <Preview
+            user={asGuest ? null : user}
+            menu={() => document.getElementById('connection')?.scrollIntoView()}
+            hold={(active) => {
+              held.current = active;
+              if (!active) queueMicrotask(finish);
+            }}
+          />
+        </DockClock.Provider>
       )}
       <main id="connection" className={styles.page}>
         {attempt < 0 ? (

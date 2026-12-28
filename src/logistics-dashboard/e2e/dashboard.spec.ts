@@ -118,3 +118,43 @@ test('a busy week does not hide the previous week on the ticket', async ({ page 
   await expect(ticket).toContainText('+40 → 47')
   await expect(ticket).toContainText('−44 → 3')
 })
+
+test('names small products on hover and focus and keeps the rack still while the belt changes', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const roll = page.getByRole('button', { name: /^Label rolls,/ })
+  const dock = page.getByRole('region', { name: 'Loading dock' })
+  const other = page.getByRole('button', { name: /^Pallets,/ })
+  await roll.hover()
+  await expect(roll).toHaveAttribute('data-peek', '')
+  await expect(roll).toHaveAttribute('data-name', 'Label rolls')
+  await other.focus()
+  await expect(other).toHaveAttribute('data-peek', '')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const origin = await other.boundingBox()
+  await pull(roll, 52)
+  await expect(roll).toHaveAttribute('data-low', '')
+  expect(await other.boundingBox()).toEqual(origin)
+  await expect(dock.locator('[data-name]:visible')).toHaveCount(32)
+  await expect(dock.locator('[data-stack]:visible')).toHaveCount(32)
+  await dock.getByRole('slider', { name: 'Two weeks of stock' }).press('Home')
+  await expect(dock.locator('[data-id="cargo"]')).toBeHidden()
+  await expect(dock.getByRole('button', { name: /^Masks,/ })).not.toHaveAccessibleName(/on order/)
+  await dock.getByRole('slider', { name: 'Two weeks of stock' }).press('End')
+  await expect(dock.locator('[data-id="cargo"]')).toBeVisible()
+})
+
+test.describe('Small pictures on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('first touch shows a name, second touch opens the stock ticket', async ({ page }) => {
+    await page.goto('/')
+    const small = page.getByRole('button', { name: /^Pallets,/ })
+    await small.tap()
+    await expect(small).toHaveAttribute('data-peek', '')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await small.tap()
+    await expect(page.getByRole('dialog', { name: 'Pallets' })).toBeVisible()
+  })
+})

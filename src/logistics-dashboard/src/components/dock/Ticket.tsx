@@ -1,10 +1,25 @@
 import { useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+import { drawing } from './drawing'
 import { dayName, past, utc } from './past'
 import { amount, manifest, needs, purchase, type Change, type Stock } from './stock'
 import styles from './Ticket.module.css'
 
-/** A stock card hung from the rail, with the corresponding stack still in sight. */
+function Mark({ product }: { product: string }) {
+  const icon = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    const ctx = icon.current?.getContext('2d')
+    if (!ctx) return
+    const pen = drawing(ctx)
+    ctx.clearRect(0, 0, 180, 180)
+    pen.at(90, 90, 3)
+    pen.stamp(product)
+    pen.end()
+  }, [product])
+  return <canvas ref={icon} width="180" height="180" aria-hidden="true" />
+}
+
+/** The same product drawing and dashed limit, enlarged on a stock ticket. */
 export default function Ticket({
   stock,
   sku,
@@ -50,7 +65,7 @@ export default function Ticket({
     return (
       <g key={idx}>
         {lineBefore != null && <path d={`M${left} ${y(lineBefore)}H${x}V${y(q)}`} />}
-        <circle cx={x} cy={y(q)} r={3.5} />
+        <circle cx={x} cy={y(q)} r={4.2} />
       </g>
     )
   })
@@ -66,6 +81,7 @@ export default function Ticket({
     >
       <article>
         <header>
+          <Mark product={i.key} />
           <div>
             <h2 id="stock-title">{i.name}</h2>
             <p>
@@ -77,13 +93,14 @@ export default function Ticket({
           </button>
         </header>
         <div className={styles.columns}>
-          <section>
+          <section className={styles.graph}>
             <h3>
-              {i.quantity} here · Low at {i.reorderLevel}
+              <span>{i.quantity} here</span>
+              <span>Low at {i.reorderLevel}</span>
             </h3>
             <svg
               className={styles.chart}
-              viewBox="0 0 312 85"
+              viewBox="-3 0 318 85"
               role="img"
               aria-label={'Stock over two weeks. Dashed line at ' + i.reorderLevel}
             >
@@ -96,7 +113,7 @@ export default function Ticket({
             </div>
           </section>
           <section>
-            <h3>Two weeks of stock</h3>
+            <h3>Last two weeks</h3>
             {!entries.length ? (
               <p>No movements recorded.</p>
             ) : (
@@ -105,7 +122,7 @@ export default function Ticket({
                 {entries.map((e, j) => (
                   <li key={j}>
                     <time>{dayName(e.at)}</time>{' '}
-                    <b>
+                    <b className={(e.delta ?? 0) < 0 ? styles.out : styles.in}>
                       {e.delta === null
                         ? 'Counted ' + e.after
                         : e.delta === 0
@@ -118,18 +135,20 @@ export default function Ticket({
               </ol>
             )}
           </section>
-          <section>
+          <section className={styles.order}>
             <h3>{i.incoming} on order</h3>
-            {loads.map(({ id, order, lines }) => (
-              <p key={id}>
-                <b>
-                  {id > 0 ? '#' + id : 'Sending'} · {order.status}
-                </b>{' '}
-                · {lines.filter((l) => l.i === i).reduce((n, l) => n + l.n, 0)} ordered{' '}
-                {dayName(utc(order.orderDate))}
-                {order.supplierName ? ' from ' + order.supplierName : ''}. No arrival date given.
-              </p>
-            ))}
+            <div>
+              {loads.map(({ id, order, lines }) => (
+                <p key={id}>
+                  <b>
+                    {id > 0 ? '#' + id : 'Sending'} · {order.status}
+                  </b>{' '}
+                  · {lines.filter((l) => l.i === i).reduce((n, l) => n + l.n, 0)} ordered{' '}
+                  {dayName(utc(order.orderDate))}
+                  {order.supplierName ? ' from ' + order.supplierName : ''}. No arrival date given.
+                </p>
+              ))}
+            </div>
             {needs(i) ? (
               <>
                 <p>
@@ -142,8 +161,7 @@ export default function Ticket({
               </>
             ) : (
               <p>
-                {i.incoming ? 'Already covered.' : 'Enough in stock.'} No extra order needed.{' '}
-                {price.format(i.unitPrice)} each.
+                {i.incoming ? 'Already covered.' : 'Enough in stock.'} {price.format(i.unitPrice)} each.
               </p>
             )}
           </section>

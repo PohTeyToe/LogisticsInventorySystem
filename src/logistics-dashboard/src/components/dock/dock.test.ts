@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { manifest, project, purchase } from './stock'
-import { answer, reel } from './story'
+import { answer, contents, reel } from './story'
 import { past } from './past'
 import { sample } from './sample'
 import { bookKey, readBook, queue, confirmed, resolve, pendingStock } from './journal'
@@ -73,9 +73,50 @@ describe('The loading dock', () => {
       'today',
     ])
     expect(play(11)).toMatchObject({ title: '$850 extra.', tag: 'What if' })
-    expect(play(25).quantities?.get('LBL-SHP-024')).toBe(8)
+    expect(play(22.5).title).toBe('Take 5?')
+    expect(play(26).quantities?.get('LBL-SHP-024')).toBe(7)
     expect(play(31).quantities?.size).toBe(3)
     expect(JSON.stringify(m)).toBe(before)
+  })
+  it('lists all products on every order, including duplicate lines and the next delivery', () => {
+    const m = manifest(sample)
+    expect(answer(m).note).toBe('25 masks, 30 hard hats, 40 gloves on order.')
+    for (const load of m.loads) {
+      for (const line of load.lines)
+        expect(answer(m, load).note).toContain(line.n + ' ' + line.i.name.toLowerCase())
+    }
+    const first = m.loads[0].order
+    const duplicate = { ...first, items: [...first.items, first.items[0]] }
+    const copy = manifest({ ...sample, orders: [duplicate] })
+    expect(copy.loads[0].lines).toHaveLength(3)
+    const combined = copy.loads[0].lines.find((line) => line.i.sku === first.items[0].itemSku)!
+    expect(combined.n).toBe(2 * first.items[0].quantity)
+    expect(combined.i.incoming).toBe(combined.n)
+    expect(contents(copy.loads[0])).toContain(combined.n + ' ' + combined.i.name.toLowerCase())
+  })
+  it('lands each what-if parcel separately, holds the totals through the spill and never writes', () => {
+    const m = manifest(sample)
+    const play = reel(m, past(sample))
+    expect(play(5).quantities).toBeUndefined()
+    expect(play(5.7).quantities?.size).toBe(1)
+    expect(play(6.1).quantities?.size).toBe(2)
+    expect([...play(9.5).quantities!.values()]).toEqual([30, 95, 88])
+    expect(play(11).quantities?.get('PPE-RSP-042')).toBe(30)
+    expect(m.index.get('PPE-RSP-042')?.quantity).toBe(5)
+  })
+  it('keeps every round intact into the second loop, and separates rewind, arrival and dispatch', () => {
+    const play = reel(manifest(sample), past(sample))
+    const shots = Array.from({ length: Math.round(play.duration * 60 * 2) }, (_, j) => play(j / 60))
+    const starts = shots.filter((s, j) => s.kind !== shots[j - 1]?.kind)
+    expect(starts.map((s) => s.kind)).toEqual(
+      Array(2).fill(['today', 'twice', 'then', 'take', 'truck']).flat(),
+    )
+    for (const shot of starts) expect(shot.t).toBeLessThan(0.02)
+    expect(shots.filter((s) => s.title === 'Take 5?').length).toBeGreaterThan(360)
+    const q = (t: number) => play(t).quantities!.get('RLY-SSR-005')
+    expect([q(15), q(16.5), q(19)]).toEqual([7, 47, 3])
+    expect(play(15).quantities?.get('RBR-GSK-033')).toBeNull()
+    expect(play(19).note).toBe('3 left. The other three were already low.')
   })
   it('maps only the original guest load, and uses the answer ID for a hand order', () => {
     const waiting = readBook(bookKey())

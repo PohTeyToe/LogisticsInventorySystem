@@ -11,6 +11,7 @@ import { bookKey } from './journal'
 import { utc } from './past'
 import { useHand } from './useHand'
 import Dock from './Dock'
+import { DockClock } from './clock'
 import type { Stock } from './stock'
 import styles from './Dock.module.css'
 
@@ -41,6 +42,7 @@ function Board({
 }) {
   const [prior] = useState(() => (guest ? snapshot(scope) : sample))
   const live = useContext(QueryClientContext)
+  const clock = useContext(DockClock)
   const hand = useHand(scope, stock ?? prior, stock ? live : undefined)
   useEffect(() => {
     if (!guest || !stock || hand.pending) return
@@ -50,7 +52,7 @@ function Board({
       /* Storage can be full. */
     }
   }, [guest, scope, stock, hand.pending])
-  return <Dock {...hand} menu={menu} hold={hold} sample={guest} />
+  return <Dock {...hand} clock={guest ? clock : undefined} menu={menu} hold={hold} sample={guest} />
 }
 
 export function Preview({
@@ -84,13 +86,24 @@ export default function LoadingDock() {
   const stock = useMemo(
     () =>
       inventory.data &&
-      orders.data && {
-        items: inventory.data.rows,
-        orders: orders.data,
-        movements: moves.data ?? [],
-        today: Math.max(inventory.dataUpdatedAt, moves.dataUpdatedAt),
-      },
-    [inventory.data, orders.data, moves.data, inventory.dataUpdatedAt, moves.dataUpdatedAt],
+      orders.data &&
+      (moves.data || moves.isError || !user?.guest
+        ? {
+            items: inventory.data.rows,
+            orders: orders.data,
+            movements: moves.data ?? [],
+            today: Math.max(inventory.dataUpdatedAt, moves.dataUpdatedAt),
+          }
+        : undefined),
+    [
+      inventory.data,
+      orders.data,
+      moves.data,
+      inventory.dataUpdatedAt,
+      moves.dataUpdatedAt,
+      moves.isError,
+      user?.guest,
+    ],
   )
   const scope = bookKey(user)
   if (!stock && (inventory.isError || orders.isError))

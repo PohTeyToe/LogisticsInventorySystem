@@ -73,3 +73,24 @@ test.describe('Private guest stock', () => {
     await expect(page.getByRole('button', { name: 'Go to the live server' })).toBeVisible({ timeout: 25000 })
   })
 })
+
+test.describe('Opening a guest copy during a round', () => {
+  test.skip(process.env.VITE_DEMO !== 'true', 'Only the public site has guests')
+  test.use({ storageState: { cookies: [], origins: [] } })
+  test('the server waking up does not restart the film', async ({ page }) => {
+    test.setTimeout(45000)
+    let ready!: () => void
+    const waiting = new Promise<void>((resolve) => { ready = resolve })
+    await page.route('**/api/health', async (route) => {
+      await waiting
+      await route.continue()
+    })
+    await page.goto('/')
+    const dock = page.getByRole('region', { name: 'Loading dock' })
+    await expect(dock).toContainText('What if Order all 4?', { timeout: 18000 })
+    ready()
+    await expect(page.getByText('Recent Stock Movements')).toBeVisible({ timeout: 15000 })
+    await expect(dock).not.toContainText('4 low. Order 3.')
+    await expect(dock).toContainText('What if $850 extra.', { timeout: 10000 })
+  })
+})
