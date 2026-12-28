@@ -249,7 +249,6 @@ LogisticsInventorySystem/
 |-|-|-|
 | [API checks](/.github/workflows/azure-deploy.yml) | Push to main (API paths) | Build and test the API. It can also deploy to Azure by hand, but the Azure site it was made for is gone |
 | [Frontend CI](/.github/workflows/frontend-ci.yml) | Push/PR (frontend paths) | Lint, typecheck, test, build |
-| [Vercel Preview](/.github/workflows/vercel-preview.yml) | PR (frontend paths) | Deploy preview URL to Vercel |
 | [Claude Review](/.github/workflows/claude-review.yml) | PR opened | AI code review via Claude |
 | [CodeQL](/.github/workflows/codeql.yml) | PR + weekly | Security scanning (C#, JS/TS) |
 | [Commit Lint](/.github/workflows/commit-lint.yml) | PR | Validate conventional commit titles |
