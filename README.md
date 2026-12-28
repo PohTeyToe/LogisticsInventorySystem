@@ -130,6 +130,7 @@ cd LogisticsInventorySystem
 cd src/logistics-dashboard && npm install && cd ../..
 
 # Start both API and frontend with hot reload
+mkdir -p src/LogisticsAPI/data
 make dev
 ```
 
