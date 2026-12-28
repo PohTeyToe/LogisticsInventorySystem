@@ -1,5 +1,4 @@
 import { useContext, useMemo, useEffect, useState } from 'react'
-import { QueryClientContext } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { useAllInventoryItems } from '../../hooks/queries/useInventoryQueries'
 import { useDashboardOrders, useDashboardMovements } from '../../hooks/queries/useDashboardQueries'
@@ -41,9 +40,8 @@ function Board({
   hold?: (active: boolean) => void
 }) {
   const [prior] = useState(() => (guest ? snapshot(scope) : sample))
-  const live = useContext(QueryClientContext)
   const clock = useContext(DockClock)
-  const hand = useHand(scope, stock ?? prior, stock ? live : undefined)
+  const hand = useHand(scope, stock ?? prior, !!stock)
   useEffect(() => {
     if (!guest || !stock || hand.pending) return
     try {

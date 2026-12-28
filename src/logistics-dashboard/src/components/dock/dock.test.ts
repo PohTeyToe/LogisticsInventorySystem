@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { manifest, project, purchase } from './stock'
 import { answer, contents, reel } from './story'
 import { past } from './past'
-import { sample } from './sample'
-import { bookKey, readBook, queue, confirmed, resolve, pendingStock } from './journal'
+import { sample, previewStock } from './sample'
+import { bookKey, readBook, queue, confirmed, resolve, pendingStock, refused } from './journal'
 
 describe('The loading dock', () => {
   it('follows a stack across the line in both directions and deducts outstanding units before buying', () => {
@@ -31,9 +31,9 @@ describe('The loading dock', () => {
       expect(answer(manifest(moved)).title).toBe('4 low. Order 3.')
     }
     const sent = project(sample, purchase(first.goods))
-    expect(answer(manifest(sent)).title).toBe('4 low. Covered.')
+    expect(answer(manifest(sent)).title).toBe('4 low. Sending…')
     const delivered = project(sent, { kind: 'receive', id: first.loads[0].id })
-    expect(answer(manifest(delivered)).title).toBe('3 low. Covered.')
+    expect(answer(manifest(delivered)).title).toBe('3 low. Sending…')
     expect(manifest(delivered).index.get('PPE-RSP-042')?.quantity).toBe(30)
   })
   it('keeps the real name when a product changes or has a similar SKU', () => {
@@ -116,7 +116,8 @@ describe('The loading dock', () => {
     const q = (t: number) => play(t).quantities!.get('RLY-SSR-005')
     expect([q(15), q(16.5), q(19)]).toEqual([7, 47, 3])
     expect(play(15).quantities?.get('RBR-GSK-033')).toBeNull()
-    expect(play(19).note).toBe('3 left. The other three were already low.')
+    expect(play(19).note).toBe('3 left. The other three were low at first count.')
+    expect(play(21).note).toBe('3 left. Only switches fell below the line.')
   })
   it('maps only the original guest load, and uses the answer ID for a hand order', () => {
     const waiting = readBook(bookKey())
@@ -131,5 +132,33 @@ describe('The loading dock', () => {
       kind: 'receive',
       id: 100,
     })
+  })
+  it('keeps the dates relative to the day the visitor arrives, including before guest sign-in', () => {
+    const feb = previewStock(Date.parse('2027-02-20T12:00:00Z'))
+    const history = past(feb)
+    expect(history.events).toHaveLength(past(sample).events.length)
+    expect(history.events.every((e) => e.at <= feb.today && e.at >= history.start)).toBe(true)
+    expect(reel(manifest(feb), history)(16.5).tag).toMatch(/^Feb /)
+    expect(feb.orders.every((o) => o.orderDate.startsWith('2027-'))).toBe(true)
+  })
+  it('joins only unsent consecutive edits of the same limit and retains the original level for Undo', () => {
+    let b = readBook(bookKey())
+    for (let n = 150; n > 40; n--) b = queue(b, { kind: 'line', sku: 'X', from: n, to: n - 1 })
+    expect(b.pending).toHaveLength(1)
+    expect(b.pending[0].change).toMatchObject({ from: 150, to: 40 })
+    b.pending[0].started = true
+    const next = queue(b, { kind: 'line', sku: 'X', from: 40, to: 39 })
+    expect(next.pending).toHaveLength(2)
+    expect(b.pending[0].change).toMatchObject({ from: 150, to: 40 })
+  })
+  it('drops dependent edits after a refusal and keeps the exact separate order and its request number', () => {
+    let b = queue(readBook(bookKey()), { kind: 'stock', sku: 'LBL-SHP-024', from: 12, to: 11 })
+    b = queue(b, { kind: 'stock', sku: 'LBL-SHP-024', from: 11, to: 10 })
+    b = queue(b, purchase(manifest(sample).goods))
+    b = queue(b, { kind: 'line', sku: 'CPR-WRE-002', from: 12, to: 11 })
+    const next = refused(b, sample, 'Count changed.')
+    expect(next.pending).toEqual(b.pending.slice(2))
+    expect(next.problem).toMatch(/Label rolls.*skipped 1/)
+    expect(confirmed(next, next.pending[0]).problem).toBe(next.problem)
   })
 })

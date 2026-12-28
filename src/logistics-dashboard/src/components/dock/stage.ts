@@ -64,6 +64,10 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   let paused = reduced.matches || !!initial.clock?.paused,
     still = 0
   let places = new Map<string, Place>()
+  let left = 0
+  let receiveAfter = 0
+  let undoTarget = 'play'
+  const locked = () => !!receipt || performance.now() < receiveAfter
   let bins = new Map<string, Place>()
   let receipt: { load: Load; start: number; drop: number; before: ReturnType<typeof manifest> } | undefined
   let named: HTMLButtonElement | undefined
@@ -115,6 +119,8 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     receipt = undefined
   }
   function receive(o: Load, drop = 0) {
+    if (locked()) return
+    receiveAfter = performance.now() + 950
     if (!frozen()) receipt = { load: o, start: time, drop, before: m }
     feed.change({ kind: 'receive', id: o.id })
   }
@@ -140,7 +146,12 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       el.style.height = rect.h + 'px'
     }
     if (el.ariaLabel !== text) el.ariaLabel = text
-    if (slider && el.ariaValueText !== slider[2]) {
+    if (
+      slider &&
+      (el.ariaValueText !== slider[2] ||
+        el.ariaValueNow !== String(slider[0]) ||
+        el.ariaValueMax !== String(slider[1]))
+    ) {
       el.role = 'slider'
       el.ariaValueMin = '0'
       el.ariaValueMax = String(slider[1])
@@ -166,6 +177,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     side: number,
     scene?: Shot,
   ) {
+    const undoFocused = document.activeElement === targets.get('undo')
     visible.clear()
     const { u, W, H, trackL, trackY, trackR, send, phone, craneX, loadY, load: s } = l
     const area = (x: number, y: number, w: number, h: number) => ({ x: x - w / 2, y: y - h / 2, w, h })
@@ -177,7 +189,11 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     )
     button(
       'send',
-      m.missing.length ? 'Send order for ' + m.missing.length + ' products' : 'All covered',
+      m.missing.length
+        ? 'Send order for ' + m.missing.length + ' products'
+        : m.loads.some((o) => o.id < 0)
+          ? 'Sending order'
+          : 'All covered',
       send,
     ).disabled = !m.missing.length
     if (feed.undo)
@@ -187,7 +203,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         area(send.x + (phone ? 57 : 328) * u, send.y + (phone ? 71 : 34) * u, 116 * u, 43 * u),
       )
     const o = load()
-    if (o && pos === 1 && scene?.kind !== 'then' && !receipt) {
+    if (o && o.id > 0 && pos === 1 && scene?.kind !== 'then' && !receipt) {
       button(
         'cargo',
         'Pull it down to receive ' +
@@ -210,7 +226,8 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         if (el === named) showName()
       } else {
         if (el.dataset.name !== i.name) el.dataset.name = i.name
-        el.style.setProperty('--shift', clamp(p.x, 88 * u, W - 88 * u) - p.x + 'px')
+        const shift = clamp(p.x, 88 * u, W - 88 * u) - p.x + 'px'
+        if (el.style.getPropertyValue('--shift') !== shift) el.style.setProperty('--shift', shift)
       }
     }
     for (const [sku, p] of places) {
@@ -263,6 +280,11 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         el.hidden = true
         if (el === named) showName()
       }
+    if (undoFocused && !feed.undo) {
+      const prior = targets.get(undoTarget)
+      const target = prior && !prior.hidden && !prior.disabled ? prior : targets.get('play')
+      target?.focus({ preventScroll: true })
+    }
   }
   function manual(shown: ReturnType<typeof manifest>): Caption {
     if (position < 1) {
@@ -412,7 +434,14 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     const pulled = hand?.id.startsWith('line:') ? hand.item?.sku : undefined
     if (!unchanged) {
       paint.background(l)
-      paint.heading(l, cap, !m.missing.length, !!feed.undo, hint)
+      paint.heading(
+        l,
+        cap,
+        !m.missing.length,
+        !!feed.undo,
+        hint,
+        m.loads.some((o) => o.id < 0),
+      )
       paint.cutoff(l, offset, pulled ? places.get(pulled) : undefined)
       paint.track(
         l,
@@ -436,11 +465,16 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       const grow = truck < 1 ? 1 - 0.68 * Math.exp(-5 * truck) * Math.cos(truck * 9) : 1
       const moving = flight?.sku === sku ? ramp(0, 0.48, time - flight.start) : 1
       const lift = bounce * (phone ? 13 : 31) * u + Math.sin(moving * Math.PI) * u * 17
-      const quiet = (scene?.kind === 'then' && scene.spotlight?.sku !== sku) || (pos < 1 && !scene)
+      const status =
+        scene?.kind === 'then' && scene.spotlight?.sku === sku
+          ? 'focus'
+          : pos < 1 || scene?.kind === 'then'
+            ? 'quiet'
+            : 'live'
       const preview = scene?.tag === 'What if' && !!counts?.has(sku)
       const bin = bins.get(sku)
-      if (!unchanged && p.belt && bin) paint.stack(l, i, bin, q, hot, 0, 0, 1, quiet, preview)
-      paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, quiet, preview)
+      if (!unchanged && p.belt && bin) paint.stack(l, i, bin, q, hot, 0, 0, 1, status, preview)
+      paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, status, preview)
       if (moving < 1 && flight) {
         art.stationary(false)
         const { from } = flight
@@ -495,6 +529,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     }
   }
   function activate(id: string) {
+    if (id === 'cargo' && locked()) return
     if (id === 'menu') {
       feed.menu?.()
       return
@@ -521,6 +556,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     }
     takeOver()
     if (id === 'send' && m.missing.length) {
+      undoTarget = 'send'
       feed.change(purchase(m.goods))
     }
     if (id === 'undo') feed.undo?.()
@@ -535,6 +571,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     const id = (e.currentTarget as HTMLElement).dataset.id!
     if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(e.key)) return
     e.preventDefault()
+    if (id === 'cargo' && (e.repeat || locked())) return
     if (e.key === 'Escape') {
       feed.hold?.(false)
       hand = undefined
@@ -547,7 +584,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     const prior = position
     takeOver()
     if (id === 'time') {
-      const steps = [0, ...history.events.map((e) => e.pos), 1]
+      const steps = [...new Set([0, ...history.events.map((e) => e.pos), 1])]
       const current = steps.filter((p) => p <= prior).length - 1
       position =
         steps[
@@ -561,6 +598,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
         const from = line ? i.reorderLevel : i.quantity
         const to = Math.max(0, from + d * (e.shiftKey ? 10 : 1))
         picked = i.sku
+        undoTarget = id
         if (to !== from) feed.change({ kind: line ? 'line' : 'stock', sku: i.sku, from, to })
       }
     }
@@ -572,7 +610,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
   function down(e: PointerEvent) {
     if (hand || e.button !== 0 || !(e.target instanceof HTMLButtonElement)) return
     const id = e.target.dataset.id!
-    if (e.target.disabled) return
+    if (e.target.disabled || (id === 'cargo' && locked())) return
     const nameOnly = e.pointerType === 'touch' && !!e.target.dataset.name && e.target !== named
     showName(e.target)
     if (id.startsWith('rack:')) e.preventDefault()
@@ -589,7 +627,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     }
     feed.hold?.(true)
     buttons.setPointerCapture(e.pointerId)
-    if (id === 'time') scrub(e.clientX - buttons.getBoundingClientRect().left)
+    if (id === 'time') scrub(e.clientX - left)
     draw()
   }
   function drag(e: PointerEvent) {
@@ -607,7 +645,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     hand.by = by
     if (Math.abs(by) > 5) showName()
     const i = hand.item
-    if (hand.id === 'time') scrub(e.clientX - buttons.getBoundingClientRect().left)
+    if (hand.id === 'time') scrub(e.clientX - left)
     if (i) {
       const line = hand.id.startsWith('line:')
       const from = line ? i.reorderLevel : i.quantity
@@ -629,6 +667,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     if (e.type === 'pointerup') {
       if (change && 'sku' in change) {
         picked = change.sku
+        undoTarget = id.startsWith('rack:') ? 'item:' + change.sku : id
         feed.change(change)
         return
       } else if (id === 'cargo' && o && by >= 45 * l.u) {
@@ -648,6 +687,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     draw()
   }
   function resize() {
+    left = buttons.getBoundingClientRect().left
     l = layout(picture.clientWidth, picture.clientHeight)
     lastLayout = ''
     art.refresh()

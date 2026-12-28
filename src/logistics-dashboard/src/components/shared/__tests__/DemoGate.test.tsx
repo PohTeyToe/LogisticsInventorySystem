@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -33,6 +34,12 @@ beforeEach(() => {
   post.mockReset().mockResolvedValue({ data: { token: 'guest-token', tenantId: 7 } })
 })
 afterEach(() => { vi.useRealTimers() })
+
+it('a superseded wake-up check cannot open a second guest copy', async () => {
+  render(<StrictMode><MemoryRouter><AuthProvider><DemoGate><App /></DemoGate></AuthProvider></MemoryRouter></StrictMode>)
+  await pass(0)
+  expect(post).toHaveBeenCalledExactlyOnceWith('/api/auth/guest')
+})
 
 it('opens for a visitor as a guest, with the tenant of the guest', async () => {
   open()

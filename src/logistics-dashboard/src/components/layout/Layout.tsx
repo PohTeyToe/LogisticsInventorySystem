@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import PendingChanges from '../dock/PendingChanges';
+import { bookKey } from '../dock/journal';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { useCommandPalette } from '../../hooks/useCommandPalette';
@@ -64,6 +66,7 @@ export default function Layout() {
 
   return (
     <div className={`${styles.layout} ${user?.guest ? styles.withNote : ''}`}>
+      <PendingChanges scope={bookKey(user)} />
       <a href="#main-content" className={styles.skipNav}>Skip to content</a>
       {user?.guest && pathname !== '/' && <Notes replacesCopy={replacesCopy} />}
       <Sidebar drawerOnly={pathname === '/'}

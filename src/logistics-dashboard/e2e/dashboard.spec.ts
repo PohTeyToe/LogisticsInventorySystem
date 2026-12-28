@@ -74,6 +74,7 @@ test('the menu and all products fit a short screen and a narrow phone', async ({
     [320, 568],
     [390, 844],
     [1280, 600],
+    [844, 390],
     [1920, 1080],
   ]) {
     await page.setViewportSize({ width, height })
@@ -157,4 +158,32 @@ test.describe('Small pictures on a phone', () => {
     await small.tap()
     await expect(page.getByRole('dialog', { name: 'Pallets' })).toBeVisible()
   })
+})
+
+test('two events the same day have separate slider positions and rounds stay out of live announcements', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const dock = page.getByRole('region', { name: 'Loading dock' })
+  const time = dock.getByRole('slider', { name: 'Two weeks of stock' })
+  await time.press('Home')
+  let prev = await time.getAttribute('aria-valuetext')
+  let sameDay = false
+  for (let j = 0; j < 28; j++) {
+    const last = Number(await time.getAttribute('aria-valuenow'))
+    await time.press('ArrowRight')
+    const date = await time.getAttribute('aria-valuetext')
+    if (date === prev && date !== 'Today') {
+      expect(Number(await time.getAttribute('aria-valuenow'))).toBeGreaterThan(last)
+      sameDay = true
+      break
+    }
+    prev = date
+  }
+  expect(sameDay).toBe(true)
+  await dock.getByRole('button', { name: 'Next still round' }).click()
+  await expect(dock).toContainText('What if')
+  await expect(dock.getByRole('status')).toBeEmpty()
+  await expect(dock.locator('[aria-live]')).toHaveCount(0)
 })

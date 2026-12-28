@@ -249,3 +249,17 @@
     margin-bottom: 6px;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .trace {
+    animation: trace 780ms cubic-bezier(0.28, 0.16, 0.23, 1) both;
+  }
+}
+@keyframes trace {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

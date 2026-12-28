@@ -20,10 +20,16 @@ export const contents = (load: Load) =>
   load.lines.map(({ i, n }) => n + ' ' + i.name.toLowerCase()).join(', ')
 
 export function answer(m: Manifest, load = m.loads[0]): Caption {
+  const sending = m.loads.some((o) => o.id < 0)
   const title = m.belt.length
-    ? m.belt.length + ' low. ' + (m.missing.length ? 'Order ' + m.missing.length + '.' : 'Covered.')
+    ? m.belt.length +
+      ' low. ' +
+      (m.missing.length ? 'Order ' + m.missing.length + '.' : sending ? 'Sending…' : 'Covered.')
     : 'All stocked.'
-  return { title, note: load ? contents(load) + ' on order.' : 'No deliveries due.' }
+  return {
+    title,
+    note: load ? contents(load) + (load.id < 0 ? ' queued.' : ' on order.') : 'No deliveries due.',
+  }
 }
 
 // Each parcel lands before its new count appears. Long manifests travel in overlapping waves.
@@ -115,6 +121,18 @@ export function reel(m: Manifest, past: Past) {
     const before = Math.max(0, arrival.pos - 0.00001)
     const countAt = playback(m, past)
     const others = m.belt.filter((g) => g !== i)
+    const otherFalls = past.events.some((e) => {
+      const g = m.index.get(e.sku)
+      return (
+        g &&
+        g !== i &&
+        e.before != null &&
+        e.after != null &&
+        e.before > g.reorderLevel &&
+        e.after <= g.reorderLevel
+      )
+    })
+    const onlyFall = !otherFalls && fall.before! > i.reorderLevel && fall.after! <= i.reorderLevel
     const alreadyLow =
       others.length === 3 &&
       others.every((g) => {
@@ -155,7 +173,11 @@ export function reel(m: Manifest, past: Past) {
                   ? arrival.after + ' switches on the shelf.'
                   : fall.after +
                     ' left. ' +
-                    (alreadyLow ? 'The other three were already low.' : 'That was the count that day.'),
+                    (onlyFall && t >= 8.95
+                      ? 'Only switches fell below the line.'
+                      : alreadyLow
+                        ? 'The other three were low at first count.'
+                        : 'That was the count that day.'),
         }
       },
     })

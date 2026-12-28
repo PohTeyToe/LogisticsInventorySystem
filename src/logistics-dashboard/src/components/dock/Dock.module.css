@@ -1,7 +1,7 @@
 .dock {
   position: relative;
   height: 100svh;
-  min-height: 480px;
+  min-height: min(480px, 100svh);
   overflow: hidden;
   isolation: isolate;
   background: var(--dock-sky);
@@ -115,4 +115,14 @@
     sans-serif;
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+.problem {
+  position: fixed;
+  z-index: 10;
+  bottom: 12px;
+  inset-inline: 5%;
+  padding: 12px;
+  color: var(--dock-ink);
+  background: var(--dock-snow);
+  border: 2px solid var(--dock-berry);
 }

@@ -80,7 +80,9 @@ test.describe('Opening a guest copy during a round', () => {
   test('the server waking up does not restart the film', async ({ page }) => {
     test.setTimeout(45000)
     let ready!: () => void
-    const waiting = new Promise<void>((resolve) => { ready = resolve })
+    const waiting = new Promise<void>((resolve) => {
+      ready = resolve
+    })
     await page.route('**/api/health', async (route) => {
       await waiting
       await route.continue()

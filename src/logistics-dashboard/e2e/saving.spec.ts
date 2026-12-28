@@ -1,0 +1,168 @@
+import { test, expect, type Page, type Route } from '@playwright/test'
+
+test.use({
+  storageState: { cookies: [], origins: [] },
+  viewport: { width: 1440, height: 900 },
+})
+test.skip(process.env.VITE_DEMO !== 'true', 'Only the public site has guests')
+
+function gate() {
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { wait, release }
+}
+
+async function openCopy(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByText('Recent Stock Movements')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Copper wire,/ })).toBeVisible()
+}
+test('a second line change starts from the first confirmed level', async ({ page }) => {
+  const delay = gate(),
+    sent = gate()
+  const saved: number[] = []
+  await page.route('**/api/inventory/*', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    const response = await route.fetch()
+    saved.push((await response.json()).reorderLevel)
+    sent.release()
+    await delay.wait
+    await route.fulfill({ response })
+  })
+  await openCopy(page)
+  const line = page.getByRole('slider', { name: 'Copper wire reorder line' })
+  await line.press('ArrowDown')
+  await sent.wait
+  await line.press('ArrowDown')
+  await expect(line).toHaveAttribute('aria-valuenow', '10')
+  delay.release()
+  await expect.poll(() => saved, { timeout: 8000 }).toEqual([11, 10])
+  await page.reload()
+  await expect(page.getByText('Recent Stock Movements')).toBeVisible()
+  await expect(line).toHaveAttribute('aria-valuenow', '10')
+})
+
+async function delayTake(page: Page, conflict: boolean) {
+  const pending = gate(),
+    sent = gate()
+  const orders: number[] = []
+  await page.route('**/api/stockmovement', async (route: Route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    if (conflict) {
+      const other = await route.fetch({
+        postData: { ...route.request().postDataJSON(), requestId: crypto.randomUUID() },
+      })
+      expect(other.ok()).toBe(true)
+    }
+    const response = await route.fetch()
+    expect(response.status() === 400).toBe(conflict)
+    sent.release()
+    await pending.wait
+    await route.fulfill({ response })
+  })
+  await page.route('**/api/purchaseorder', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const response = await route.fetch()
+    expect(response.ok()).toBe(true)
+    orders.push((await response.json()).items.length)
+    await route.fulfill({ response })
+  })
+  await openCopy(page)
+  await page.getByRole('button', { name: /^Label rolls,/ }).press('ArrowDown')
+  await sent.wait
+  await page.getByRole('button', { name: /^Send order/ }).click()
+  return { pending, orders }
+}
+
+test('leaving for Purchase Orders finishes a queued order without revisiting the dock', async ({ page }) => {
+  const { pending, orders } = await delayTake(page, false)
+  const early = await page.getByRole('region', { name: 'Loading dock' }).textContent()
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: 'Purchase Orders' }).click()
+  await expect(page).toHaveURL(/purchase-orders$/)
+  pending.release()
+  await expect.poll(() => orders, { timeout: 8000 }).toEqual([3])
+  expect(early).not.toContain('Covered.')
+})
+
+test('a refused take leaves the separate order queued and explains the refusal', async ({ page }) => {
+  const { pending, orders } = await delayTake(page, true)
+  pending.release()
+  await expect.poll(() => orders, { timeout: 8000 }).toEqual([3])
+  await expect(page.getByRole('region', { name: 'Loading dock' }).getByRole('alert')).toContainText(
+    /Label rolls/i,
+  )
+})
+
+test('a take and a limit edit on the same product use the confirmed count', async ({ page }) => {
+  const pending = gate(),
+    sent = gate()
+  const expected: number[] = []
+  await page.route('**/api/stockmovement', async (route) => {
+    const response = await route.fetch()
+    sent.release()
+    await pending.wait
+    await route.fulfill({ response })
+  })
+  await page.route('**/api/inventory/*', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    expected.push(route.request().postDataJSON().expectedQuantity)
+    const response = await route.fetch()
+    expect(response.ok()).toBe(true)
+    await route.fulfill({ response })
+  })
+  await openCopy(page)
+  await page.getByRole('button', { name: /^Copper wire,/ }).press('ArrowDown')
+  await sent.wait
+  await page.getByRole('slider', { name: 'Copper wire reorder line' }).press('ArrowDown')
+  pending.release()
+  await expect.poll(() => expected).toEqual([7])
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+})
+
+test('a burst edits one limit once and Undo keeps a keyboard target', async ({ page }) => {
+  const sent: number[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/api/inventory/'))
+      sent.push(request.postDataJSON().reorderLevel)
+  })
+  await openCopy(page)
+  const line = page.getByRole('slider', { name: 'Copper wire reorder line' })
+  await line.focus()
+  await line.evaluate(async (el) => {
+    for (let n = 0; n < 110; n++) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, repeat: n > 0 }))
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+  })
+  await expect(line).toHaveAttribute('aria-valuenow', '122')
+  const undo = page.getByRole('button', { name: 'Undo' })
+  await expect(undo).toBeVisible()
+  expect(sent).toEqual([122])
+  await undo.press('Enter')
+  await expect(line).toBeFocused()
+  await expect(line).toHaveAttribute('aria-valuenow', '12')
+})
+
+test('a held arrow and a second fast pull cannot receive the next order', async ({ page }) => {
+  const ids = new Set<string>()
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/api/purchaseorder/'))
+      ids.add(request.url().split('/purchaseorder/')[1].split('/')[0])
+  })
+  await openCopy(page)
+  const cargo = page.locator('[data-id="cargo"]')
+  await cargo.focus()
+  await page.keyboard.down('ArrowDown')
+  await page.keyboard.down('ArrowDown')
+  await page.keyboard.down('ArrowDown')
+  await page.keyboard.up('ArrowDown')
+  await cargo.press('ArrowDown')
+  await expect(page.getByRole('button', { name: /^Masks,/ })).toHaveAccessibleName(/30 on hand/)
+  await expect(page.getByRole('region', { name: 'Loading dock' }).getByRole('status')).toContainText('saved.')
+  expect(ids.size).toEqual(1)
+  await expect(cargo).toHaveAccessibleName(/500 Boxes/)
+})

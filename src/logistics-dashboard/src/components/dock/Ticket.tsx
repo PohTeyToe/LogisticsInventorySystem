@@ -8,6 +8,7 @@ import styles from './Ticket.module.css'
 function Mark({ product }: { product: string }) {
   const icon = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
+    if (!window.CanvasRenderingContext2D) return
     const ctx = icon.current?.getContext('2d')
     if (!ctx) return
     const pen = drawing(ctx)
@@ -43,6 +44,7 @@ export default function Ticket({
   }, [])
   if (!i) return null
   const loads = m.loads.filter((o) => o.lines.some((l) => l.i.sku === sku))
+  const sending = loads.some((o) => o.id < 0)
   const number = amount(i)
   const price = new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -62,12 +64,7 @@ export default function Ticket({
     const left = idx ? 6 + 300 * entries[idx - 1].pos : 6
     if (q === null) return null
     const lineBefore = idx === entries.length ? i.quantity : before
-    return (
-      <g key={idx}>
-        {lineBefore != null && <path d={`M${left} ${y(lineBefore)}H${x}V${y(q)}`} />}
-        <circle cx={x} cy={y(q)} r={4.2} />
-      </g>
-    )
+    return <g key={idx}>{lineBefore != null && <path d={`M${left} ${y(lineBefore)}H${x}V${y(q)}`} />}</g>
   })
   return (
     <dialog
@@ -105,7 +102,13 @@ export default function Ticket({
               aria-label={'Stock over two weeks. Dashed line at ' + i.reorderLevel}
             >
               <path className={styles.cut} d={`M2 ${y(i.reorderLevel)}H310`} />
-              {marks}
+              <g className={styles.trace}>
+                {marks}
+                {points.map(
+                  ({ pos, q }, idx) =>
+                    q !== null && <circle key={idx} cx={6 + 300 * pos} cy={y(q)} r={4.2} />,
+                )}
+              </g>
             </svg>
             <div className={styles.dates}>
               <span>{dayName(start)}</span>
@@ -136,7 +139,9 @@ export default function Ticket({
             )}
           </section>
           <section className={styles.order}>
-            <h3>{i.incoming} on order</h3>
+            <h3>
+              {i.incoming} {sending ? 'queued' : 'on order'}
+            </h3>
             <div>
               {loads.map(({ id, order, lines }) => (
                 <p key={id}>
@@ -161,7 +166,8 @@ export default function Ticket({
               </>
             ) : (
               <p>
-                {i.incoming ? 'Already covered.' : 'Enough in stock.'} {price.format(i.unitPrice)} each.
+                {sending ? 'Waiting for confirmation.' : i.incoming ? 'Already covered.' : 'Enough in stock.'}{' '}
+                {price.format(i.unitPrice)} each.
               </p>
             )}
           </section>

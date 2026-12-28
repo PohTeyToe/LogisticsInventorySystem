@@ -46,15 +46,14 @@ function Gate({ children }: { children: ReactNode }) {
   // Someone with an account would lose the sign-in, and has data of their own there.
   const mayStart = !SAMPLE && (asGuest || user?.guest === true);
 
-  const prepare = useCallback(async () => {
-    // A read behind the sign-in also finds out whether the stored one still works. A restarted API knows none of them,
-    // and the client then renews it or starts over. If it could do neither yet, the next try gives it another chance.
-    await client.get(arrivedSignedIn ? '/api/category' : '/api/health', { timeout: REQUEST_MS });
-    if (asGuest) await startGuest();
-  }, [arrivedSignedIn, asGuest, startGuest]);
-
   useEffect(() => {
     let cancelled = false;
+    const prepare = async () => {
+      // A read behind the sign-in gives the client a chance to renew it. A superseded
+      // check must not create another guest copy or replace the one we just opened.
+      await client.get(arrivedSignedIn ? '/api/category' : '/api/health', { timeout: REQUEST_MS });
+      if (asGuest && !cancelled) await startGuest();
+    };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const started = Date.now();
     const tryOnce = () => {
@@ -79,7 +78,7 @@ function Gate({ children }: { children: ReactNode }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [attempt, prepare, finish]);
+  }, [attempt, arrivedSignedIn, asGuest, startGuest, finish]);
 
   if (open) return <DockClock.Provider value={clock}>{children}</DockClock.Provider>;
   const preview = pathname === '/' && (asGuest || user?.guest);

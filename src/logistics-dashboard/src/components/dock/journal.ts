@@ -3,6 +3,7 @@ import type { User } from '../../contexts/authContextDef'
 import { SAMPLE } from '../../lib/demo'
 import type { Change, Stock, Order } from './stock'
 import { project } from './stock'
+import { product } from './names'
 
 /** The hand can finish before we have a guest, and before the answer to an earlier gesture.
  * Keep the number and the exact intent together until the API confirms it. */
@@ -17,6 +18,7 @@ export interface Job {
   undoing?: boolean
   seedOrder?: Order
   supplierId?: number
+  started?: boolean
 }
 interface Journal {
   pending: Job[]
@@ -65,6 +67,21 @@ export function beginCopy(user: User) {
 }
 
 export function queue(book: Journal, change: Change | Undo, seed?: Stock, undoing = false): Journal {
+  // A run of keys edits one limit. Never change a request that may already have reached the server.
+  const tail = book.pending.at(-1)
+  if (
+    !undoing &&
+    change.kind === 'line' &&
+    tail?.change.kind === 'line' &&
+    !tail.started &&
+    !tail.undoing &&
+    tail.change.sku === change.sku &&
+    tail.change.to === change.from
+  ) {
+    const pending = book.pending.slice(0, -1)
+    if (tail.change.from !== change.to) pending.push({ ...tail, change: { ...tail.change, to: change.to } })
+    return { ...book, pending }
+  }
   const job: Job = { number: newNumber(), change, tempId: book.next, undoing }
   if (change.kind === 'receive' && change.id > 0) job.seedOrder = seed?.orders.find((o) => o.id === change.id)
   return {
@@ -109,7 +126,59 @@ export function confirmed(book: Journal, job: Job, undo?: Undo, orderId?: number
     ...book,
     pending,
     undo: actions.filter((a) => a.kind !== 'cancel' || a.id !== orderId || job.change.kind === 'send'),
-    problem: undefined,
     retry: false,
+  }
+}
+
+/** Refusing a write invalidates later edits based on its result, never a separate instruction.
+ * A numbered purchase keeps the exact lines the visitor approved, even if another change fails. */
+export function refused(book: Journal, stock: Stock, reason: string): Journal {
+  const [first, ...later] = book.pending
+  const failed = resolve(first, stock)
+  const lostCounts = new Set<string>()
+  const lostLimits = new Set<string>()
+  const lostOrders = new Set<number>()
+  const lost: string[] = []
+  function drop(change: Job['change']) {
+    if (change.kind === 'stock') lostCounts.add(change.sku)
+    if (change.kind === 'line') lostLimits.add(change.sku)
+    if (change.kind === 'receive') {
+      const order = stock.orders.find((o) => o.id === change.id) ?? first.seedOrder
+      order?.items.forEach((line) => lostCounts.add(line.itemSku))
+    }
+  }
+  drop(failed)
+  if (failed.kind === 'send') lostOrders.add(first.tempId)
+  const pending = later.filter((job) => {
+    const change = job.change
+    if (
+      (change.kind === 'stock' && lostCounts.has(change.sku)) ||
+      (change.kind === 'line' && lostLimits.has(change.sku)) ||
+      (change.kind === 'receive' && lostOrders.has(change.id))
+    ) {
+      drop(change)
+      lost.push(change.kind === 'receive' ? 'receipt' : change.kind === 'stock' ? 'count' : 'limit')
+      return false
+    }
+    return true
+  })
+  const subject = 'sku' in failed ? stock.items.find((i) => i.sku === failed.sku) : undefined
+  const name = subject ? product(subject.sku, subject.name).name : ''
+  const action = first.undoing
+    ? 'Undo failed.'
+    : failed.kind === 'send'
+      ? 'Order not sent.'
+      : failed.kind === 'receive'
+        ? 'Delivery not received.'
+        : name + (failed.kind === 'line' ? ' limit not changed.' : ' stock not changed.')
+  const extra = lost.length
+    ? ' Also skipped ' + lost.length + ' dependent ' + (lost.length === 1 ? lost[0] : 'changes') + '.'
+    : ''
+  return {
+    ...book,
+    pending,
+    undo: first.undoing ? book.undo.slice(1) : book.undo,
+    retry: false,
+    problem: [book.problem, action + ' ' + reason + extra].filter(Boolean).join(' '),
   }
 }

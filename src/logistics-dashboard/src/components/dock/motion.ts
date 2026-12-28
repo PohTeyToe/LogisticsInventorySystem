@@ -127,8 +127,8 @@ export function motion(a: Layers) {
       angle,
     )
     const bar = loadY + 114 * s + (phone ? 29 : 34) * u
-    const side = (phone ? 60 : 102) * u
-    if (load && !dy && dip < 0.15 && !twice && !receipt && enter < 0.06) {
+    const side = (phone ? 53 : 102) * u
+    if (load && load.id > 0 && !dy && dip < 0.15 && !twice && !receipt && enter < 0.06) {
       tile('steer', String(cycle), side * 2.6, 54 * u, craneX - side * 1.3, bar - 22 * u, () => {
         at(side * 1.3, 22 * u, u)
         if (cycle)
@@ -159,7 +159,7 @@ export function motion(a: Layers) {
   // The masks share a single raster. The falling pile uses one layer regardless of the number of boxes.
   let sprite: HTMLCanvasElement | undefined
   function spill(l: Layout, t: number, n: number) {
-    if (t < 3.16) return
+    if (t < 2.1) return
     const { load: s, deck, craneX, loadY, W } = l
     const size = s * 0.43,
       top = loadY + 37 * s
@@ -176,7 +176,7 @@ export function motion(a: Layers) {
     const image = sprite
     tile(
       'pile',
-      String(t),
+      t < 3.16 ? 'ready' : String(t),
       W,
       deck - top + 10 * s,
       0,

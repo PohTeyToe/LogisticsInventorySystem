@@ -20,6 +20,7 @@ export interface Entry {
 export function past({ items, movements, today }: Stock) {
   const start = today - 14 * day
   const events: Entry[] = []
+  const bySku = new Map<string, Entry[]>()
   const undone = new Set(
     movements.flatMap((m) => {
       const rev = /^Undone: movement (\d+)$/.exec(m.reason ?? '')
@@ -70,10 +71,11 @@ export function past({ items, movements, today }: Stock) {
       e.before = q !== null && q < 0 ? null : q
     }
     events.push(...own)
+    bySku.set(i.sku, own)
   }
   events.sort((a, b) => a.at - b.at)
   const count = (sku: string, position: number, now: number) => {
-    const next = events.find((e) => e.sku === sku && e.pos > position)
+    const next = bySku.get(sku)?.find((e) => e.pos > position)
     return next ? next.before : now
   }
   return { start, events, count }

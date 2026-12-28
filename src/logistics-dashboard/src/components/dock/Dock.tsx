@@ -5,9 +5,32 @@ import Ticket from './Ticket'
 import styles from './Dock.module.css'
 
 export default function Dock(props: Omit<Feed, 'details'>) {
+  const [action, announce] = useState('')
   const [sku, pick] = useState('')
   const selected = sku && props.stock.items.some((i) => i.sku === sku)
-  const feed = { ...props, details: pick, inspecting: !!selected }
+  const change: Feed['change'] = (c) => {
+    const item = 'sku' in c ? goods.find((i) => i.sku === c.sku)?.name : ''
+    announce(
+      c.kind === 'send'
+        ? 'Order for ' + c.lines.length + ' products'
+        : c.kind === 'receive'
+          ? 'Receive order ' + c.id
+          : item + (c.kind === 'line' ? ' low at ' : ' count ') + c.to,
+    )
+    props.change(c)
+  }
+  const feed = {
+    ...props,
+    change,
+    undo: props.undo
+      ? () => {
+          announce('Undo')
+          props.undo?.()
+        }
+      : undefined,
+    details: pick,
+    inspecting: !!selected,
+  }
   const art = useRef<HTMLDivElement>(null),
     controls = useRef<HTMLDivElement>(null),
     caption = useRef<HTMLParagraphElement>(null)
@@ -30,7 +53,10 @@ export default function Dock(props: Omit<Feed, 'details'>) {
       <div className={styles.art} aria-hidden="true" ref={art} />
       <div className={styles.hidden}>
         <h1>Operations Dashboard</h1>
-        <p ref={caption} aria-live="polite" aria-atomic="true" />
+        <p ref={caption} data-caption="" />
+        <p role="status" aria-atomic="true">
+          {action && !props.problem ? action + (props.pending ? ' waiting to save.' : ' saved.') : ''}
+        </p>
         <p>
           <span>
             {missing.length || 'No'} stack{missing.length > 1 ? 's' : ''} of {goods.length}
@@ -59,7 +85,7 @@ export default function Dock(props: Omit<Feed, 'details'>) {
           )}
         </p>
       )}
-      {selected && <Ticket sku={sku} stock={props.stock} change={props.change} close={() => pick('')} />}
+      {selected && <Ticket sku={sku} stock={props.stock} change={change} close={() => pick('')} />}
     </section>
   )
 }

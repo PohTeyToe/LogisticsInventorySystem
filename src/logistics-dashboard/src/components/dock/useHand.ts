@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { SESSION } from '../../lib/demo'
 import { describeWriteError, isUnconfirmed } from '../../utils/writeError'
 import { invalidateStock } from '../../hooks/queries/stockWrites'
 import { refreshOrders } from '../../hooks/queries/usePurchaseOrderQueries'
-import { bookKey, confirmed, pendingStock, queue, readBook, storeBook } from './journal'
+import { bookKey, confirmed, pendingStock, queue, readBook, storeBook, refused, type Job } from './journal'
 import { Refusal, save } from './save'
 import type { Change, Stock } from './stock'
 
-/** One writer per copy, including when the user leaves the dock during a request. */
+/** There is one writer per copy, shared by the dock and the authenticated session. */
 function writer(key: string) {
   let book = readBook(key)
   const listeners = new Set<() => void>()
@@ -19,10 +19,11 @@ function writer(key: string) {
     storeBook(key, book)
     for (const notify of listeners) notify()
   }
-  const run = async (stock: Stock, client: QueryClient) => {
-    const job = book.pending[0]
-    if (!job || busy || book.retry) return
+  const run = async (job: Job, stock: Stock, client: QueryClient) => {
+    if (job !== book.pending[0] || busy || book.retry) return
     busy = true
+    job.started = true
+    storeBook(key, book)
     try {
       const check = () => {
         if (bookKey(JSON.parse(localStorage.getItem(SESSION.user) ?? 'null')) !== key)
@@ -40,15 +41,9 @@ function writer(key: string) {
               'This change was refused. Check the stock.',
               'No reply. Try the same request again.',
             )
-      update({
-        ...book,
-        problem,
-        retry,
-        pending: retry ? book.pending : [],
-        undo: !retry && job.undoing ? book.undo.slice(1) : book.undo,
-      })
       invalidateStock(client)
       refreshOrders(client)
+      update(retry ? { ...book, problem, retry } : refused(book, stock, problem))
     } finally {
       busy = false
     }
@@ -72,20 +67,22 @@ function writer(key: string) {
 }
 const writers = new Map<string, ReturnType<typeof writer>>()
 
-export function useHand(key: string, stock: Stock, client?: QueryClient) {
+export function useJournal(key: string) {
   const pen = useMemo(() => {
     if (!writers.has(key)) writers.set(key, writer(key))
     return writers.get(key)!
   }, [key])
   const book = useSyncExternalStore(pen.subscribe, pen.current)
-  useEffect(() => {
-    if (client && book.pending.length) void pen.run(stock, client)
-  }, [client, book, pen, stock])
+  return { pen, book }
+}
+
+export function useHand(key: string, stock: Stock, connected: boolean) {
+  const { pen, book } = useJournal(key)
   const projected = useMemo(() => pendingStock(stock, book), [stock, book])
   return {
     stock: projected,
-    change: (c: Change) => pen.change(c, client ? undefined : stock),
-    undo: (book.pending.length ? !client && !book.retry : book.undo.length > 0) ? pen.undo : undefined,
+    change: (c: Change) => pen.change(c, connected ? undefined : stock),
+    undo: (book.pending.length ? !connected && !book.retry : book.undo.length > 0) ? pen.undo : undefined,
     problem: book.problem,
     retry: book.retry ? pen.retry : undefined,
     pending: book.pending.length > 0,
