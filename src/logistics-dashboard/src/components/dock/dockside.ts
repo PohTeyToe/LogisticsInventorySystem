@@ -122,7 +122,9 @@ export function dockside(a: Layers) {
               : note.length <= 21
                 ? [note]
                 : [words.slice(0, cut).join(' '), words.slice(cut).join(' ')]
-          text.forEach((s, j) => label(s, 0, top + 94 + j * 23, 20, ink, 'left', 650, max))
+          // Leave the end of a dated caption clear of the raised loading bay.
+          const noteWidth = tag && tag !== 'What if' ? 186 : max
+          text.forEach((s, j) => label(s, 0, top + 94 + j * 23, 20, ink, 'left', 650, noteWidth))
         } else label(note, 0, 223 + gap * 0.39, 36, ink, 'left', 610, max)
         end()
         at(send.x - left + 5 * u, send.y, send.w / 238)
