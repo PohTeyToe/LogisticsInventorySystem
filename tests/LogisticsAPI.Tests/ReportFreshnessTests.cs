@@ -12,7 +12,7 @@ using Xunit;
 namespace LogisticsAPI.Tests
 {
     // Every request gets its own scope over one shared memory cache, as in the running app.
-    // Uses the InMemory provider because EF Core 8 cannot sum decimals on SQLite.
+    // SqliteReportTests covers the provider-specific decimal calculation.
     public sealed class ReportFreshnessTests : IDisposable
     {
         private const int TenantA = 101;

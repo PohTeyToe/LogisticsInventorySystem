@@ -35,7 +35,7 @@ namespace LogisticsAPI.Services
 
         public async Task<decimal> CalculateTotalInventoryValueAsync()
         {
-            // EF Core 8 cannot translate decimal Sum on SQLite. Stream only the two
+            // For SQLite, keep the existing calculation. Stream only the two
             // operands so we keep decimal precision without buffering the inventory.
             if (_context.Database.IsSqlite())
             {

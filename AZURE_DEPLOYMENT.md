@@ -17,7 +17,7 @@ The site this guide was written for is no longer running. The names below are th
 ## Prerequisites
 
 - Azure CLI installed and configured (`az login`)
-- .NET 8 SDK
+- .NET 10 SDK for the API, .NET 8 for the legacy UI
 - An Azure subscription
 
 ## Deploying from Scratch
@@ -92,22 +92,16 @@ az webapp deploy --resource-group logistics-inventory-rg \
 
 #### Option B: GitHub Actions
 
-1. Go to Azure Portal > App Service > Deployment Center
-2. Download the publish profile for each App Service
-3. Add as GitHub secrets: `AZURE_API_PUBLISH_PROFILE` and `AZURE_UI_PUBLISH_PROFILE`
-4. Push to `main` branch to trigger deployment
+The API workflow only deploys when started by hand on `main` with a publish profile for the target site.
 
-### 6. Run Database Migrations
+### 6. Database setup
 
-```bash
-dotnet ef database update \
-  --project src/LogisticsAPI/LogisticsAPI.csproj \
-  --connection "Server=tcp:logistics-sql-server.database.windows.net,1433;Database=LogisticsInventory;User ID=adminuser;Password=YourSecurePassword123!;Encrypt=True;"
-```
+The API creates the schema on an empty SQL Server database at startup. The checked-in migrations are for SQLite.
+EF Core 9 and later reject migrations when the provider's model differs from the snapshot.
 
 ## Redeployment (Quick Reference)
 
-The API does not start in Production without the setting `Jwt__Secret`. If the site was set up before that check, set it **once before** the next deployment, by hand or by a push to `main`. Everyone then signs in once more.
+The API does not start in Production without the setting `Jwt__Secret`. If the site was set up before that check, set it **once before** the next deployment, by hand. Everyone then signs in once more.
 
 ```bash
 az webapp config appsettings set \

@@ -26,6 +26,7 @@ All workflows use **concurrency groups** — pushing new commits to a PR branch 
 
 ### Path Filters
 Only runs when these paths change:
+- `Dockerfile`
 - `src/LogisticsAPI/**`
 - `tests/**`
 - `*.sln`
@@ -39,10 +40,15 @@ Only runs when these paths change:
 - Runs the xUnit tests with code coverage
 - Publishes API artifact
 
-#### 2. deploy (main branch only, started by hand)
+#### 2. sqlite-upgrade (pull requests only)
+Builds both API images. The base version creates an account and a category.
+The candidate signs in, reads and updates the category in the same file.
+The check compares schemas and verifies the saved change and database integrity after shutdown.
+
+#### 3. deploy (main branch only, started by hand)
 - Downloads build artifact
 - Deploys to Azure App Service via publish profile
-- Only runs on push/dispatch to main (not PRs)
+- Only runs on manual dispatch to main
 
 ### Troubleshooting
 
