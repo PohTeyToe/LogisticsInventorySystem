@@ -11,7 +11,7 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 
 ![The dashboard: every product is a stack of the goods themselves, and the yellow reaches up to the reorder level. One stack is being pulled down, and its pieces fall on a belt](docs/images/dashboard.webp)
 
-Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering. Pull any stack down, and the pieces come off onto the belt as a stock movement. Pull it up over the top, and that many are ordered. Receive the order, and a crane drops the pieces on the stack.
+Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering. Pull a stack down, and the pieces come off onto a belt that takes them away: that is a stock movement. Pull it up over the top, and that many are ordered. When the order arrives, a crane sets it down on the stack. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
 
 | | |
 |-|-|
@@ -26,7 +26,7 @@ Every product is a stack of the goods themselves, and all stacks share one scale
 | API (Swagger) | [logistics-inventory-api.onrender.com/swagger](https://logistics-inventory-api.onrender.com/swagger) |
 | Health Check | [logistics-inventory-api.onrender.com/api/health](https://logistics-inventory-api.onrender.com/api/health) |
 
-The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard fills its floor with the sample products while it waits, and after a few seconds offers to start in the browser instead. All data and accounts reset on every restart. The API runs on Render from the [`Dockerfile`](Dockerfile) in this folder, with SQLite inside the container, and deploys on each push to `main`. The dashboard runs on Vercel.
+The API sleeps when nobody uses it, so the first visit can take a minute. The dashboard shows the sample products while it waits, and after a few seconds offers to start in the browser instead. All data and accounts reset on every restart. The API runs on Render from the [`Dockerfile`](Dockerfile) in this folder, with SQLite inside the container, and deploys on each push to `main`. The dashboard runs on Vercel.
 
 A visitor without an account gets a guest sign-in for four hours, with a private copy of the sample data. Guests cannot read the audit history. Their sign-in opens only the copy it was made for. Each new account also gets its own organisation with the sample data, so nobody who registers sees or changes the data of another. `Demo__GuestAccess=true` turns this on. It is off by default.
 
@@ -94,7 +94,7 @@ graph TB
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
 | Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
-| Testing | xUnit (271 cases), Vitest + RTL (536 tests), Playwright E2E |
+| Testing | xUnit (271 cases), Vitest + RTL (513 tests), Playwright E2E |
 | CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
 | Tooling | Docker Compose, Makefile, Dependabot, CodeQL, Claude AI review |
 

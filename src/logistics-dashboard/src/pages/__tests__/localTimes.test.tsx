@@ -109,8 +109,8 @@ describe('In Toronto', () => {
 
   it('the Dashboard shows the local time of a movement', async () => {
     renderPage(<Dashboard />)
-    // The movement and the order of that evening, on one roll.
-    expect(await screen.findAllByText(/, 09:30\sPM$/)).toHaveLength(2)
+    // It says how long ago that was, and the moment itself on asking.
+    expect((await screen.findAllByTitle(/^12\/25\/2026, 9:30:00\sPM$/)).length).toBeGreaterThan(0)
   })
 
   it('the item shows the local day of its moments, and an expiry date as it was entered', async () => {

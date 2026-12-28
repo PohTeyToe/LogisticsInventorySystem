@@ -69,15 +69,11 @@ function Gate({ children }: { children: ReactNode }) {
     : <Waking key={attempt} mayStart={mayStart} />;
 }
 
-/** One product a second and a half, so that the floor is full after about as long as the server usually needs. */
-const PRODUCT_MS = 1_500;
 /** By now it is clear that the server was asleep, so there is something to do meanwhile. */
 const OFFER_MS = 5_000;
 const STOCK: SceneItem[] = firstStock.map((item) => ({ ...item, incoming: 0, warehouse: item.warehouseName, category: '' }));
-// Not in the order of the floor, so that it fills all over.
-const ARRIVALS = [...firstStock].sort((a, b) => ((a.id * 7) % 32) - ((b.id * 7) % 32) || a.id - b.id);
 
-/** The wait for the server: every new copy starts with the same stock, so it can already be brought in. */
+/** The wait for the server. Every new copy starts with the same stock, so the floor can already stand there, and opening the app moves nothing. */
 function Waking({ mayStart }: { mayStart: boolean }) {
   const [passed, setPassed] = useState(0);
   useEffect(() => {
@@ -86,26 +82,16 @@ function Waking({ mayStart }: { mayStart: boolean }) {
     return () => clearInterval(timer);
   }, []);
   const slow = passed >= SLOW_MS;
-  const seconds = Math.floor(passed / 1000);
-  const here = slow ? Math.min(ARRIVALS.length, 1 + Math.floor((passed - SLOW_MS) / PRODUCT_MS)) : 0;
-  const latest = ARRIVALS[here - 1];
-
   const stacked = useMediaQuery('(max-width: 1100px)');
   const narrow = useMediaQuery('(max-width: 719px)');
-  const arrived = useMemo(() => new Set(ARRIVALS.slice(0, here).map((item) => item.id)), [here]);
-  const groups = useMemo(() => arrange(STOCK, 'warehouse', narrow), [narrow]);
+  const groups = useMemo(() => arrange(STOCK, narrow ? 'lowest' : 'warehouse', narrow).map((group) => ({ ...group, plain: narrow })), [narrow]);
 
   return (
-    <Screen scene={<Scene items={STOCK} groups={groups} present={arrived} selectedId={latest?.id} narrow={narrow} belt headroom={narrow ? 350 : stacked ? 300 : 230} />}>
+    <Screen scene={<Scene items={STOCK} groups={groups} narrow={narrow} belt headroom={narrow ? 330 : stacked ? 300 : 230} />}>
       <div role="status">
         <h1 className={styles.title}>{slow ? 'Waking up the demo server' : 'Opening the dashboard'}</h1>
-        {slow && (
-          <p className={styles.text}>
-            It sleeps when nobody is using it. This usually takes under a minute, and the dashboard then opens by itself.
-          </p>
-        )}
+        {slow && <p className={styles.text}>This usually takes under a minute. The dashboard then opens by itself.</p>}
       </div>
-      {slow && <p className={styles.seconds}><b>{seconds} s</b> {here < ARRIVALS.length ? `${here} of ${ARRIVALS.length} products brought in` : 'Everything is in place. The server needs a little longer.'}</p>}
       {mayStart && passed >= OFFER_MS && <StartHere />}
     </Screen>
   );

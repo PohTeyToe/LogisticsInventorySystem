@@ -9,10 +9,10 @@ export default function Notes({ replacesCopy }: { replacesCopy: boolean }) {
     <aside className={styles.guestNote} aria-label="Sample data">
       <p>
         {SAMPLE
-          ? <span title="It stays in this browser.">Saved sample data.</span>
+          ? <span title="It stays in this browser.">Sample data.</span>
           : replacesCopy
             ? <><strong>Your earlier copy has ended.</strong> This is a new one.</>
-            : <span title="This is your own copy. Nobody else sees what you change.">Sample data, only yours.</span>}
+            : <span title="This is your own copy. Nobody else sees what you change.">Sample data.</span>}
       </p>
       {SAMPLE && !SAMPLE_BUILD && (awake
         ? <button type="button" onClick={goToLiveServer}><span className={styles.wide}>The live server is ready. Go there</span><span className={styles.short}>Go to the live server</span></button>

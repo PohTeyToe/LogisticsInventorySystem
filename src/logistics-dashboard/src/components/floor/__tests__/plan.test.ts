@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { arrange, standsOnFloor, TIGHTEST, type SceneItem } from '../plan'
-import { drawStack, isLow, levels, unitsPerPiece, wholePieces } from '../stack'
+import { SLOP, drawStack, isLow, levels, pulledBy, unitsPerPiece, wholePieces } from '../stack'
 
 const product = (id: number, quantity: number, more: Partial<SceneItem> = {}): SceneItem => ({
   id, sku: `SYN-${id}`, name: `Part ${id}`, quantity, reorderLevel: 10, incoming: 0, warehouse: `Hall ${id % 3}`, category: `Kind ${id % 4}`, ...more,
@@ -73,5 +73,14 @@ describe('the order on the floor', () => {
     for (const narrow of [true, false]) {
       expect(arrange(some, by, narrow).flatMap((g) => g.ids).sort()).toEqual([1, 2, 3, 4, 5])
     }
+  })
+})
+
+describe('What a hand has done', () => {
+  it('depends on where it is, and not on how it got there', () => {
+    for (const pixels of [0, 3, -SLOP, SLOP]) expect(pulledBy(pixels, 4500, 0.07)).toBe(0)
+    expect(pulledBy(SLOP + 70, 4500, 0.07)).toBeCloseTo(1000)
+    expect(pulledBy(-SLOP - 7, 4500, 0.07)).toBeCloseTo(-100)
+    expect(pulledBy(-5000, 12, 9)).toBe(-12)
   })
 })

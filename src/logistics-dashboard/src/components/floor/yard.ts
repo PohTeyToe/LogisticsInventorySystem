@@ -4,8 +4,10 @@ import { wantsStillness } from './stack';
 /** Where one drawn piece of a stack is: its middle, its size and its turn. */
 export interface Pose { x: number; y: number; width: number; height: number; turn: number }
 export interface PieceOf { stack: number; sku: string; index: number }
+/** What a crane brings: the drawing, and where its left upper corner has to be in the end. */
+export interface Load { stack: number; x: number; y: number; width: number; height: number; svg: string }
 
-type State = 'air' | 'rest' | 'back' | 'hung' | 'drop';
+type State = 'slid' | 'air' | 'rest' | 'ride' | 'back';
 interface Body extends PieceOf, Pose {
   element: HTMLElement;
   state: State;
@@ -14,39 +16,42 @@ interface Body extends PieceOf, Pose {
   spin: number;
   bounces: number;
   flat: number;
-  /** For a way that is known from the start: back to the stack. */
+  /** The way back to the stack. */
   from?: Pose;
   to?: Pose;
   since: number;
   lasts: number;
   onLand?: () => void;
 }
-interface Crane { element: HTMLElement; hung: Body[]; x: number; top: number; since: number; released: number; height: number }
+interface Crane { stack: number; element: HTMLElement; load: Element; y: number; high: number; since: number; onLand?: () => void }
 
 const GRAVITY = 2600;
 /** A heap that gets higher than this slides apart. */
-const HEAP = 46;
-const BELT_SPEED = 620;
-/** Boxes that nobody can take back lie there this long before the belt starts. */
-const LINGER_MS = 2_400;
-const LOWER_MS = 520;
-const APART_MS = 46;
-const HANG = 30;
+const HEAP = 40;
+const BELT_SPEED = 520;
+const HOME_SPEED = 1_400;
+/** The boxes lie still for a moment before the belt takes them. */
+const LINGER_MS = 700;
+const DOWN_MS = 1_000;
+const REST_MS = 260;
+const UP_MS = 700;
 const MOST_LOOSE = 60;
 const near = (angle: number, step: number) => Math.round(angle / step) * step;
 const ease = (t: number) => 1 - (1 - t) ** 3;
+const glide = (t: number) => t * t * (3 - 2 * t);
+const part = (t: number) => Math.min(1, Math.max(0, t));
 
 /**
- * The loose pieces in front of the stacks: they fall on the belt, lie there in a heap, and are carried off or hop back.
- * They live outside React, because each is there for a moment and no count depends on where it is.
+ * What is not on a stack: pieces that fall on the belt and ride out of sight, where they wait to be taken back, and what a
+ * crane brings. It lives outside React, because all of it is there for a moment and no count depends on where it is.
  */
 export function createYard(layer: HTMLElement) {
   const bodies = new Map<string, Body>();
   const cranes = new Set<Crane>();
   let ground = 0;
   let right = () => layer.clientWidth;
-  let seams: SVGPathElement | null = null;
-  let kept = false; // Someone may still take them back.
+  let belt: { seams: SVGPathElement | null; rollers: SVGGElement | null } = { seams: null, rollers: null };
+  let held = false; // A hand is on a stack, so the belt waits.
   let quietSince = 0;
   let speed = 0;
   let run = 0;
@@ -66,7 +71,7 @@ export function createYard(layer: HTMLElement) {
     element.style.cssText = `position:absolute;left:0;top:0;width:${pose.width}px;height:${pose.height}px;will-change:transform`;
     element.innerHTML = `<svg width="${pose.width}" height="${pose.height}" overflow="visible" style="display:block">${drawingOf(piece.sku)(pose.width, pose.height, piece.index)}</svg>`;
     layer.append(element);
-    const body: Body = { ...piece, ...pose, element, state, vx: 0, vy: 0, spin: 0, bounces: 0, flat: 0, since: performance.now(), lasts: 0 };
+    const body: Body = { stack: piece.stack, sku: piece.sku, index: piece.index, ...pose, element, state, vx: 0, vy: 0, spin: 0, bounces: 0, flat: 0, since: performance.now(), lasts: 0 };
     bodies.set(key(piece.stack, piece.index), body);
     paint(body);
     return body;
@@ -92,9 +97,9 @@ export function createYard(layer: HTMLElement) {
     const heap = heapAt(b);
     const floor = ground - heap;
     if (b.y + tall(b) < floor) return;
-    if (heap > HEAP && b.bounces < 4) { // It rolls off the others.
+    if (heap > HEAP && b.bounces < 5) { // It rolls off the others.
       b.y = floor - tall(b);
-      b.vx = (Math.sign(b.vx) || 1) * (130 + 40 * b.bounces);
+      b.vx = (Math.sign(b.vx) || 1) * (150 + 40 * b.bounces);
       b.vy = -210;
       b.spin = Math.sign(b.vx) * 5;
       b.flat = near(b.turn + b.spin * 0.2, Math.PI);
@@ -104,9 +109,9 @@ export function createYard(layer: HTMLElement) {
     const slope = (heapAt(b, b.x - b.width / 3, 0.4) - heapAt(b, b.x + b.width / 3, 0.4)) / b.width;
     if (b.bounces < 2 && b.vy > 160) {
       b.y = floor - tall(b);
-      b.vy *= -0.27;
-      b.vx *= 0.45;
-      b.flat = near(b.turn, Math.PI) + Math.max(-0.3, Math.min(0.3, slope)) + Math.sin(b.index * 7.3 + b.stack) * 0.05;
+      b.vy *= -0.22;
+      b.vx *= 0.4;
+      b.flat = near(b.turn, Math.PI) + Math.max(-0.3, Math.min(0.3, slope)) + Math.sin(b.index * 7.3 + b.stack) * 0.04;
       b.bounces++;
       return;
     }
@@ -116,8 +121,16 @@ export function createYard(layer: HTMLElement) {
     b.vx = 0;
   }
 
+  /** From where it is now to its place on the stack. */
+  function hop(b: Body, wait = 0) {
+    b.state = 'back';
+    b.from = { x: b.x, y: b.y, width: b.width, height: b.height, turn: b.turn };
+    b.to = { ...b.to!, turn: near(b.turn, Math.PI * 2) };
+    b.since = performance.now() + wait;
+    b.lasts = Math.min(460, 210 + Math.hypot(b.x - b.to.x, b.y - b.to.y) * 0.6);
+  }
   function travel(b: Body, now: number) {
-    const t = Math.min(1, Math.max(0, (now - b.since) / b.lasts));
+    const t = part((now - b.since) / b.lasts);
     const { from, to } = b as { from: Pose; to: Pose };
     const up = Math.max(26, (from.y - to.y) * 0.18);
     b.x = from.x + (to.x - from.x) * ease(t);
@@ -128,28 +141,18 @@ export function createYard(layer: HTMLElement) {
     b.onLand?.();
   }
 
+  /** Down with the whole load, a rest, and up without it. */
   function lower(crane: Crane, now: number) {
     const t = now - crane.since;
-    const down = Math.min(1, t / LOWER_MS);
-    const swing = Math.sin(t / 95) * 7 * Math.exp(-t / 260);
-    const all = crane.hung.length;
-    // One after another, from the lowest.
-    while (crane.released < all && t > LOWER_MS + crane.released * APART_MS) {
-      const b = crane.hung[crane.released++];
-      if (b.state !== 'hung') continue;
-      b.state = 'drop';
-      b.vy = 60;
+    const y = t < DOWN_MS ? crane.high + (crane.y - crane.high) * glide(part(t / DOWN_MS)) : crane.y - (crane.y + 80) * glide(part((t - DOWN_MS - REST_MS) / UP_MS));
+    crane.element.style.transform = `translate3d(0, ${y}px, 0)`;
+    if (t >= DOWN_MS && crane.onLand) {
+      const { onLand } = crane;
+      crane.onLand = undefined;
+      crane.load.remove(); // It is part of the stack now.
+      onLand();
     }
-    const gone = t - LOWER_MS - all * APART_MS - 120;
-    const y = (crane.top - HANG) * ease(down) - (1 - ease(down)) * (crane.height + 60) - (gone > 0 ? ((gone / 1000) ** 2) * 2400 : 0);
-    crane.element.style.transform = `translate3d(${crane.x + swing}px, ${y}px, 0)`;
-    for (const b of crane.hung) {
-      if (b.state !== 'hung') continue;
-      b.x = b.to!.x + swing;
-      b.y = b.to!.y - HANG - (crane.top - HANG - y);
-      paint(b);
-    }
-    if (gone > 0 && y < -80) { crane.element.remove(); cranes.delete(crane); }
+    if (t > DOWN_MS + REST_MS + UP_MS) { crane.element.remove(); cranes.delete(crane); }
   }
 
   function step(now: number) {
@@ -157,102 +160,117 @@ export function createYard(layer: HTMLElement) {
     last = now;
     let moving = cranes.size > 0;
     let lying = 0;
+    let coming = 0;
     for (const crane of cranes) lower(crane, now);
     for (const b of bodies.values()) {
+      if (b.state === 'slid') continue; // It is in a hand.
       if (b.state === 'air') fall(b, dt);
       else if (b.state === 'back') travel(b, now);
-      else if (b.state === 'drop') {
-        b.vy += GRAVITY * dt;
-        b.y += b.vy * dt;
-        b.x += (b.to!.x - b.x) * Math.min(1, dt * 30);
-        if (b.y >= b.to!.y) { drop(b); b.onLand?.(); }
-      } else if (b.state === 'rest') { lying++; if (speed) b.x += speed * dt; }
-      if (b.state === 'rest') { if (b.x - b.width > right()) drop(b); } else { moving = true; quietSince = now; }
+      else if (b.state === 'ride') {
+        coming++;
+        b.x += speed * dt;
+        if (b.x <= b.to!.x + b.width) hop(b);
+      } else { lying++; b.x += Math.max(speed, 0) * dt; }
+      if (b.state === 'rest') { if (b.x - b.width > right()) drop(b); } else { moving = true; if (b.state === 'air') quietSince = now; }
       if (b.element.isConnected) paint(b);
     }
-    const carries = lying > 0 && !kept && now - quietSince > LINGER_MS * (speed ? 0 : 1);
-    speed = carries ? Math.min(BELT_SPEED, speed + 1100 * dt) : Math.max(0, speed - 2600 * dt);
-    if (speed) { run += speed * dt; seams?.setAttribute('stroke-dashoffset', (-run).toFixed(1)); }
-    if (moving || speed || (lying && !kept)) frame = requestAnimationFrame(step);
-    else frame = 0;
+    const goal = coming ? -HOME_SPEED : lying && !held && now - quietSince > LINGER_MS ? BELT_SPEED : 0;
+    const change = (coming ? 9_000 : goal ? 900 : 3_400) * dt;
+    speed = Math.abs(goal - speed) <= change ? goal : speed + Math.sign(goal - speed) * change;
+    if (speed) {
+      run += speed * dt;
+      belt.seams?.setAttribute('stroke-dashoffset', (-run).toFixed(1));
+      belt.rollers?.setAttribute('transform', `rotate(${((run / 6.5) * 57.3).toFixed(0)} 20 18)`);
+    }
+    frame = moving || speed || (lying && !held) ? requestAnimationFrame(step) : 0;
   }
   function wake() {
     if (frame) return;
     last = performance.now();
-    quietSince = last;
     frame = requestAnimationFrame(step);
   }
 
   return {
-    place(at: number, end: () => number, belt: SVGPathElement | null) {
-      const moved = at - ground;
+    place(at: number, end: () => number, parts: typeof belt) {
+      const lowerBy = at - ground;
       ground = at;
       right = end;
-      seams = belt;
-      if (moved) for (const b of bodies.values()) if (b.state === 'rest') { b.y += moved; paint(b); }
+      belt = parts;
+      if (lowerBy) for (const b of bodies.values()) if (b.state === 'rest') { b.y += lowerBy; paint(b); }
     },
-    /** They stay as long as the change can be taken back. Then the belt runs. */
-    keep(on: boolean) {
-      if (kept === on) return;
-      kept = on;
-      if (!on && bodies.size) { wake(); quietSince = -Infinity; }
+    /** While a hand is on a stack, what has fallen stays in front of it. */
+    hold(on: boolean) {
+      held = on;
+      quietSince = performance.now();
+      if (!on && bodies.size) wake();
+    },
+    /** The top piece, as far as a hand has pushed it over the edge. It is the one that then falls. */
+    slide(piece: PieceOf, pose: Pose) {
+      const known = bodies.get(key(piece.stack, piece.index));
+      const b = known?.state === 'slid' ? known : make(piece, pose, 'slid');
+      Object.assign(b, { x: pose.x, y: pose.y, turn: pose.turn });
+      paint(b);
+    },
+    /** It is on the stack again. */
+    unslide(piece: PieceOf) {
+      const b = bodies.get(key(piece.stack, piece.index));
+      if (b?.state === 'slid') drop(b);
     },
     /** A piece comes off its stack. One that is on its way back turns round. */
     shed(piece: PieceOf, pose: Pose, vx: number, vy: number) {
       if (wantsStillness()) return;
       const known = bodies.get(key(piece.stack, piece.index));
-      const b = known?.state === 'back' ? known : make(piece, pose, 'air');
-      const mess = Math.sin(piece.index * 7.3 + piece.stack);
+      const b = known?.state === 'back' || known?.state === 'slid' ? known : make(piece, pose, 'air');
+      const spread = Math.abs(Math.sin(piece.index * 91.7 + piece.stack * 3.1) * 43.7) % 1;
       b.state = 'air';
       b.onLand = undefined;
       b.bounces = 0;
-      const spread = Math.abs(Math.sin(piece.index * 91.7 + piece.stack * 3.1) * 43.7) % 1;
-      b.vx = vx * (0.45 + 1.5 * spread);
+      b.vx = vx * (0.5 + 1.2 * spread);
       b.vy = vy;
-      b.spin = Math.sign(vx) * (4.2 + 2.6 * mess);
+      b.spin = Math.sign(vx) * 4;
+      quietSince = performance.now();
       wake();
     },
-    /** A piece goes back to its place on the stack: from the heap, or from the end of the belt when it had gone. */
-    recall(piece: PieceOf, to: Pose, wait: number, onLand: () => void) {
-      if (wantsStillness()) { onLand(); return; }
-      const known = bodies.get(key(piece.stack, piece.index));
-      const b = known ?? make(piece, { ...to, x: right() + 30, y: ground - to.height / 2 }, 'back');
-      b.state = 'back';
-      b.from = { x: b.x, y: b.y, width: b.width, height: b.height, turn: b.turn };
-      b.to = { ...to, turn: near(b.turn, Math.PI * 2) };
-      b.since = performance.now() + wait;
-      b.lasts = Math.min(460, 210 + Math.hypot(b.x - to.x, b.y - to.y) * 0.6);
+    /** The hand has turned round: a piece that has just fallen goes back to its place. */
+    recall(piece: PieceOf, to: Pose, onLand: () => void) {
+      const b = bodies.get(key(piece.stack, piece.index));
+      if (!b || wantsStillness()) { if (b) drop(b); onLand(); return; }
+      b.to = to;
       b.onLand = onLand;
+      hop(b);
       wake();
     },
-    /** A crane brings pieces, the lowest first in the list, and lets them go over the stack. */
-    deliver(pieces: (PieceOf & { to: Pose })[], onLand: () => void) {
-      if (wantsStillness() || !pieces.length) { pieces.forEach(onLand); return; }
-      const { x, width } = pieces[0].to;
-      const top = pieces.at(-1)!.to;
-      const element = document.createElement('div');
-      element.style.cssText = 'position:absolute;left:0;top:0;will-change:transform';
-      const w = width + 14;
-      element.innerHTML = `<svg width="1" height="1" overflow="visible" style="display:block;color:var(--ink)"><g transform="translate(${-w / 2} -26)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">`
-        + `<path d="M${w / 2} -1600V-6" stroke-width="2.4"/><path d="M${w / 2 - 7} -16h14v12h-14z" fill="var(--g-steel)"/><path d="M${w / 2} -4L4 14M${w / 2} -4L${w - 4} 14" fill="none"/>`
-        + `<path d="M0 14H${w}V22H0Z" fill="var(--g-orange)"/><path d="M2 22v9l4 -3v-6zM${w - 2} 22v9l-4 -3v-6z" fill="var(--g-black)"/></g></svg>`;
-      layer.append(element);
-      const height = pieces.at(0)!.to.y - top.y + top.height;
-      const crane: Crane = { element, hung: [], x, top: top.y - top.height / 2, since: performance.now(), released: 0, height };
-      crane.hung = pieces.map((piece) => {
-        const b = make(piece, { ...piece.to, y: -2000 }, 'hung');
+    /** Undo: the pieces come back, on the belt when they had gone. */
+    bringBack(pieces: (PieceOf & { to: Pose })[], onLand: () => void) {
+      let gone = 0;
+      let here = 0;
+      for (const piece of pieces) {
+        const known = bodies.get(key(piece.stack, piece.index));
+        const b = known ?? make(piece, { ...piece.to, x: right() + piece.to.width * (0.6 + 1.05 * gone++), y: ground - piece.to.height / 2 }, 'ride');
         b.to = piece.to;
         b.onLand = onLand;
-        return b;
-      });
+        if (known) hop(b, here++ * 45);
+      }
+      wake();
+    },
+    /** New goods, all at once. */
+    deliver({ stack, x, y, width, height, svg }: Load, onLand: () => void) {
+      const w = width + 12;
+      const element = document.createElement('div');
+      element.style.cssText = `position:absolute;left:${x}px;top:0;will-change:transform`;
+      element.innerHTML = `<svg width="${width}" height="${height}" overflow="visible" style="display:block"><g data-load>${svg}</g>`
+        + `<g transform="translate(${width / 2} -6)" stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round"><path d="M0 -2400V-28" stroke-width="2.4"/><path d="M-7 -30h14v11h-14z" fill="var(--g-steel)"/><path d="M0 -19L${4 - w / 2} -6M0 -19L${w / 2 - 4} -6" fill="none"/>`
+        + `<path d="M${-w / 2} -7H${w / 2}V1H${-w / 2}Z" fill="var(--g-orange)"/><path d="M${2 - w / 2} 1v9l4 -3v-6zM${w / 2 - 2} 1v9l-4 -3v-6z" fill="var(--g-black)"/></g></svg>`;
+      const crane: Crane = { stack, element, load: element.querySelector('[data-load]')!, y, high: -height - 60, since: performance.now(), onLand };
+      element.style.transform = `translate3d(0, ${crane.high}px, 0)`;
+      layer.append(element);
       cranes.add(crane);
       wake();
     },
-    /** Whether some of its pieces still lie in front of it. */
-    holds: (stack: number) => [...bodies.values()].some((b) => b.stack === stack && (b.state === 'rest' || b.state === 'air')),
     /** Someone takes hold of a stack: what was still on its way there is there now. */
     settle(stack: number) {
       for (const b of [...bodies.values()]) if (b.stack === stack && b.state !== 'air' && b.state !== 'rest') drop(b);
+      for (const crane of [...cranes]) if (crane.stack === stack) { crane.element.remove(); cranes.delete(crane); }
     },
     end() {
       cancelAnimationFrame(frame);

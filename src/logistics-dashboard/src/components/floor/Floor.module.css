@@ -22,9 +22,7 @@
 }
 .head p { margin-top: 14px; font-size: 16px; line-height: 1.4; }
 .head .spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-/* What to do with a stack, and then what was done and the way back. */
-.say { display: flex; align-items: center; min-height: 36px; margin-top: 8px; font-size: 16px; line-height: 1.3; }
-.head .say p { margin: 0; font-size: inherit; line-height: inherit; }
+.head .hint { margin-top: 16px; max-width: 22em; }
 .head b { font-weight: 720; }
 .head a, .retry { color: inherit; font: inherit; font-weight: 650; text-decoration: underline; background: none; border: 0; cursor: pointer; }
 
@@ -39,7 +37,8 @@
 .search svg { position: absolute; left: 9px; top: 9px; }
 .search input { width: 100%; height: 100%; padding: 0 8px 0 32px; border: 0; background: none; color: inherit; font: 500 15px var(--font-ui); }
 
-.label { position: absolute; right: 28px; top: 22px; z-index: 3; }
+/* Beside the lane of the chosen stack, where the crane comes down. */
+.card { position: absolute; right: 28px; top: 24px; z-index: 3; transform: translateX(var(--aside, 0px)); }
 
 @media (max-width: 1390px) {
   .head p { font-size: 15px; margin-top: 10px; }
@@ -48,20 +47,18 @@
 
 /* One under the other: the words, the floor, and the label within reach of the thumb. */
 @media (max-width: 1100px) {
-  .floor { height: auto; min-height: 0; max-height: none; overflow: visible; background: var(--concrete); }
-  .head { display: contents; }
-  .head > * { margin-inline: 18px; }
-  .head h2 { padding-top: 14px; }
+  .floor { --card: 118px; height: auto; min-height: 0; max-height: none; overflow: visible; background: var(--concrete); }
+  .head { position: static; max-width: none; padding: 14px 18px 8px; }
   .head h2 { font-size: clamp(33px, 9.6vw, 52px); }
   .head p { margin-top: 8px; font-size: 15px; line-height: 1.35; }
   .sort { margin-top: 4px; }
   .sort button { min-height: 38px; }
-  /* Follows the page down while the stacks are in sight. */
-  .say { position: sticky; top: 0; z-index: 9; min-height: 48px; margin: 0; padding-inline: 18px; background: var(--concrete); font-size: 15.5px; }
-  .scene { position: relative; inset: auto; height: clamp(330px, calc(100svh - var(--strip-height) - var(--header-height) - 176px), 620px); }
+  .scene { position: relative; inset: auto; height: clamp(300px, calc(100svh - var(--strip-height) - var(--header-height) - 128px - var(--card)), 660px); }
   .search { flex: 1 1 100%; }
   .filters select { flex: 1 1 40%; min-width: 0; max-width: none; height: 42px; font-size: 16px; }
-  .label { position: relative; right: auto; top: auto; padding-bottom: 24px; background: var(--reorder); }
+  /* Always as high as a card, so that choosing a stack moves nothing. */
+  .card { position: relative; right: auto; top: auto; min-height: var(--card); background: var(--bg-deep); transform: none; }
+  .card > .hint { display: grid; align-items: center; min-height: var(--card); padding: 0 18px; border-top: 2px solid var(--ink); font-size: 19px; line-height: 1.3; font-weight: 620; text-wrap: balance; }
 }
 @media (min-width: 720px) and (max-width: 1100px) { .scene { max-height: 680px; } .head h2 { max-width: none; } }
 @media (max-width: 719px) { .sort { flex-wrap: nowrap; justify-content: space-between; gap: 8px; white-space: nowrap; } }

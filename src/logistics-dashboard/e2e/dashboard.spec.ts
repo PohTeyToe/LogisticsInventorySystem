@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 test.describe('Dashboard Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -6,12 +6,14 @@ test.describe('Dashboard Page', () => {
     await expect(page.getByRole('button', { name: /in stock, reorder at/ }).first()).toBeAttached({ timeout: 15_000 });
   });
 
-  test('shows the floor and the figures below it', async ({ page }) => {
+  test('starts still, with one stack that shows where to begin', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
     await expect(page.locator('[data-stack]')).toHaveCount(32);
-    for (const title of ['Total Items', 'Recent Stock Movements', 'Purchase Order Pipeline', 'Inventory Value by Category', 'What Is Where']) {
-      await expect(page.locator('main').getByText(title).first()).toBeVisible();
-    }
+    await expect(page.getByRole('slider')).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Chosen product' })).toHaveCount(0);
+    await expect(page.locator('main').getByText('Recent Stock Movements')).toBeVisible();
+    const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+    expect(await running()).toBe(0);
   });
 
   test('the reorder label stays inside the yellow on short screens', async ({ page }) => {
@@ -19,129 +21,130 @@ test.describe('Dashboard Page', () => {
     for (const [width, height] of [[1200, 720], [1366, 650], [1280, 600], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await expect.poll(async () => {
-        const label = (await floor.getByText('Reorder level', { exact: true }).boundingBox())!;
+        const label = (await page.getByText('Reorder level', { exact: true }).boundingBox())!;
         const ground = (await floor.locator('[class*="ground"]').boundingBox())!;
         return ground.y - (label.y + label.height);
       }, { message: `${width} x ${height}` }).toBeGreaterThanOrEqual(0);
     }
   });
 
-  test('takes stock into the yellow, orders it and receives it', async ({ page }) => {
-    const label = page.getByRole('region', { name: 'Chosen product' });
-    await page.getByRole('button', { name: /^Shipping Label Roll/ }).focus();
-    await page.keyboard.press('Enter');
-    await label.getByRole('button', { name: /to the yellow/ }).click();
-    const stack = page.getByRole('button', { name: /^Shipping Label Roll/ });
-    await expect(stack).toHaveAccessibleName(/8 in stock, reorder at 8, needs reordering/);
+  /** Pulls with the mouse, by this many pixels. */
+  async function pull(page: Page, name: RegExp, pixels: number) {
+    const box = (await page.getByRole('button', { name }).boundingBox())!;
+    await page.mouse.move(box.x + 18, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 18, box.y + 40 + pixels, { steps: 10 });
+    await page.mouse.up();
+  }
 
-    await label.getByRole('button', { name: 'Order 8' }).click();
-    await expect(stack).toHaveAccessibleName(/8 on order/);
-    await label.getByRole('button', { name: 'Approve the order' }).click();
-    await label.getByRole('button', { name: 'Mark as shipped' }).click();
-    await label.getByRole('button', { name: 'Receive the delivery' }).click();
+  test('goes from a pull into the yellow to the delivery, one step at a time', async ({ page }) => {
+    const stack = page.getByRole('button', { name: /^Shipping Label Roll/ });
+    const card = page.getByRole('region', { name: 'Chosen product' });
+    await pull(page, /^Shipping Label Roll/, 70);
+    await expect(card.getByText(/^Took \d+\./)).toBeVisible();
+    await expect(stack).toHaveAccessibleName(/needs reordering/);
+    await card.getByRole('button', { name: /^Order \d+ more$/ }).click();
+    await expect(stack).toHaveAccessibleName(/on order/);
+    for (const step of ['Approve the order', 'Mark as shipped', 'Receive the delivery']) await card.getByRole('button', { name: step }).click();
+    await expect(card.getByText(/^\d+ delivered\.$/)).toBeVisible();
     await expect(stack).toHaveAccessibleName(/16 in stock, reorder at 8$/);
   });
 
-  test('pulls a stack down by its handle', async ({ page }) => {
-    await page.getByRole('button', { name: /^First Aid Kit/ }).focus();
-    await page.keyboard.press('Enter');
-    const handle = page.getByRole('slider', { name: /First Aid Kit/ });
-    await page.waitForTimeout(1500); // The stacks land first.
-    const box = (await handle.boundingBox())!;
-    await page.mouse.move(box.x + 26, box.y + 16);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 26, box.y + 90, { steps: 8 });
-    await page.mouse.up();
-    await expect.poll(async () => Number(await handle.getAttribute('aria-valuenow'))).toBeLessThan(7);
+  test('pulls a stack up to order, and cancels the order', async ({ page }) => {
+    const stack = page.getByRole('button', { name: /^Fiberglass Cloth/ });
+    await expect(stack).not.toHaveAccessibleName(/on order/);
+    await pull(page, /^Fiberglass Cloth/, -120);
+    await expect(page.getByText(/^Ordered \d+\./)).toBeVisible();
+    await expect(stack).toHaveAccessibleName(/on order/);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(stack).not.toHaveAccessibleName(/on order/);
+    await page.goto('/purchase-orders?status=Cancelled');
+    await expect(page.getByText(/Fiberglass Cloth/).first()).toBeVisible();
   });
 
-  test('goes from taking units to the delivery with the keys alone', async ({ page }) => {
+  test('works with the keys alone, and saves nothing without Enter', async ({ page }) => {
     const focused = page.locator(':focus');
-    const label = page.getByRole('region', { name: 'Chosen product' });
-    await page.getByRole('button', { name: /^Fire Extinguisher/ }).focus();
+    const stack = page.getByRole('button', { name: /^Fire Extinguisher/ });
+    await stack.focus();
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(stack).toHaveAccessibleName(/14 in stock/);
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(1_200);
+    await expect(stack).toHaveAccessibleName(/14 in stock/);
     await page.keyboard.press('Enter');
-    const before = Number(await page.getByRole('slider', { name: /Fire Extinguisher/ }).getAttribute('aria-valuenow'));
-    await label.getByRole('button', { name: /to the yellow/ }).focus();
+    await expect(stack).toHaveAccessibleName(/5 in stock/);
+    const order = page.getByRole('button', { name: /^Order \d+ more$/ });
+    await order.focus();
     await page.keyboard.press('Enter');
-    for (const step of [/^Order \d+$/, 'Approve the order', 'Mark as shipped', 'Receive the delivery']) {
+    for (const step of ['Approve the order', 'Mark as shipped', 'Receive the delivery']) {
       await expect(focused).toHaveText(step);
-      await expect(focused).not.toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Enter');
     }
-    await expect(focused).toContainText('delivered');
-    await expect(focused).toHaveText(/^Fire Extinguisher/, { timeout: 10_000 }); // The slip goes, and another Enter does nothing.
-    expect(Number(await page.getByRole('slider', { name: /Fire Extinguisher/ }).getAttribute('aria-valuenow'))).toBe(12);
-    expect(before).toBeGreaterThan(6);
+    await expect(focused).toHaveText(/^Fire Extinguisher/); // Another Enter does nothing here.
+    await expect(stack).toHaveAccessibleName(/12 in stock/);
   });
-});
-
-test('Enter that stays down orders, and does not run the order through', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /^7-inch LCD/ }).focus({ timeout: 15_000 });
-  await page.keyboard.press('Enter');
-  const label = page.getByRole('region', { name: 'Chosen product' });
-  await page.route('**/api/purchaseorder**', async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.continue(); });
-  await label.getByRole('button', { name: /to the yellow/ }).click();
-  await expect(page.locator(':focus')).toHaveText(/^Order \d+$/);
-  await expect(page.locator(':focus')).not.toHaveAttribute('aria-disabled', 'true');
-  const hold = async (key: string, ms: number) => {
-    for (const end = Date.now() + ms; Date.now() < end;) { await page.keyboard.down(key); await page.waitForTimeout(33); }
-    await page.keyboard.up(key);
-  };
-  await hold('Enter', 1_500);
-  await expect(page.locator(':focus')).toHaveText('Approve the order');
-  await hold('Space', 1_500);
-  await expect(page.locator(':focus')).toHaveText('Mark as shipped');
-  await page.waitForTimeout(700);
-  await expect(label.getByText('Approved')).toHaveAttribute('aria-current', 'step');
 });
 
 test.describe('The floor under a finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('a swipe moves the floor or the page, and a pull takes hold of any stack at the first touch', async ({ page }) => {
+  // In the yellow, so it stands on the first screen.
+  const NAME = /^Copper Wire Spool/;
+  const saves: string[] = [];
+
+  test.beforeEach(async ({ page }) => {
+    saves.length = 0;
+    page.on('request', (request) => { if (request.method() !== 'GET' && request.url().includes('/api/')) saves.push(`${request.method()} ${new URL(request.url()).pathname}`); });
     await page.goto('/');
-    const stack = page.getByRole('button', { name: /^Copper Wire Spool/ }); // In the yellow, so it stands on the first screen.
-    await expect(stack).toBeAttached({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: NAME })).toBeAttached({ timeout: 15_000 });
     await page.waitForTimeout(1500); // The stacks land first.
-    const units = async () => Number(/: ([\d,]+) in stock/.exec((await stack.getAttribute('aria-label'))!)![1]);
-    const before = await units();
-    const touch = await page.context().newCDPSession(page);
-    const move = async (x: number, y: number, ms: number) => {
-      const box = (await stack.boundingBox())!;
-      const at = (part: number) => [{ x: box.x + 28 + x * part, y: box.y + 30 + y * part }];
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
-      for (let i = 1; i <= 8; i++) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 8) }); await page.waitForTimeout(ms / 8); }
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await page.waitForTimeout(900);
-    };
-
-    await move(0, 60, 700);
-    await expect.poll(units).toBeLessThan(before);
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect.poll(units).toBe(before);
-
-    await move(-120, 8, 200);
-    expect(await page.locator('[class*="scroller"]').evaluate((floor) => floor.scrollLeft)).toBeGreaterThan(40);
-    expect(await units()).toBe(before);
   });
-});
 
-test('pulls a stack up to order, and cancels the order', async ({ page }) => {
-  await page.goto('/');
-  const stack = page.getByRole('button', { name: /^Fiberglass Cloth/ });
-  await expect(stack).toBeAttached({ timeout: 15_000 });
-  await page.waitForTimeout(1500);
-  await expect(stack).not.toHaveAccessibleName(/on order/);
-  const box = (await stack.boundingBox())!;
-  await page.mouse.move(box.x + 18, box.y + 60);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 18, box.y - 60, { steps: 8 });
-  await page.mouse.up();
-  await expect(page.getByText(/^Ordered \d+ Fiberglass Cloth/)).toBeVisible();
-  await expect(stack).toHaveAccessibleName(/on order/);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(stack).not.toHaveAccessibleName(/on order/);
-  await page.goto('/purchase-orders?status=Cancelled');
-  await expect(page.getByText(/Fiberglass Cloth/).first()).toBeVisible();
+  /** A real finger: the browser decides what it scrolls. */
+  async function finger(page: Page, from: { x: number; y: number }, x: number, y: number, { ms = 300, rest = 0 } = {}) {
+    const touch = await page.context().newCDPSession(page);
+    const at = (part: number) => [{ x: from.x + x * part, y: from.y + y * part }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    await page.waitForTimeout(rest);
+    for (let i = 1; i <= 12; i++) { await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 12) }); await page.waitForTimeout(ms / 12); }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(700);
+  }
+  const onStack = async (page: Page) => { const box = (await page.getByRole('button', { name: NAME }).boundingBox())!; return { x: box.x + 28, y: box.y + 30 }; };
+  const scrolled = (page: Page) => page.evaluate(() => ({ page: window.scrollY, floor: document.querySelector('[class*="scroller"]')!.scrollLeft }));
+
+  for (const [how, options] of [['at once', { ms: 180 }], ['slowly', { ms: 800 }], ['after a rest', { ms: 300, rest: 600 }]] as const) {
+    test(`a thumb on a stack that scrolls ${how} scrolls the page and saves nothing`, async ({ page }) => {
+      await finger(page, await onStack(page), 0, -200, options);
+      const { page: down } = await scrolled(page);
+      expect(down).toBeGreaterThan(100);
+      await finger(page, { x: 200, y: 300 }, 0, 160, options);
+      expect((await scrolled(page)).page).toBeLessThan(down);
+      expect(saves).toEqual([]);
+    });
+  }
+
+  test('a thumb that goes sideways moves the floor and saves nothing', async ({ page }) => {
+    await finger(page, await onStack(page), -140, 8);
+    expect((await scrolled(page)).floor).toBeGreaterThan(80);
+    expect(saves).toEqual([]);
+  });
+
+  test('a tap chooses a stack, and its grip pulls it', async ({ page }) => {
+    const at = await onStack(page);
+    await page.touchscreen.tap(at.x, at.y);
+    const grip = page.getByRole('slider', { name: /Copper Wire Spool/ });
+    await expect(grip).toBeVisible();
+    const box = (await grip.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    const before = Number(await grip.getAttribute('aria-valuenow'));
+    await finger(page, { x: box.x + 28, y: box.y + 24 }, 2, 60, { ms: 500 });
+    await expect(page.getByText(/^Took \d+\./)).toBeVisible();
+    expect(Number(await grip.getAttribute('aria-valuenow'))).toBeLessThan(before);
+    expect((await scrolled(page)).page).toBe(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => Number(await grip.getAttribute('aria-valuenow'))).toBe(before);
+    expect(saves).toHaveLength(2);
+  });
 });

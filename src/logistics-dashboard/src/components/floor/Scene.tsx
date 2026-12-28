@@ -1,35 +1,30 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { ChevronRight, ChevronsLeft } from 'lucide-react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { FloorGroup, SceneItem } from './plan';
 import RackBlock from './RackBlock';
-import Stack, { type Acts } from './Stack';
+import Stack, { type Acts, type Hands } from './Stack';
 import { levels, wantsStillness } from './stack';
-import { useEdge } from './useEdge';
 import { createYard, type Yard } from './yard';
 import styles from './Scene.module.css';
 
 interface SceneProps {
   items: SceneItem[];
   /** The groups from left to right. */
-  groups: (FloorGroup & { note?: ReactNode; warning?: string; title?: string; /** The yellow already says it. */ plain?: boolean })[];
-  /** Which of them are here already. All of them when it is left out. */
-  present?: Set<number>;
+  groups: (FloorGroup & { /** The yellow already says it. */ plain?: boolean })[];
   selectedId?: number;
   /** Nobody has chosen that one. It only shows where to begin. */
   cue?: boolean;
   /** Also draws the belt where nothing can be pulled yet. */
   belt?: boolean;
-  /** What was taken off can still be taken back, so it stays on the belt. */
-  keeps?: boolean;
-  /** Units that a delivery has just put on a stack. */
-  arrived?: { id: number; units: number };
   onSelect?: (id: number) => void;
-  /** The stack is being pulled, so far by this many units. */
-  onPull?: (id: number, by: number) => void;
-  /** Let go after this many units. None when it was given up. */
+  /** A hand takes a stack, or lets go of it. */
+  onHold?: (id: number, held: boolean) => void;
+  /** Let go after this many units. With this, the stacks can be pulled. */
   onRelease?: (id: number, by: number) => void;
-  /** Tells how many units a stack shows while its pieces come and go one by one. */
-  onCount?: (id: number, quantity: number) => void;
+  /** The units that a stack shows at this moment. Nothing when it is not on the floor any more. */
+  onCount?: (id: number, quantity: number | undefined) => void;
+  /** Whether what comes to this stack now was only just taken off. */
+  comesBack?: (id: number) => boolean;
   /** The whole stack is picked up to be carried away, instead of pulled up and down. */
   onLift?: (id: number, e: PointerEvent) => void;
   /** Products that are not drawn, because they are far from the yellow. */
@@ -38,6 +33,8 @@ interface SceneProps {
   headroom?: number;
   title?: { share: number; height: number };
   label?: { width: number; height: number };
+  /** The card about the chosen stack. It stands beside the lane of that stack, never in it. */
+  card?: RefObject<HTMLElement | null>;
   /** A phone: wide stacks with upright names, in a row that is swiped. */
   narrow?: boolean;
 }
@@ -46,29 +43,31 @@ const GAP = 24;
 const COUNT = 26;
 const REST = 148;
 
-type Sizes = { caption: number; belt: number; map: number; pad: number; tail: number; least: number };
+type Sizes = { caption: number; belt: number; pad: number; tail: number; least: number };
 /** `least` is the width at which a count can still be read. A floor that is too small for it is moved sideways, with a map. */
-const WIDE: Sizes = { caption: 26, belt: 96, map: 44, pad: 28, tail: 116, least: 31 };
-const MIDDLE: Sizes = { caption: 28, belt: 92, map: 44, pad: 20, tail: 104, least: 42 };
-const NARROW: Sizes = { caption: 24, belt: 74, map: 44, pad: 14, tail: 70, least: 58 };
+const WIDE: Sizes = { caption: 26, belt: 92, pad: 28, tail: 116, least: 27 };
+const MIDDLE: Sizes = { caption: 28, belt: 92, pad: 20, tail: 104, least: 42 };
+const NARROW: Sizes = { caption: 24, belt: 66, pad: 14, tail: 70, least: 58 };
 /** From the belt down to the end of its lane. */
 const BELT = 38;
 
 /** How much wider the name of a group is than its stacks and the gap after them. Nothing follows the last one. */
 function shortage(groups: SceneProps['groups'], width: number) {
-  const letters = (group: SceneProps['groups'][number]) => (group.name.length + (typeof group.note === 'string' ? group.note.length + 1 : 0)) * 6.7;
+  const letters = (group: SceneProps['groups'][number]) => group.name.length * 6.9;
   return groups.map((group, i) => (i === groups.length - 1 || group.plain || !group.ids.length ? 0 : Math.max(0, letters(group) + 8 - group.ids.length * width - GAP)));
 }
 
 /** The belt in front of the stacks. What is taken off them lands on it. */
-function Belt({ top, width, seams }: { top: number; width: number; seams: RefObject<SVGPathElement | null> }) {
+function Belt({ top, width, seams, rollers }: { top: number; width: number; seams: RefObject<SVGPathElement | null>; rollers: RefObject<SVGGElement | null> }) {
   return (
     <svg className={styles.belt} style={{ top }} width={width} height={34} aria-hidden="true">
       <defs>
         <pattern id="rollers" width="40" height="34" patternUnits="userSpaceOnUse">
           <path d="M0 12H40V24H0Z" className={styles.frameRail} />
-          <circle cx="20" cy="18" r="6.5" className={styles.roller} />
-          <circle cx="20" cy="18" r="1.6" className={styles.hub} />
+          <g ref={rollers}>
+            <circle cx="20" cy="18" r="6.5" className={styles.roller} />
+            <path d="M20 12.5V23.5M14.5 18H25.5" className={styles.spokes} />
+          </g>
         </pattern>
       </defs>
       <path d={`M0 0H${width}V34H0Z`} fill="url(#rollers)" />
@@ -79,34 +78,19 @@ function Belt({ top, width, seams }: { top: number; width: number; seams: RefObj
   );
 }
 
-/** Where the window stands on a floor that is wider than it, with every stack in small. */
-function FloorMap({ items, places, full, view, scroller }: {
-  items: SceneItem[]; places: Map<number, number>; full: number; view: { left: number; width: number }; scroller: RefObject<HTMLDivElement | null>;
-}) {
-  const go = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.type === 'pointermove' && !e.buttons) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    scroller.current?.scrollTo({ left: ((e.clientX - box.left) / box.width) * full - view.width / 2 });
-  };
-  return (
-    <svg className={styles.map} viewBox={`0 0 ${full} 24`} preserveAspectRatio="none" onPointerDown={go} onPointerMove={go} aria-hidden="true">
-      {items.map((item) => {
-        const height = Math.max(2, Math.min(levels(item.quantity, item.reorderLevel), 6) * 3.6);
-        return <rect key={item.id} x={(places.get(item.id) ?? 0) + 8} y={23 - height} width={full / items.length / 2} height={height} />;
-      })}
-      <rect className={styles.view} x={view.left} y="0" width={view.width} height="24" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 /** Products as stacks on one floor. All stacks share one scale: how often the stock covers the reorder level. */
 const Scene = memo(function Scene({
-  items, groups, present, selectedId, cue = false, keeps = false, belt: withBelt = false, arrived, onSelect, onPull, onRelease, onCount, onLift, rest, headroom = 150, title, label, narrow = false,
+  items, groups, selectedId, cue = false, belt: withBelt = false, onSelect, onHold, onRelease, onCount, comesBack, onLift, rest, headroom = 150, title, label, card, narrow = false,
 }: SceneProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const yard = useRef<Yard>(null);
   const seams = useRef<SVGPathElement>(null);
+  const rollers = useRef<SVGGElement>(null);
+  const voice = useRef<HTMLParagraphElement>(null);
+  const hands = useRef<Hands>({});
+  const names = useRef(new Map<number, () => void>());
+  const [counts, setCounts] = useState<HTMLElement | null>(null);
   const [size, setSize] = useState({ width: 1440, height: 720 });
   const [left, setLeft] = useState(0);
   useLayoutEffect(() => {
@@ -120,10 +104,10 @@ const Scene = memo(function Scene({
   }, []);
 
   const middle = !narrow && size.width <= 1100;
-  const { caption: captionHeight, belt: beltHeight, map: mapHeight, pad, tail, least } = narrow ? NARROW : middle ? MIDDLE : WIDE;
+  const { caption: captionHeight, belt: beltHeight, pad, tail, least } = narrow ? NARROW : middle ? MIDDLE : WIDE;
   const plain = groups.every((group) => group.plain);
-  const caption = plain ? 4 : captionHeight + (groups.some((group) => group.warning) ? 17 : 0);
-  const belted = !!onPull || withBelt;
+  const caption = plain ? 4 : captionHeight;
+  const belted = !!onRelease || withBelt;
   const belt = !belted ? 12 : size.height < 600 && !narrow ? 66 : beltHeight; // Low windows need the room for the stacks.
   const blocks = groups.length + (rest ? 1 : 0);
   const free = size.width - pad - tail - GAP * Math.max(blocks - 1, 0) - (rest ? REST : 0);
@@ -131,8 +115,7 @@ const Scene = memo(function Scene({
   // Narrower stacks leave some captions more to ask for. Twice is close enough.
   const asks = (at: number) => shortage(groups, at).reduce((sum, more) => sum + more, 0);
   const width = each(free - asks(each(free - asks(each(free)))));
-  const map = narrow || free - asks(width) < items.length * width - 1 ? mapHeight : 0;
-  const floor = size.height - (COUNT + caption + belt + map + 8);
+  const floor = size.height - (COUNT + caption + belt + 8);
   const captionTop = floor + COUNT + 2;
   const beltTop = floor + COUNT + caption + belt - BELT;
 
@@ -161,20 +144,20 @@ const Scene = memo(function Scene({
   const order = groups.map((group) => group.ids.join()).join('|');
   if (scale.order !== order || scale.items.length !== items.length) setScale({ order, items });
   const line = useMemo(() => {
-    const highest = (list: SceneItem[], orders: number) => Math.max(3.4, ...list.map((i) => levels(i.quantity + i.incoming * orders, i.reorderLevel)));
-    // While the stock is brought in there is text above it. Later, only the low stacks matter on a phone.
-    if (narrow) return Math.max(24, Math.min(112, present ? (floor - headroom) / highest(scale.items, 0) : floor / 3.3));
+    const highest = (list: SceneItem[], least = 3.4) => Math.max(least, ...list.map((i) => levels(i.quantity, i.reorderLevel)));
+    // On a phone, only the stacks that it shows at first matter.
+    const first = (i: SceneItem) => (places.get(i.id) ?? 0) < size.width;
+    if (narrow) return Math.max(24, Math.min(130, (floor - headroom) / highest(scale.items.filter(first), 2.4)));
     const at = (i: SceneItem) => places.get(i.id) ?? 0;
     const left = title ? scale.items.filter((i) => at(i) + width / 2 < size.width * title.share) : [];
     const under = label ? scale.items.filter((i) => at(i) + width > size.width - label.width - 40) : [];
     return Math.max(24, Math.min(
       84,
-      (floor - headroom) / highest(scale.items, 0),
-      (floor - 12) / highest(scale.items, 1),
-      title && left.length ? (floor - title.height) / highest(left, 1) : Infinity,
-      label && under.length ? (floor - label.height) / highest(under, 1) : Infinity,
+      (floor - headroom) / highest(scale.items),
+      title && left.length ? (floor - title.height) / highest(left) : Infinity,
+      label && under.length ? (floor - label.height) / highest(under) : Infinity,
     ));
-  }, [narrow, present, floor, headroom, title, label, scale, places, width, size.width]);
+  }, [narrow, floor, headroom, title, label, scale, places, width, size.width]);
 
   const neighbours = useRef({ places, onSelect });
   useLayoutEffect(() => { neighbours.current = { places, onSelect }; });
@@ -191,9 +174,15 @@ const Scene = memo(function Scene({
   // On a short screen the yellow is too thin for the label's two lines.
   const thin = !narrow && line < 40;
   const atEnd = left >= full - size.width - 8;
-  const { path, edge } = useEdge(full, scroller, `.${styles.goods}`);
-  const acts = useRef<Acts>({});
-  useLayoutEffect(() => { acts.current = { onSelect, onPull, onRelease, onCount, onLift }; });
+  const view = useRef({ left: 0, width: size.width });
+  useLayoutEffect(() => { view.current.width = size.width; names.current.forEach((fit) => fit()); }, [size.width]);
+  const saying = useRef(0);
+  const say = useCallback((text: string) => {
+    clearTimeout(saying.current);
+    saying.current = window.setTimeout(() => { if (voice.current) voice.current.textContent = text; }, 120);
+  }, []);
+  const acts = useRef<Acts>({ onSelect, onHold, onRelease, onCount, onLift, comesBack, say });
+  useLayoutEffect(() => { acts.current = { onSelect, onHold, onRelease, onCount, onLift, comesBack, say }; });
   useLayoutEffect(() => {
     if (!layer.current || !belted) return;
     const now = createYard(layer.current);
@@ -201,9 +190,19 @@ const Scene = memo(function Scene({
     return () => { now.end(); yard.current = null; };
   }, [belted]);
   useLayoutEffect(() => {
-    yard.current?.place(beltTop, () => (scroller.current ? scroller.current.scrollLeft + scroller.current.clientWidth : full) + 20, seams.current);
+    yard.current?.place(beltTop, () => view.current.left + view.current.width + 20, { seams: seams.current, rollers: rollers.current });
   }, [beltTop, full, belted]);
-  useEffect(() => yard.current?.keep(keeps), [keeps]);
+
+  // The card stands on the right. When the chosen stack is there, it moves to the left of it, so that nothing is in the way
+  // of a tower that is pulled up or of what the trolley brings.
+  const chosenPlace = selectedId === undefined ? undefined : places.get(selectedId);
+  useLayoutEffect(() => {
+    const element = card?.current;
+    if (!element) return;
+    const lane = chosenPlace === undefined || !label ? Infinity : chosenPlace - view.current.left - 30;
+    const room = size.width - 28 - (label?.width ?? 0);
+    element.style.setProperty('--aside', `${lane + 30 + width + 20 < room || lane > size.width ? 0 : Math.min(0, lane - (size.width - 28))}px`);
+  });
 
   // Brings the chosen stack into view, unless it already is.
   const chosenAt = selectedId === undefined ? undefined : places.get(selectedId);
@@ -216,21 +215,24 @@ const Scene = memo(function Scene({
   }, [chosenAt, cue, full, size.width, width]);
 
   return (
-    <div className={`${styles.frame} ${middle ? styles.middle : ''}`}>
+    <div className={`${styles.frame} ${middle ? styles.middle : ''} ${narrow ? styles.narrow : ''}`}>
       <div
         className={styles.scroller}
         ref={scroller}
         role="group"
-        aria-label={onPull ? 'Stock floor. The left and right arrows go from stack to stack, and up and down pull one.' : 'Stock floor. The left and right arrows go from stack to stack.'}
-        onScroll={wide ? (e) => setLeft(e.currentTarget.scrollLeft) : undefined}
+        aria-label={onRelease ? 'Stock floor. The left and right arrows go from stack to stack. Up and down pull one, and Enter saves it.' : 'Stock floor. The left and right arrows go from stack to stack.'}
+        onScroll={(e) => {
+          view.current.left = e.currentTarget.scrollLeft;
+          names.current.forEach((fit) => fit());
+          if (wide) setLeft(e.currentTarget.scrollLeft);
+        }}
       >
         <div className={styles.floor} style={{ width: full }}>
-          <div className={styles.zone} style={{ top: floor - line }} />
-          <svg className={styles.edge} style={{ top: floor - line - 40 }} width={full} height={80} aria-hidden="true"><path ref={path} d={`M0 40H${full}V80H0Z`} /></svg>
+          <div className={styles.zone} style={{ top: floor - line, height: narrow ? line : undefined }} />
+          {narrow && <div className={styles.apron} style={{ top: floor }} />}
           <div className={styles.ground} style={{ top: floor }} />
-          <div className={`${styles.level} ${thin ? styles.oneLine : ''}`} style={{ top: floor - line + (thin ? (line - 13) / 2 : 6) }}>Reorder level</div>
           {rest && restAt !== undefined && <RackBlock count={rest.count} onOpen={rest.onOpen} style={{ left: restAt, width: REST, bottom: size.height - floor }} />}
-          {items.map((item) => (!present || present.has(item.id)) && places.has(item.id) && (
+          {items.map((item) => places.has(item.id) && (
             <Stack
               key={item.id}
               item={item}
@@ -238,37 +240,35 @@ const Scene = memo(function Scene({
               width={width}
               line={line}
               floor={floor}
-              order={present ? 0 : Math.min(places.get(item.id)! / width, 40)}
               selected={item.id === selectedId}
               cue={cue && item.id === selectedId}
-              arrived={item.id === arrived?.id ? arrived.units : undefined}
               reachable={selectedId === undefined || !places.has(selectedId) || item.id === selectedId}
               selects={!!onSelect}
-              pulls={!!onPull}
+              pulls={!!onRelease}
               lifts={!!onLift}
               acts={acts}
+              hands={hands}
+              counts={counts}
+              view={view}
+              names={names}
               onStep={step}
               yard={yard}
-              edge={edge}
             />
           ))}
           {groups.map((group, i) => !group.plain && spans[i]?.width > 0 && (
-            <div key={group.name} className={styles.group} style={{ left: spans[i].x, width: spans[i].width - 4, top: captionTop }} title={group.title}>
-              <span><b>{group.name}</b> {group.note}</span>
-              {group.warning && <strong>{group.warning}</strong>}
-            </div>
+            <div key={group.name} className={styles.group} style={{ left: spans[i].x, width: spans[i].width - 4, top: captionTop }}><span>{group.name}</span></div>
           ))}
-          {belted && <Belt top={beltTop} width={full} seams={seams} />}
+          {belted && <Belt top={beltTop} width={full} seams={seams} rollers={rollers} />}
           <div className={styles.air} ref={layer} aria-hidden="true" />
+          <div className={styles.counts} ref={setCounts} style={{ top: floor + 5 }} aria-hidden="true" />
         </div>
       </div>
-      {wide && (
-        <div className={styles.more}>
-          <FloorMap items={items} places={places} full={full} view={{ left, width: size.width }} scroller={scroller} />
-          <button type="button" aria-label={atEnd ? 'Back to the first stacks' : 'Show the next stacks'} onClick={() => scroller.current?.scrollTo({ left: atEnd ? 0 : left + size.width * 0.8, behavior: wantsStillness() ? 'instant' : 'smooth' })}>
-            {atEnd ? <ChevronsLeft size={22} strokeWidth={2.4} /> : <ChevronRight size={24} strokeWidth={2.6} />}
-          </button>
-        </div>
+      <div className={`${styles.level} ${narrow || wide ? styles.flag : thin ? styles.oneLine : ''}`} style={{ top: floor - line + (narrow || wide ? 0 : thin ? (line - 17) / 2 : 6) }}>Reorder level</div>
+      <p ref={voice} aria-live="polite" className={styles.voice} />
+      {wide && !narrow && (
+        <button type="button" className={styles.next} aria-label={atEnd ? 'Back to the first stacks' : 'Show the next stacks'} onClick={() => scroller.current?.scrollTo({ left: atEnd ? 0 : left + size.width * 0.8, behavior: wantsStillness() ? 'instant' : 'smooth' })}>
+          {atEnd ? <ChevronLeft size={24} strokeWidth={2.6} /> : <ChevronRight size={24} strokeWidth={2.6} />}
+        </button>
       )}
     </div>
   );

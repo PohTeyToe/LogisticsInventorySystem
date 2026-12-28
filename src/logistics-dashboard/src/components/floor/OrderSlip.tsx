@@ -8,16 +8,10 @@ import { wholeNumber, wholeProblem } from '../../utils/numbers';
 import { describeWriteError } from '../../utils/writeError';
 import { orderNumber } from '../../utils/orderNumber';
 import type { InventoryItem, PurchaseOrder, PurchaseOrderStatus } from '../../types';
-import { STEPS, likelySupplier, suggestedQuantity, unitsOf } from './orders';
+import { NEXT, STEPS, UNCONFIRMED, likelySupplier, suggestedQuantity, unitsOf } from './orders';
 import { wantsStillness } from './stack';
-import styles from './ItemLabel.module.css';
+import styles from './OrderSlip.module.css';
 
-const NEXT: Partial<Record<PurchaseOrderStatus, { status: PurchaseOrderStatus; label: string; sending: string }>> = {
-  Pending: { status: 'Approved', label: 'Approve the order', sending: 'Approving' },
-  Approved: { status: 'Shipped', label: 'Mark as shipped', sending: 'Shipping' },
-  Shipped: { status: 'Delivered', label: 'Receive the delivery', sending: 'Receiving' },
-};
-export const UNCONFIRMED = 'No answer from the server. Check the purchase orders before you try again.';
 
 /** On a phone the paper can come out below the window. Follows it down, just far enough and after the pieces have flown. */
 function useInSight<T extends HTMLElement>() {
@@ -32,15 +26,15 @@ function useInSight<T extends HTMLElement>() {
 }
 
 /** The order that a product in the yellow needs, filled in. */
-export function DraftSlip({ item, items, orders, units, onOrdered }: { item: InventoryItem; items: InventoryItem[]; orders: PurchaseOrder[]; units?: number; onOrdered?: () => void }) {
+export function DraftSlip({ item, items, orders }: { item: InventoryItem; items: InventoryItem[]; orders: PurchaseOrder[] }) {
   const { data: suppliers = [], isError } = useSuppliersList();
   const create = useCreatePurchaseOrder();
   const once = useOnce();
   const paper = useInSight<HTMLFormElement>();
   const [typed, setTyped] = useState<string>();
   const [chosen, setChosen] = useState<number>();
-  const quantity = typed === undefined ? units ?? suggestedQuantity(item) : wholeNumber(typed);
-  const supplierId = chosen ?? likelySupplier(item, orders, items, suppliers)?.id ?? 0;
+  const quantity = typed === undefined ? suggestedQuantity(item) : wholeNumber(typed);
+  const supplierId = chosen || (likelySupplier(item, orders, items, suppliers)?.id ?? 0);
   const problem = wholeProblem(quantity, 1);
   const ready = !problem && supplierId > 0;
 
@@ -53,7 +47,7 @@ export function DraftSlip({ item, items, orders, units, onOrdered }: { item: Inv
         e.preventDefault();
         if (!ready) return;
         // The order that comes back takes the place of this slip.
-        void once('order', () => create.mutateAsync({ supplierId, items: [{ inventoryItemId: item.id, quantity, unitPrice: item.unitPrice }] })).then(onOrdered).catch(() => { /* Shown below. */ });
+        void once('order', () => create.mutateAsync({ supplierId, items: [{ inventoryItemId: item.id, quantity, unitPrice: item.unitPrice }] })).catch(() => { /* Shown below. */ });
       }}
     >
       <div className={styles.slipHead}><b>Purchase order</b><span>Draft</span></div>

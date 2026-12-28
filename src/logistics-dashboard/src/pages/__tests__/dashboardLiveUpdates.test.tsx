@@ -87,24 +87,10 @@ afterEach(() => {
 })
 
 describe('Dashboard live updates', () => {
-  it('announces a low stock item that comes up, but not the ones on the first list', async () => {
-    server.lowStock = 6
-    renderPage()
-    await pass(100)
-    await pass(1000) // The figure counts up.
-    expect(screen.getByText('Low Stock Alerts').closest('[class*="card"]')).toHaveTextContent(/^Low Stock Alerts\s*6$/) // Not 16.
-    expect(screen.queryByText(/new low stock alert/)).not.toBeInTheDocument()
-
-    server.lowStock = 7
-    act(() => send('InventoryUpdated'))
-    await pass(1000)
-    expect(screen.getByText('1 new low stock alert detected')).toBeInTheDocument()
-  })
-
   it('reads each view once for a delivery of 27 order lines', async () => {
     renderPage()
     await pass(100)
-    expect(server.reads).toHaveLength(7)
+    expect(server.reads.sort()).toEqual(['/api/inventory', '/api/purchaseorder', '/api/stockmovement'])
     server.reads = []
 
     // What the API sends for it: the order, then every item.
@@ -114,26 +100,20 @@ describe('Dashboard live updates', () => {
     })
     await pass(1000)
 
-    expect(server.reads.sort()).toEqual([
-      '/api/inventory', '/api/purchaseorder', '/api/report/low-stock', '/api/report/valuation', '/api/stockmovement',
-    ])
+    expect(server.reads.sort()).toEqual(['/api/inventory', '/api/purchaseorder', '/api/stockmovement'])
   })
 
-  it('does not call a list empty before it has arrived', async () => {
+  it('does not call a list empty before it has arrived, and says when it cannot come', async () => {
     server.hold = true
     renderPage()
     await pass(100)
-    // The reports first, as when the API has just woken up.
-    const reports = server.reads.flatMap((url, i) => url.startsWith('/api/report') ? [server.replies[i]] : [])
-    await act(async () => reports.forEach((reply) => reply()))
-    await pass(100)
     const page = () => document.body.textContent
-    expect(page()).not.toMatch(/No warehouses|No recent|No purchase orders|0\.0%/)
-    expect(screen.getByText('Open Purchase Orders')).toBeInTheDocument()
+    expect(page()).toMatch(/Bringing in the stock/)
+    expect(page()).not.toMatch(/No recent|nothing on the floor/)
 
     await act(async () => server.replies.forEach((reply) => reply()))
     await pass(100)
-    expect(page()).toMatch(/No warehouses configured/)
+    expect(page()).toMatch(/There is nothing on the floor yet/)
     expect(page()).toMatch(/No recent activity/)
   })
 
@@ -146,13 +126,13 @@ describe('Dashboard live updates', () => {
 
     act(() => send('InventoryUpdated'))
     await pass(600)
-    expect(server.reads).toHaveLength(4)
+    expect(server.reads).toEqual(['/api/inventory'])
 
     act(() => send('InventoryUpdated'))
     server.hold = false
     await act(async () => server.replies.forEach((reply) => reply()))
     await pass(5000) // Not at once: many changes elsewhere must not use up the visitor's requests.
-    expect(server.reads).toHaveLength(8)
+    expect(server.reads).toEqual(['/api/inventory', '/api/inventory'])
   })
 
   it('still reads the changed views when the user leaves at once and comes back', async () => {
@@ -165,60 +145,27 @@ describe('Dashboard live updates', () => {
     show(<Dashboard />)
     await pass(1000)
 
-    expect(server.reads.sort()).toEqual([
-      '/api/inventory', '/api/report/low-stock', '/api/report/valuation', '/api/stockmovement', '/api/warehouse',
-    ])
+    expect(server.reads.sort()).toEqual(['/api/inventory', '/api/stockmovement'])
   })
 
   describe('with products on the floor', () => {
-    const product = (id: number, categoryName = 'Tools') => ({ id, sku: `S${id}`, name: `Part ${id}`, quantity: 10, unitPrice: 2, reorderLevel: 4, categoryName, warehouseName: 'West' }) as InventoryItem
-    const totalItems = () => screen.getByText('Total Items').closest('[class*="card"]')!.textContent
-    const reports = ['/api/report/low-stock', '/api/report/valuation']
-    const reportReads = () => server.reads.filter((url) => url.startsWith('/api/report')).sort()
+    const product = (id: number, quantity = 10) => ({ id, sku: `S${id}`, name: `Part ${id}`, quantity, unitPrice: 2, reorderLevel: 4, categoryName: 'Tools', warehouseName: 'West' }) as InventoryItem
+    const said = () => screen.getByText(/of \d+$/).parentElement!.textContent
 
-    beforeEach(() => { server.items = [product(1), product(2)] })
-
-    it('counts one that was added, moved or deleted elsewhere, from the stock alone', async () => {
+    it('shows a stack that was added, went low or was deleted elsewhere', async () => {
+      server.items = [product(1), product(2)]
       renderPage()
       await pass(3000)
-      expect(totalItems()).toMatch(/Total Items2$/)
-      server.reads = []
-
-      server.items = [product(1), product(2, 'Safety'), product(3)]
+      expect(said()).toBe('No stack of 2 need reordering now.')
+      server.items = [product(1), product(2, 4), product(3)]
       act(() => send('InventoryUpdated', { itemId: 3, action: 'Created' }))
       await pass(3000)
-      expect(totalItems()).toMatch(/Total Items3$/)
-
+      expect(said()).toBe('1 stack of 3 needs reordering now.')
+      expect(document.querySelector('[data-stack="2"]')).toHaveAttribute('data-low')
       server.items = [product(1)]
       act(() => send('InventoryUpdated', { itemId: 3, action: 'Deleted' }))
       await pass(6000)
-      expect(totalItems()).toMatch(/Total Items1$/)
-      expect(reportReads()).toEqual([])
-    })
-
-    it('reads the reports when the stock could not be read', async () => {
-      renderPage()
-      await pass(3000)
-      server.reads = []
-      server.down = true
-      act(() => send('InventoryUpdated', { itemId: 1, action: 'Updated' }))
-      await pass(3000)
-      expect(reportReads()).toEqual(reports)
-    })
-
-    it('reads the reports on the next visit when the user leaves during the read', async () => {
-      const show = renderPage()
-      await pass(3000)
-      server.hold = true
-      act(() => send('InventoryUpdated', { itemId: 1, action: 'Updated' }))
-      await pass(1000)
-      show(<p>Another page</p>)
-      await pass(1000)
-      server.hold = false
-      server.reads = []
-      show(<Dashboard />)
-      await pass(1000)
-      expect(reportReads()).toEqual(reports)
+      expect(document.querySelectorAll('[data-stack]')).toHaveLength(1)
     })
   })
 })

@@ -32,8 +32,6 @@ export const MOST_STACKS = 40;
 export const TIGHTEST = 24;
 
 const level = (item: SceneItem) => levels(item.quantity, item.reorderLevel);
-/** With what is on order, because the dashed outline needs the room too. */
-const height = (item: SceneItem) => levels(item.quantity + item.incoming, item.reorderLevel);
 
 /** The products that have to stand on a crowded floor: all in the yellow, the tightest of the others, and what is on order. */
 export function standsOnFloor(items: SceneItem[]): Set<number> {
@@ -61,15 +59,15 @@ export function arrange(items: SceneItem[], by: Arrangement, narrow: boolean): F
     const name = item[by] || 'Not assigned';
     members.set(name, [...(members.get(name) ?? []), item]);
   }
-  const tallest = (name: string, of: typeof level) => Math.max(...members.get(name)!.map(of));
+  const tallest = (name: string) => Math.max(...members.get(name)!.map(level));
   let names = [...members.keys()];
   if (by === 'warehouse') {
     names.sort((a, b) => members.get(b)!.length - members.get(a)!.length || a.localeCompare(b));
   } else {
-    names.sort((a, b) => tallest(a, height) - tallest(b, height));
+    names.sort((a, b) => tallest(a) - tallest(b));
     if (!narrow && names.length > 3) {
       const [right, left, next, ...middle] = names;
-      names = [left, next, ...middle.sort((a, b) => tallest(b, level) - tallest(a, level)), right];
+      names = [left, next, ...middle.sort((a, b) => tallest(b) - tallest(a)), right];
     }
   }
 
@@ -78,7 +76,7 @@ export function arrange(items: SceneItem[], by: Arrangement, narrow: boolean): F
     const group = members.get(name)!;
     const rises = narrow || before + group.length / 2 < items.length * 0.45;
     before += group.length;
-    const sorted = narrow ? group : [...group].sort((a, b) => height(a) - height(b) || a.id - b.id);
+    const sorted = narrow ? group : [...group].sort((a, b) => level(a) - level(b) || a.id - b.id);
     return { name, ids: (rises ? sorted : [...sorted].reverse()).map((i) => i.id) };
   });
 }
