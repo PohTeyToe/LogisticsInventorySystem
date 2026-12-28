@@ -5,12 +5,15 @@ import Ticket, { OrderTicket } from './Ticket'
 import { contents } from './story'
 import styles from './Dock.module.css'
 
-export default function Dock(props: Omit<Feed, 'details'>) {
+const ORDER = 'the order'
+
+export default function Dock(props: Omit<Feed, 'details' | 'card'>) {
   const [action, announce] = useState('')
   const [delivery, announceLoad] = useState('')
   const [receiptIndex, setReceiptIndex] = useState(0)
-  const [review, setReview] = useState(false)
-  const [sku, pick] = useState('')
+  // A card opened on the preview stays open when the visitor's own copy takes over.
+  const [review, setReview] = useState(props.clock?.card === ORDER)
+  const [sku, pick] = useState(review ? '' : (props.clock?.card ?? ''))
   const selected = sku && props.stock.items.some((i) => i.sku === sku)
   const change: Feed['change'] = (c) => {
     announceLoad('')
@@ -39,6 +42,7 @@ export default function Dock(props: Omit<Feed, 'details'>) {
     announceLoad,
     review: () => setReview(true),
     inspecting: !!selected || review,
+    card: props.hold && (review ? ORDER : sku),
   }
   const art = useRef<HTMLDivElement>(null),
     controls = useRef<HTMLDivElement>(null),

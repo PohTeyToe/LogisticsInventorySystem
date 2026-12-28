@@ -42,6 +42,25 @@ test.describe('Private guest stock', () => {
     expect(posts).toHaveLength(2)
   })
 
+  test('a card opened while the server wakes stays open in the new guest copy', async ({ page }) => {
+    let sleeping = true
+    await page.route('**/api/health', (route) => (sleeping ? route.abort() : route.continue()))
+    await page.goto('/')
+    const card = page.getByRole('dialog', { name: 'Power switches' })
+    await page.getByRole('button', { name: /^Power switches,/ }).press('Enter')
+    await expect(card).toBeVisible()
+    sleeping = false
+    await expect(page.getByText('Recent Stock Movements')).toBeAttached({ timeout: 15_000 })
+    await expect(card).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(card).toBeHidden()
+    await page.getByRole('link', { name: 'All movements' }).click()
+    await expect(card).toBeHidden()
+    await page.goBack()
+    await expect(page.getByText('Recent Stock Movements')).toBeAttached()
+    await expect(card).toBeHidden()
+  })
+
   test('start in the browser, receive, send only what is missing and undo after reload', async ({ page }) => {
     test.setTimeout(75_000)
     let awake = false
