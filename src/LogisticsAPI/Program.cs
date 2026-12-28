@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using LogisticsAPI;
 using LogisticsAPI.Data;
 using LogisticsAPI.Hubs;
 using LogisticsAPI.Middleware;
@@ -219,12 +221,21 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    c.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "Logistics Inventory API",
         Version = "v1",
         Description = "RESTful API for logistics inventory management with multi-tenant support"
     });
+    c.AddSecurityDefinition(SignInOperationFilter.Scheme, new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "To try it: run POST /api/Auth/guest, copy the token from its answer and paste it here. "
+            + "It opens your own copy of the sample data."
+    });
+    c.OperationFilter<SignInOperationFilter>();
 });
 
 var app = builder.Build();

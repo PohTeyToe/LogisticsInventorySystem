@@ -52,6 +52,31 @@ namespace LogisticsAPI.Tests
             Assert.Equal(HttpStatusCode.Unauthorized, renewal.StatusCode);
         }
 
+        // /swagger sends the token only where the documentation asks for it.
+        [Fact]
+        public async Task Documentation_AsksForTheTokenExactlyWhereTheApiDoes()
+        {
+            using var app = CreateApp();
+            using var client = app.CreateClient();
+            var document = await client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
+            Assert.Equal("bearer", document.GetProperty("components").GetProperty("securitySchemes")
+                .GetProperty("Bearer").GetProperty("scheme").GetString());
+
+            var asked = 0;
+            foreach (var path in document.GetProperty("paths").EnumerateObject())
+                foreach (var operation in path.Value.EnumerateObject())
+                {
+                    var asks = operation.Value.TryGetProperty("security", out var security)
+                        && security[0].TryGetProperty("Bearer", out _);
+                    using var request = new HttpRequestMessage(new(operation.Name.ToUpperInvariant()),
+                        System.Text.RegularExpressions.Regex.Replace(path.Name, "{.*?}", "1"));
+                    using var answer = await client.SendAsync(request); // Without a token.
+                    Assert.True(asks == (answer.StatusCode == HttpStatusCode.Unauthorized), $"{request} {answer.StatusCode}");
+                    if (asks) asked++;
+                }
+            Assert.True(asked > 30, $"{asked}");
+        }
+
         [Fact]
         public async Task Guests_AreKeptApartFromEachOtherAndFromAccounts()
         {

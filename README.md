@@ -156,7 +156,7 @@ cd src/logistics-dashboard && npm run test:e2e
 
 ## API Endpoints
 
-All endpoints except sign-in and the health check need a token from `/api/Auth`, sent as `Authorization: Bearer`. The token also says whose data a request sees. The `X-Tenant-Id` header is optional, and one that names another tenant than the token is refused. Responses use camelCase JSON. Full interactive docs at [`/swagger`](https://logistics-inventory-api.onrender.com/swagger).
+All endpoints except sign-in and the health check need a token from `/api/Auth`, sent as `Authorization: Bearer`. The token also says whose data a request sees. The `X-Tenant-Id` header is optional, and one that names another tenant than the token is refused. Responses use camelCase JSON. Full interactive docs at [`/swagger`](https://logistics-inventory-api.onrender.com/swagger). To try requests there, run `POST /api/Auth/guest`, then paste its token under **Authorize**.
 
 | Resource | Base Path | Operations |
 |-|-|-|
