@@ -16,7 +16,7 @@ test.describe('Without the server', () => {
 
     await page.getByRole('button', { name: 'Start now in this browser' }).click({ timeout: 10_000 });
     await expect(page.getByText('Sample data.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '4 of 32 warehouse products are running low.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '4 of 32 products are running low.' })).toBeVisible();
     await page.getByRole('button', { name: /^Shipping Label Roll/ }).focus();
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');

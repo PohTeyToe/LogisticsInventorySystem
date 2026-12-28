@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { useDashboardMovements, useDashboardOrders } from '../../hooks/queries/useDashboardQueries';
 import { purchaseOrderKeys, refreshOrders, useCreatePurchaseOrder, useUpdatePurchaseOrderStatus } from '../../hooks/queries/usePurchaseOrderQueries';
 import { suppliersQuery } from '../../hooks/queries/useSupplierQueries';
@@ -15,7 +15,7 @@ import RestList from './RestList';
 import Scene, { type Stage } from './Scene';
 import StackCard from './StackCard';
 import { isOpen, likelySupplier, openOrdersFor, unitsOf, unitsOnOrder } from './orders';
-import { MOST_STACKS, lowestFirst, standsOnFloor, toSceneItem, type SceneItem } from './plan';
+import { MOST_STACKS, TITLE, lowestFirst, standsOnFloor, toSceneItem, type SceneItem } from './plan';
 import { bringOrder, cancelOrder, newest, placeOrder } from './server';
 import { isLow } from './stack';
 import { useChanges, type Change } from './useChanges';
@@ -24,14 +24,15 @@ import { usePast } from './usePast';
 import styles from './Floor.module.css';
 
 const EVERYTHING = { search: '', warehouse: '', category: '' };
-/** What the heading on the left takes, with and without the filters. */
-const TITLE = { share: 0.44, height: 288 };
-const CROWDED_TITLE = { share: 0.44, height: 338 };
+/** What the heading on the left takes with the filters. */
+const CROWDED_TITLE = { share: 0.44, height: 312 };
 
-const HINT = 'Pull a stack up to order, down to use some.';
+const HINT = 'Pull up to order, down to use some.';
+const PULLED_KEY = 'logistics-pulled';
+/** The names of so many low stacks find room under them. */
+const NAMED = 6;
 
 const NONE: SceneItem[] = [];
-const shortDay = (at: number) => new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
 const inWords = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
 
@@ -59,6 +60,9 @@ export default function Floor() {
   const card = useRef<HTMLDivElement>(null);
   const [counted, setCounted] = useState<{ id: number; quantity?: number }>();
   const [listOpen, setListOpen] = useState(false);
+  const [inAir, setInAir] = useState<ReadonlyMap<number, number>>(new Map());
+  const [beyond, setBeyond] = useState(0);
+  const [knows, setKnows] = useState(() => { try { return !!sessionStorage.getItem(PULLED_KEY); } catch { return false; } }); // How to pull.
 
   // An order that is finished or gone, here or in another window, is not something that can still be undone.
   const changes = useMemo(() => made.filter((c) => c.orderId === undefined || c.state !== 'saved' || !orders || orders.some((o) => o.id === c.orderId && isOpen(o))), [made, orders]);
@@ -137,9 +141,12 @@ export default function Floor() {
   // How it got here, once. The floor waits a moment for the records, so that nobody sees today jump back.
   const room = useRef<HTMLElement>(null);
   const stage = useRef<Stage>(null);
-  const past = usePast(stage, room, all, movements, all.length > 0 && picked === undefined);
+  const past = usePast(stage, room, all, movements, all.length > 0 && picked === undefined, waited && !movements);
   const early = past.first && picked === undefined && !movements && !waited;
-  const low = all.filter(isLow);
+  // What the crane is still bringing down is not there yet.
+  const low = all.filter((i) => isLow({ ...i, quantity: inAir.get(i.id) ?? i.quantity }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- With the places, and for as long as those.
+  const named = useMemo(() => new Set(lowestFirst(shown.filter(isLow)).flatMap((group) => group.ids).slice(0, NAMED)), [members]);
   const covered = low.filter((i) => i.incoming).length;
 
   const cancel = async (item: InventoryItem, sent: Promise<PurchaseOrder | undefined>) => {
@@ -179,6 +186,8 @@ export default function Floor() {
   const release = (id: number, by: number, stock: number) => {
     const item = items?.find((i) => i.id === id);
     if (!item || !by || locked.has(id) || countNow(id) !== stock || stock + by < 0) return false;
+    setKnows(true);
+    try { sessionStorage.setItem(PULLED_KEY, 'yes'); } catch { /* Then it is said again after a reload. */ }
     if (by > 0) { order(item, by, true); return true; }
     const what = (-by).toLocaleString();
     const taking = change(item, by, 'Taken from the stack');
@@ -226,6 +235,12 @@ export default function Floor() {
     if (quantity === undefined) shownUnits.current.delete(id); else shownUnits.current.set(id, quantity);
     if (id === cardFor.current) setCounted({ id, quantity });
   }, []);
+  const onAir = useCallback((id: number, quantity: number | undefined) => setInAir((now) => {
+    if (now.get(id) === quantity) return now;
+    const next = new Map(now);
+    if (quantity === undefined) next.delete(id); else next.set(id, quantity);
+    return next;
+  }), []);
   const failure = failures[0];
   const restCount = rest.length;
   const block = useMemo(() => (restCount ? { count: restCount, onOpen: () => setListOpen(true) } : undefined), [restCount]);
@@ -234,7 +249,7 @@ export default function Floor() {
     <section ref={room} className={styles.floor} aria-labelledby="floor-title">
       <div className={styles.head}>
         <h2 id="floor-title">
-          {all.length === 0 ? 'Warehouse stock' : `${low.length || 'None'} of ${all.length.toLocaleString()} warehouse products ${low.length === 1 ? 'is' : 'are'} running low.`}
+          {all.length === 0 ? 'Warehouse stock' : early || past.playing ? <>A warehouse. <br />How stock ran low.</> : `${low.length || 'None'} of ${all.length.toLocaleString()} products ${low.length === 1 ? 'is' : 'are'} running low.`}
         </h2>
         {all.length > 0 && (
           <p role="status" className={styles.spoken}>
@@ -265,19 +280,18 @@ export default function Floor() {
           </div>
         )}
         {all.length > 0 && matching.length === 0 && <p>Nothing here has that name. <button type="button" className={styles.retry} onClick={() => setFilters(EVERYTHING)}>Show all products</button></p>}
-        {all.length > 0 && !stacked && !past.playing && <p className={styles.hint}>{HINT}</p>}
+        {all.length > 0 && !stacked && <p className={styles.what}>Every stack is a product.</p>}
         {past.known && (
-          <p className={`${styles.past} ${past.playing ? '' : styles.over}`} data-past>
-            {past.playing && <>How it got here: <time>{shortDay(past.day!)}</time></>}
+          <p className={styles.past} data-past>
             <button type="button" onClick={past.playing ? past.stop : () => { setPicked(undefined); past.play(); }} disabled={locked.size > 0}>{past.playing ? 'Skip' : 'Play again'}</button>
           </p>
         )}
       </div>
       <div className={styles.scene}>
         <Scene
-          items={early ? NONE : shown} groups={groups} stageRef={stage} playing={past.playing} rest={block} narrow={narrow}
+          items={early ? NONE : shown} groups={groups} stageRef={stage} playing={past.playing} told={past.told} invite={knows ? undefined : HINT} named={named} rest={block} narrow={narrow}
           locked={locked} selectedId={shownId} cue={chosenId === undefined} cardRef={card}
-          onSelect={onSelect} onHold={onHold} onRelease={onRelease} onCount={count} comesBack={comesBack}
+          onSelect={onSelect} onHold={onHold} onRelease={onRelease} onCount={count} onAir={onAir} onBeyond={setBeyond} comesBack={comesBack}
           title={stacked ? undefined : crowded ? CROWDED_TITLE : TITLE}
         />
       </div>
@@ -304,7 +318,12 @@ export default function Floor() {
             onSeen={({ key }) => seen(key)}
             onReceive={(order) => void bring(order, chosen)}
           />
-        ) : stacked && all.length > 0 && <p className={styles.hint}>{HINT}</p>}
+        ) : stacked && all.length > 0 && (
+          <div className={styles.what}>
+            <p>Every stack is a product.</p>
+            {narrow && beyond > 0 && <button type="button" onClick={() => stage.current?.more()}>{beyond} more<ChevronRight size={22} strokeWidth={2.6} aria-hidden="true" /></button>}
+          </div>
+        )}
       </div>
       <RestList open={listOpen} items={rest} onClose={() => setListOpen(false)} onPick={(id) => { pick(id); setListOpen(false); }} />
     </section>

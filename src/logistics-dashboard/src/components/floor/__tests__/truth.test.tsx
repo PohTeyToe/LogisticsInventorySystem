@@ -6,7 +6,7 @@ import { ORDERS, choose, crane, inStock, label, labels, onFloor, ordered, pause,
 
 const ROLL = 'Shipping Label Roll 4x6'
 const line = () => document.querySelector('[aria-label="Chosen product"] p[aria-live]')?.firstChild?.textContent
-const receive = () => screen.queryByRole('button', { name: /^Receiv/ })
+const receive = () => screen.queryByRole('button', { name: /^Bring/ })
 /** Another tab, which this page hears of. */
 const elsewhere = async (type: 'IN' | 'OUT', quantity: number) => {
   await sampleAdapter({ method: 'post', url: '/api/stockmovement', data: JSON.stringify({ inventoryItemId: stored().id, type, quantity }) } as never)
@@ -81,7 +81,7 @@ describe('Each button is for one order', () => {
 
   it('so a second click in the same place receives nothing', async () => {
     const { three, nine } = await two()
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     const seen = new Set<string | null>()
     const watch = new MutationObserver(() => { const button = receive(); if (button) { seen.add(button.getAttribute('data-order')); fireEvent.click(button) } })
     watch.observe(document.body, { subtree: true, childList: true, attributes: true })
@@ -97,7 +97,7 @@ describe('Each button is for one order', () => {
     expect(receive()).toHaveAttribute('data-order', String(three.id))
     fireEvent.click(receive()!)
     expect(status(three.id)).toBe('Pending')
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(status(three.id)).toBe('Delivered'))
     await waitFor(() => expect(inStock()).toBe('24'))
   })
@@ -114,7 +114,7 @@ describe('Each button is for one order', () => {
   it('also for an order that is only being placed, where a double click would receive it', async () => {
     await labels()
     await choose('Copper Wire Spool')
-    const order = await screen.findByRole('button', { name: /^Order \d+ to refill$/ })
+    const order = await screen.findByRole('button', { name: /^Order \d+ to reach \d+$/ })
     fireEvent.click(order)
     await waitFor(() => expect(receive()).toHaveAttribute('data-order'))
     fireEvent.click(receive()!)
@@ -130,7 +130,7 @@ describe('Each button is for one order', () => {
     await waitFor(() => expect(line()).toBe('Took 2.'))
     expect(label().getByText('3 of 12 on order.')).toBeInTheDocument()
     expect(receive()).not.toHaveAttribute('data-order', String(nine.id))
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(inStock()).toBe('13'))
     expect(status(nine.id)).toBe('Pending')
   })
@@ -150,7 +150,7 @@ describe('The server is asked before anything is said', () => {
   it('when the answer to the last step is lost: the goods are there, and the card says so', async () => {
     await order()
     server(async (post) => (post === 3 ? 'lost' : 'saved'))
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(line()).toBe('10 delivered.'))
     await waitFor(() => expect(inStock()).toBe('22'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -164,7 +164,7 @@ describe('The server is asked before anything is said', () => {
       if (config.method === 'put') { const { status } = JSON.parse(config.data); if (theirs.includes(status)) await step(id, status).catch(() => {}) }
       return sampleAdapter(config)
     }
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(line()).toBe('10 delivered.'))
     await waitFor(() => expect(inStock()).toBe('22'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -179,7 +179,7 @@ describe('The server is asked before anything is said', () => {
       if (gone && /purchaseorder/i.test(config.url!)) throw new Error('Network Error')
       return sampleAdapter(config)
     }
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: No answer from the server. Check the purchase orders before you try again.`)
     expect(screen.queryByText(/so far|still pending/)).not.toBeInTheDocument()
     gone = false
@@ -193,7 +193,7 @@ describe('The server is asked before anything is said', () => {
   it('when an order was cancelled somewhere else, and nothing comes', async () => {
     const id = await order()
     await step(id, 'Cancelled')
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     expect(await screen.findByRole('alert')).toHaveTextContent('The order was cancelled somewhere else, so nothing comes.')
     expect(stored().quantity).toBe(12)
     expect(crane()).toBeNull()

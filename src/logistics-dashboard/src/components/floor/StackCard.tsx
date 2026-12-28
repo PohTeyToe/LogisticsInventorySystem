@@ -100,8 +100,8 @@ export default function StackCard({ item, units, pulling, items, orders, order, 
           </p>
           {!pulling.way && (order
             ? <Receive key={order.id} order={order} busy={busy} late={order.id !== first && !(change?.pulled && change.orderId === order.id)} receiving={receiving} onReceive={onReceive} />
-            : change?.ordering ? <button type="button" data-next className={styles.main} aria-disabled>Receive the delivery</button>
-            : isLow(item) && !open.length && !arrived && <button type="button" data-next className={styles.main} aria-disabled={busy} onClick={() => { if (!busy) onOrder(refill); }}>Order {n(refill)} to refill</button>)}
+            : change?.ordering ? <button type="button" data-next className={styles.main} aria-disabled>Bring it in</button>
+            : isLow(item) && !open.length && !arrived && <button type="button" data-next className={styles.main} aria-disabled={busy} onClick={() => { if (!busy) onOrder(refill); }}>Order {n(refill)} to reach {n(quantity + refill)}</button>)}
         </div>
       )}
       <details className={styles.more}>
@@ -139,7 +139,7 @@ function Receive({ order, busy, receiving, late, onReceive }: { order: PurchaseO
   const waits = busy || !ready;
   return (
     <button type="button" data-next data-order={order.id} className={styles.main} aria-disabled={waits} aria-busy={receiving} onClick={() => { if (!waits) onReceive(order); }}>
-      {receiving ? 'Receiving' : 'Receive the delivery'}
+      {receiving ? 'Bringing it in' : 'Bring it in'}
     </button>
   );
 }

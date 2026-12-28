@@ -6,7 +6,9 @@ import { useAuth } from '../../hooks/useAuth';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { DEMO, NEEDS_SERVER, SAMPLE, TOO_MANY_VISITS, startInBrowser } from '../../lib/demo';
 import Scene from '../floor/Scene';
-import { lowestFirst, type SceneItem } from '../floor/plan';
+import { wasPlayed } from '../floor/past';
+import { BEGINS, TITLE, lowestFirst, type SceneItem } from '../floor/plan';
+import { isLow, wantsStillness } from '../floor/stack';
 import firstStock from '../floor/firstStock.json';
 import styles from './DemoGate.module.css';
 
@@ -84,10 +86,12 @@ function Waking({ mayStart }: { mayStart: boolean }) {
   const slow = passed >= SLOW_MS;
   const stacked = useMediaQuery('(max-width: 1100px)');
   const narrow = useMediaQuery('(max-width: 719px)');
-  const groups = useMemo(() => lowestFirst(STOCK).map((group) => ({ ...group, plain: true })), []);
+  const groups = useMemo(() => lowestFirst(STOCK).map((group) => ({ ...group, plain: true })), []); // In the order of today.
+  const named = useMemo(() => new Set(STOCK.filter(isLow).map((i) => i.id)), []);
+  const [stock] = useState(() => (wasPlayed() || wantsStillness() ? STOCK : STOCK.map((i) => ({ ...i, quantity: BEGINS[i.sku] ?? i.quantity }))));
 
   return (
-    <Screen scene={<Scene items={STOCK} groups={groups} narrow={narrow} belt headroom={narrow ? 330 : stacked ? 300 : 230} />}>
+    <Screen scene={<Scene items={stock} groups={groups} named={named} narrow={narrow} belt title={stacked ? undefined : TITLE} />}>
       <div role="status">
         <h1 className={styles.title}>{slow ? 'Waking up the demo server' : 'Opening the dashboard'}</h1>
         {slow && <p className={styles.text}>This usually takes under a minute. The dashboard then opens by itself.</p>}
@@ -127,7 +131,7 @@ function Screen({ scene, children }: { scene?: ReactNode; children: ReactNode })
       <p className={styles.strip}>Sample data. No account needed.</p>
       <div className={styles.brand}>LogisticsPulse</div>
       <div className={styles.floor}>
-        {scene ?? <Scene items={[]} groups={[]} />}
+        <div className={styles.scene}>{scene ?? <Scene items={[]} groups={[]} />}</div>
         <div className={styles.words}>{children}</div>
       </div>
     </main>

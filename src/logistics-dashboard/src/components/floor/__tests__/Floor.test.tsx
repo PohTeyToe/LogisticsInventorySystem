@@ -20,10 +20,10 @@ describe('The stock on the floor', () => {
     show()
     await choose('Neoprene Gasket Sheet')
     expect(screen.getByText('8 below the reorder level.')).toBeInTheDocument()
-    await press(/^Order 18 to refill$/) // Enough for twice the reorder level.
+    await press(/^Order 18 to reach 20$/) // Enough for twice the reorder level.
     expect(await screen.findByText(/Two have an order on the way/)).toBeInTheDocument()
-    await waitFor(() => expect(label().getAllByRole('button').filter((button) => !button.matches('[data-undo]')).map((button) => button.textContent)).toEqual(['Receive the delivery']))
-    await press(/^Receive the delivery$/)
+    await waitFor(() => expect(label().getAllByRole('button').filter((button) => !button.matches('[data-undo]')).map((button) => button.textContent)).toEqual(['Bring it in']))
+    await press(/^Bring it in$/)
     await screen.findByText('3 stacks of 32')
     await waitFor(() => expect(inStock()).toBe('20'))
     expect(onFloor('Neoprene Gasket')).toBe('20')
@@ -33,7 +33,7 @@ describe('The stock on the floor', () => {
   it('places one order for two taps, also while the list of orders is slow', async () => {
     show()
     await choose('Neoprene Gasket Sheet')
-    const order = await screen.findByRole('button', { name: 'Order 18 to refill' })
+    const order = await screen.findByRole('button', { name: 'Order 18 to reach 20' })
     const before = ordered().length
     client.defaults.adapter = async (config) => {
       if (config.method === 'get') await pause(2_000)
@@ -43,7 +43,7 @@ describe('The stock on the floor', () => {
     order.click() // Before the page is drawn again.
     await waitFor(() => expect(ordered()).toHaveLength(before + 1))
     // The next step is there without waiting for the list.
-    expect(await screen.findByRole('button', { name: 'Receive the delivery' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Bring it in' })).toBeInTheDocument()
     await pause(300)
     expect(ordered()).toHaveLength(before + 1)
   })
@@ -51,9 +51,9 @@ describe('The stock on the floor', () => {
   it('keeps the focus on the next step, up to the delivery', async () => {
     show()
     await choose('Neoprene Gasket Sheet')
-    ;(await screen.findByRole('button', { name: 'Order 18 to refill' })).focus()
+    ;(await screen.findByRole('button', { name: 'Order 18 to reach 20' })).focus()
     fireEvent.click(document.activeElement!)
-    await waitFor(() => expect(document.activeElement).toHaveTextContent('Receive the delivery'))
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Bring it in'))
     await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-disabled', 'false'))
     fireEvent.click(document.activeElement!)
     expect(await screen.findByText('18 delivered.')).toBeInTheDocument()

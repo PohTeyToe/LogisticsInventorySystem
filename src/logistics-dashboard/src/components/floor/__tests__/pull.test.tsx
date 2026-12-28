@@ -218,7 +218,7 @@ describe('Pulling a stack', () => {
     show() // With nothing in memory.
     await choose()
     await waitFor(() => expect(outlined(ROLL)).toBeInTheDocument())
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(crane()).toBeInTheDocument())
     expect(outlined(ROLL)).toBeInTheDocument()
     expect(screen.getByText('19 coming down.')).toBeInTheDocument()
@@ -244,8 +244,8 @@ describe('Pulling a stack', () => {
 
     it('takes all the steps that are left, one after the other and once', async () => {
       const steps = await order(() => 'saved')
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Receive the delivery' })).not.toHaveAttribute('aria-disabled', 'true'))
-      const button = screen.getByRole('button', { name: 'Receive the delivery' })
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bring it in' })).not.toHaveAttribute('aria-disabled', 'true'))
+      const button = screen.getByRole('button', { name: 'Bring it in' })
       button.click()
       button.click()
       await waitFor(() => expect(status()).toBe('Delivered'))
@@ -255,7 +255,7 @@ describe('Pulling a stack', () => {
 
     it('says how far it came when a step is not done, and goes on from there', async () => {
       const steps = await order((step) => (step === 2 ? 'refused' : 'saved'))
-      await press(/^Receive the delivery$/)
+      await press(/^Bring it in$/)
       expect(await screen.findByRole('alert')).toHaveTextContent(`${ROLL}: The order is approved so far. The next step did not go through.`)
       expect(inStock()).toBe('12')
       expect(outlined(ROLL)).toBeInTheDocument()
@@ -299,7 +299,7 @@ describe('Pulling a stack', () => {
     expect(ordered()).toHaveLength(ORDERS)
     fireEvent.change(list, { target: { value: (within(list).getAllByRole('option')[1] as HTMLOptionElement).value } })
     await press(/^Order 20$/)
-    expect(await screen.findByRole('button', { name: 'Receive the delivery' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Bring it in' })).toBeInTheDocument()
     expect(ordered()).toHaveLength(ORDERS + 1)
     expect(ordered().at(-1)).toMatchObject({ items: [{ quantity: 20 }] })
   })
@@ -316,7 +316,7 @@ describe('Pulling a stack', () => {
     await choose('First Aid Kit')
     await choose()
     expect(label().getByText('All 2 orders')).toHaveAttribute('href', '/purchase-orders')
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(inStock()).toBe('21'))
     await waitFor(() => expect(part(ROLL)).toHaveAccessibleName(/5 on order$/))
     await waitFor(() => expect(screen.queryByText('9 delivered.')).not.toBeInTheDocument(), { timeout: 8_000 })
@@ -335,8 +335,8 @@ describe('Pulling a stack', () => {
       await act(() => pause(300))
       expect(line()).toBe('Ordering 7.')
       // The button is already the one for what comes next, and waits.
-      expect(label().getByRole('button', { name: 'Receive the delivery' })).toHaveAttribute('aria-disabled', 'true')
-      expect(label().queryByText(/^Order \d+ to refill$/)).not.toBeInTheDocument()
+      expect(label().getByRole('button', { name: 'Bring it in' })).toHaveAttribute('aria-disabled', 'true')
+      expect(label().queryByText(/^Order \d+ to reach \d+$/)).not.toBeInTheDocument()
       const leaving = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(leaving)
       expect(leaving.defaultPrevented).toBe(true) // The browser asks before it loses the order.
@@ -480,7 +480,7 @@ describe('Pulling a stack', () => {
     expect(await screen.findByText('8 on order.')).toBeInTheDocument()
     expect(screen.queryByText('Ordered 16.')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(ordered().at(-1)!.status).toBe('Delivered'))
     expect(stored().quantity).toBe(36)
   })
@@ -494,9 +494,9 @@ describe('Pulling a stack', () => {
     const first = ordered().at(-1)!
     for (const status of ['Approved', 'Shipped', 'Delivered']) await client.put(`/api/purchaseorder/${first.id}/status`, { status })
     await client.post('/api/purchaseorder', { supplierId: first.supplierId, items: [{ inventoryItemId: item.id, quantity: 8, unitPrice: 1 }] })
-    await press(/^Receive the delivery$/) // This window has not heard of any of that.
+    await press(/^Bring it in$/) // This window has not heard of any of that.
     expect(await screen.findByText(/^16 (coming down|delivered)\.$/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Receive the delivery' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bring it in' })).not.toBeInTheDocument()
     await waitFor(() => expect(line()).toBe('8 on order.'), { timeout: 8_000 })
     expect(ordered().at(-1)!.status).toBe('Pending')
     await waitFor(() => expect(inStock()).toBe('28'))
@@ -509,7 +509,7 @@ describe('Pulling a stack', () => {
     expect(screen.getByText('Also brings 12 Steel Round Bar 25mm.')).toBeInTheDocument()
     for (const name of ['Aluminum Sheet', 'Steel Round Bar']) expect(outlined(name)).toBeInTheDocument()
     expect(document.querySelectorAll('[class*="ordered"]')).toHaveLength(2)
-    await press(/^Receive the delivery$/)
+    await press(/^Bring it in$/)
     await waitFor(() => expect(crane()).toBeInTheDocument())
     expect(document.querySelectorAll('[data-crane]')).toHaveLength(1)
     await waitFor(() => expect(onFloor('Aluminum Sheet')).toBe('50'))

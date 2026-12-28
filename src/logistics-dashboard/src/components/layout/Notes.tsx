@@ -17,7 +17,7 @@ export default function Notes({ replacesCopy }: { replacesCopy: boolean }) {
       {SAMPLE && !SAMPLE_BUILD && (awake
         ? <button type="button" onClick={goToLiveServer}><span className={styles.wide}>The live server is ready. Go there</span><span className={styles.short}>Go to the live server</span></button>
         : <span className={styles.asleep}>The live server is still waking up.</span>)}
-      <button type="button" onClick={() => void startOver()}>Start over</button>
+      <button type="button" onClick={() => void startOver()}>Reset the data</button>
     </aside>
   );
 }

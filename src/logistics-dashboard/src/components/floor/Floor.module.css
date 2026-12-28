@@ -22,12 +22,10 @@
 }
 .head p { margin-top: 14px; font-size: 16px; line-height: 1.4; }
 .head .spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.head .hint { margin-top: 16px; max-width: 22em; }
-/* The run through the last days: which day it is, and later the way to see it again. In the place of the hint. */
-.head .past { display: flex; align-items: baseline; gap: 6px; margin-top: 16px; font-size: 19px; }
-.past time { min-width: 3.6em; font-weight: 760; font-variant-numeric: tabular-nums; }
+.head .what { margin-top: 14px; font-size: 18px; }
+/* The run through the last days: to leave it, and later to see it again. */
+.head .past { margin-top: 2px; }
 .past button { padding: 6px 0; border: 0; background: none; color: inherit; font: 600 15px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.head .over { margin-top: 2px; }
 .head b { font-weight: 720; }
 .head a, .retry { color: inherit; font: inherit; font-weight: 650; text-decoration: underline; background: none; border: 0; cursor: pointer; }
 
@@ -48,16 +46,17 @@
 /* One under the other: the words, the floor, and the label within reach of the thumb. */
 @media (max-width: 1100px) {
   /* Its height is the same with and without the line about the past, so that the floor stays where it is. */
-  .floor { --card: 118px; --words: calc(24.2vw + 58px); height: auto; min-height: 0; max-height: none; overflow: visible; background: var(--concrete); }
+  .floor { --card: 118px; --words: calc(16.1vw + 56px); height: auto; min-height: 0; max-height: none; overflow: visible; background: var(--concrete); }
   .head { position: static; max-width: none; min-height: var(--words); padding: 12px 18px 6px; }
   .head h2 { font-size: clamp(26px, 8.2vw, 52px); }
-  .head .past, .head .over { margin-top: 4px; font-size: 17px; }
+  .head .past { margin-top: 4px; }
   .head p { margin-top: 8px; font-size: 15px; line-height: 1.35; }
-  .scene { position: relative; inset: auto; height: clamp(220px, calc(100svh - var(--strip-height) - var(--header-height) - var(--words) - var(--card)), 660px); }
+  .scene { position: relative; inset: auto; height: clamp(340px, calc(100svh - var(--strip-height) - var(--header-height) - var(--words) - var(--card)), 660px); }
   .search { flex: 1 1 100%; }
   .filters select { flex: 1 1 40%; min-width: 0; max-width: none; height: 42px; font-size: 16px; }
   /* Always as high as a card, so that choosing a stack moves nothing. */
   .card { position: relative; min-height: var(--card); background: var(--bg-deep); }
-  .card > .hint { display: grid; align-items: center; min-height: var(--card); padding: 0 18px; border-top: 2px solid var(--ink); font-size: 19px; line-height: 1.3; font-weight: 620; text-wrap: balance; }
+  .card > .what { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--card); padding: 0 18px; border-top: 2px solid var(--ink); font-size: 18px; line-height: 1.25; font-weight: 620; }
+  .what button { display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 10px 0 16px; border: 0; border-radius: 3px; background: var(--ink); color: var(--paper); font: 720 16px var(--font-ui); white-space: nowrap; cursor: pointer; }
 }
-@media (min-width: 720px) and (max-width: 1100px) { .floor { --words: 112px; } .scene { max-height: 680px; } .head h2 { max-width: none; } }
+@media (min-width: 720px) and (max-width: 1100px) { .floor { --words: 156px; } .scene { max-height: 680px; } .head h2 { max-width: none; } }

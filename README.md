@@ -11,7 +11,7 @@ A multi-tenant logistics and inventory management platform built with ASP.NET Co
 
 ![The dashboard: every product is a stack of the goods themselves, the lowest first, and the yellow reaches up to the reorder level. The first stack is being pulled up to order](docs/images/dashboard.webp)
 
-Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering, and the lowest ones stand first. When the dashboard opens, it plays the last days from the recorded stock movements, once, and ends on today. Nothing is saved by that, and the first touch or key ends it.
+Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering, and the lowest ones stand first. When the dashboard opens, it first tells why: the last delivery and the last goods out of the lowest stacks, one after the other, from the recorded stock movements. That is only a picture, so nothing is saved, and the first touch or key ends it.
 
 Pull a stack up, and that many are ordered: their outline stays on it until the delivery comes, and a crane sets it down. Pull it down to use some, and the boxes fall on the belt and ride out, which is a stock movement. Both can be undone. A pull counts only for the number it was made at: if somebody else changes the stock meanwhile, nothing is saved. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
 

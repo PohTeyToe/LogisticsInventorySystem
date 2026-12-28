@@ -1,12 +1,9 @@
 /** What a crane brings: the drawing, and where its left upper corner has to be in the end. */
-export interface Load { x: number; y: number; width: number; height: number; svg: string; /** It comes out from under this. */ roof: number; quick?: boolean }
+export interface Load { x: number; y: number; width: number; height: number; svg: string; /** It comes out from under this. */ roof: number }
 interface Job { load: Load; onLand: () => void; onGone: () => void }
 
-/** How long it takes: down, and until it is gone again. Quicker when it only shows what has been. */
-export const CRANE = {
-  now: { down: 1_000, rest: 260, all: 1_960 },
-  quick: { down: 760, rest: 160, all: 1_440 },
-};
+/** How long it takes: down, and until it is gone again. */
+export const CRANE = { down: 1_000, rest: 260, all: 1_960 };
 
 /**
  * One crane for the whole floor: it comes down with a load, sets it down and goes up again, and then brings the next one.
@@ -20,8 +17,8 @@ export function createCrane(layer: HTMLElement) {
   function next() {
     const job = waiting.shift();
     if (!job) return;
-    const { width, height, svg, x, roof, quick } = job.load;
-    const { down, rest, all } = quick ? CRANE.quick : CRANE.now;
+    const { width, height, svg, x, roof } = job.load;
+    const { down, rest, all } = CRANE;
     const y = job.load.y - roof;
     const w = width + 12;
     const element = document.createElement('div');

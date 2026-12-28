@@ -3,9 +3,10 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import client from '../../../api/client'
 import { sampleAdapter } from '../../../sample/adapter'
 import type { StockMovement } from '../../../types'
-import { CRANE } from '../crane'
-import { pastOf, provenChanges } from '../past'
-import { COPY, ORDERS, choose, crane, inStock, onFloor, part, pause, show } from './onTheFloor'
+import guest from '../../../sample/guest.json'
+import { beginning, provenChanges, storyOf } from '../past'
+import { BEGINS } from '../plan'
+import { COPY, ORDERS, choose, crane, inStock, onFloor, ordered, part, pause, press, show } from './onTheFloor'
 
 const DAY = 86_400_000
 const moved = (id: number, day: number, itemSku: string, type: StockMovement['type'], quantity: number) => ({ id, itemSku, itemName: itemSku, type, quantity, reason: '', movementReasonCode: null, timestamp: new Date(day * DAY).toISOString() }) as StockMovement
@@ -26,27 +27,38 @@ describe('What the records prove', () => {
   })
 })
 
-describe('The run', () => {
-  const items = Array.from({ length: 30 }, (_, i) => item(i + 1, 30))
-  const many = items.flatMap(({ id, sku }) => [moved(id * 2, id, sku, 'OUT', 20), moved(id * 2 + 1, id + 0.5, sku, 'IN', 25)])
-  const past = pastOf(many, items, new Set(items.map((i) => i.id)), () => 5)!
+describe('The story', () => {
+  /** Twenty stacks, all low, and each of them got something and lost more. */
+  const items = Array.from({ length: 20 }, (_, i) => item(i + 1, 3))
+  const many = items.flatMap(({ id, sku }) => [moved(id * 2, id, sku, 'IN', 10 + id), moved(id * 2 + 1, id + 0.5, sku, 'OUT', 9 + id)])
 
-  it('ends on today', () => {
-    const at = new Map(items.map((i) => [i.id, past.start.get(i.id) ?? i.quantity]))
-    for (const { id, to } of past.steps) if (id && to !== undefined) at.set(id, to)
-    expect([...at.values()].every((quantity) => quantity === 30)).toBe(true)
+  it('is a few things about the lowest stacks, in the order they happened, up to today', () => {
+    const story = storyOf(many, items)
+    expect(story).toHaveLength(4)
+    expect(new Set(story.map((c) => c.id)).size).toBe(2)
+    expect([...story].sort((a, b) => a.at - b.at)).toEqual(story)
+    const now = beginning(story)
+    for (const { id, from, to } of story) { expect(now.get(id)).toBe(from); now.set(id, to) }
+    expect([...now.values()]).toEqual([3, 3])
   })
-  it('has one stack that gives something away at a time, one crane, and few trips', () => {
-    const cranes = past.steps.filter((step) => step.crane)
-    expect(cranes.length).toBeLessThanOrEqual(3)
-    cranes.slice(1).forEach((step, i) => expect(step.at - cranes[i].at).toBeGreaterThanOrEqual(CRANE.quick.all))
-    const goes = past.steps.filter((step) => !step.crane && step.id).map((step) => step.at)
-    expect(new Set(goes).size).toBe(goes.length)
-    expect(past.ends).toBeLessThan(11_000)
+  it('says why, where the record does', () => {
+    const why = (type: StockMovement['type'], quantity: number, reason: string, now: number, before = 40) => storyOf([moved(1, 1, 'S1', 'ADJUSTMENT', before), { ...moved(2, 2, 'S1', type, quantity), reason }], [item(1, now)]).at(-1)?.text
+    expect(why('OUT', 24, 'Order fulfillment #4522 - Atlas Construction', 6, 30)).toBe('24 go out for Atlas Construction.')
+    expect(why('OUT', 1, 'Taken from the stack', 6, 7)).toBe('1 goes out.')
+    expect(why('ADJUSTMENT', 2, 'Cycle count - 5 gaskets degraded in storage', 2, 7)).toBe('5 gaskets degraded in storage.')
+    expect(why('ADJUSTMENT', 2, 'Cycle count - miscount corrected', 2, 7)).toBe('5 fewer than recorded.')
   })
-  it('is not there when there is hardly anything to show', () => {
-    expect(pastOf(many.slice(0, 2), items, new Set([1]), () => 5)).toBeUndefined()
-    expect(pastOf(many, items, new Set(), () => 5)).toBeUndefined()
+  it('leaves out what was taken back, what is not low, and what the records do not say', () => {
+    expect(storyOf([moved(1, 1, 'S1', 'OUT', 5), moved(2, 2, 'S1', 'OUT', 2), { ...moved(3, 3, 'S1', 'IN', 2), reason: 'Undone: movement 2' }], [item(1, 3)])).toMatchObject([{ from: 8, to: 3 }])
+    expect(storyOf([moved(1, 1, 'S1', 'OUT', 5)], [item(1, 30)])).toEqual([])
+    expect(storyOf([moved(1, 1, 'S1', 'ADJUSTMENT', 3)], [item(1, 3)])).toEqual([])
+  })
+  it('of a new floor begins with what the waiting screen shows', () => {
+    const movements = guest.movements.map((m) => ({ ...m, itemSku: m.itemSKU })) as unknown as StockMovement[]
+    const story = storyOf(movements, guest.items)
+    expect(story.map((c) => c.text)).toEqual(['40 arrive.', '44 go out for Atlas Construction.', '5 gaskets degraded in storage.'])
+    const start = beginning(story)
+    expect(Object.fromEntries([...start].map(([id, quantity]) => [guest.items.find((i) => i.id === id)!.sku, quantity]))).toEqual(BEGINS)
   })
 })
 
@@ -59,17 +71,28 @@ describe('Opening the dashboard', () => {
     writes.length = 0
     client.defaults.adapter = (config) => { if (config.method !== 'get') writes.push(config.url!); return sampleAdapter(config) }
     show()
-    return waitFor(() => expect(line()).toMatch(/^How it got here: .*Skip$/))
+    return waitFor(() => expect(line()).toBe('Skip'))
   }
   const low = () => document.querySelectorAll('[data-low]').length
+  const says = () => document.querySelector('#floor-title')!.textContent
+  const told = () => [...document.querySelectorAll('[class*="told"] b')].map((e) => e.textContent).join(' ')
 
   it('plays the last days by itself, once, ends on today, and has saved nothing', async () => {
     await open()
     expect(onFloor(GASKET)).toBe('7')
     expect(part(GASKET)).toHaveAccessibleName(/: 2 in stock/) // Whoever hears it hears today.
-    expect(screen.getByRole('heading', { name: '4 of 32 warehouse products are running low.' })).toBeInTheDocument()
-    await waitFor(() => expect(crane()).toBeInTheDocument())
-    await waitFor(() => expect(line()).toBe('Play again'), { timeout: 12_000 })
+    expect(says()).toBe('A warehouse. How stock ran low.') // No number that the picture does not show.
+    const heard: string[] = []
+    const cranes = new Set<string>()
+    const watch = new MutationObserver(() => { if (told() && heard.at(-1) !== told()) heard.push(told()); if (crane() && told()) cranes.add(told()) })
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+    await waitFor(() => expect(line()).toBe('Play again'), { timeout: 14_000 })
+    watch.disconnect()
+    expect(heard).toEqual([
+      '40 arrive.', '44 go out for Atlas Construction.', '44 go out for Atlas Construction. 3 left.', '5 gaskets degraded in storage.', '5 gaskets degraded in storage. 2 left.',
+    ])
+    expect(cranes.size).toBe(1)
+    expect(says()).toBe('4 of 32 products are running low.')
     expect(onFloor(GASKET)).toBe('2')
     expect(low()).toBe(4)
     expect(crane()).toBeNull()
@@ -82,6 +105,36 @@ describe('Opening the dashboard', () => {
     expect(onFloor(GASKET)).toBe('7')
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
     expect(onFloor(GASKET)).toBe('2')
+  })
+
+  it('leaves the names under the low stacks, and says how to pull until somebody has', async () => {
+    show()
+    const hint = 'Pull up to order, down to use some.'
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+    expect([...document.querySelectorAll('[class*="_name_"]')].map((e) => e.textContent).sort()).toEqual(['Copper Wire Spool 2.5mm', 'N95 Respirator 20-Pack', GASKET, 'Solid State Relay 40A'])
+    const at = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', y: number) => fireEvent[type](part(GASKET), { button: 0, buttons: 1, clientX: 10, clientY: 500 + y, pointerType: 'mouse', pointerId: 1 })
+    at('pointerDown', 0)
+    at('pointerMove', -200)
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    at('pointerUp', -200)
+    await waitFor(() => expect(ordered()).toHaveLength(ORDERS + 1)) // The next test begins with a new floor.
+    cleanup()
+    show()
+    await waitFor(() => expect(part(GASKET)).toBeInTheDocument())
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+  })
+
+  it('counts a delivery in the headline when it has landed, and not before', async () => {
+    show()
+    await choose(GASKET)
+    await press(/^Order 18 to reach 20$/)
+    const seen: string[] = []
+    const watch = new MutationObserver(() => { const now = `${says()} ${onFloor(GASKET)}`; if (seen.at(-1) !== now) seen.push(now) })
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+    await press(/^Bring it in$/)
+    await waitFor(() => expect(says()).toBe('3 of 32 products are running low.'))
+    watch.disconnect()
+    expect(seen).toEqual(['4 of 32 products are running low. 2', '3 of 32 products are running low. 20'])
   })
 
   it('stops for a hand, which then pulls from what is really there', async () => {

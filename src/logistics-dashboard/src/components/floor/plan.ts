@@ -20,6 +20,11 @@ export const toSceneItem = (item: InventoryItem, onOrder: Map<string, number>, o
   incoming: onOrder.get(item.sku) ?? 0, ordered, warehouse: item.warehouseName ?? '', category: item.categoryName ?? '',
 });
 
+/** What the heading on the left takes. */
+export const TITLE = { share: 0.44, height: 262 };
+/** What stood on a new floor when the story begins that the dashboard tells first. The waiting screen starts there, so that no number jumps. A test holds it to the records. */
+export const BEGINS: Record<string, number> = { 'RBR-GSK-033': 7, 'RLY-SSR-005': 7 };
+
 export interface FloorGroup {
   name: string;
   /** From left to right. */

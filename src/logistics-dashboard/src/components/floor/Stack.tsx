@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { Move } from 'lucide-react';
-import type { BeltYard } from './belt';
+import { SINK_MS, type BeltYard } from './belt';
 import { TIP, boxSvg, dropOn, tipped, type Box } from './boxes';
 import type { Crane } from './crane';
 import type { SceneItem } from './plan';
@@ -15,14 +15,16 @@ export interface Acts {
   /** Let go this many units away from the stock that the hand had in it. Tells whether it counts. */
   onRelease?: (id: number, by: number, stock: number) => boolean;
   onCount?: (id: number, quantity: number | undefined) => void;
+  /** Goods are in the air, and this many are still there without them. Nothing when they have landed. */
+  onAir?: (id: number, quantity: number | undefined) => void;
   onLift?: (id: number, e: PointerEvent) => void;
   /** Whether what comes now was only just taken off. */
   comesBack?: (id: number) => boolean;
   /** Says it to a screen reader. */
   say?: (text: string) => void;
 }
-/** Shows a count that was there once, without changing what is there. */
-export interface Player { show: (quantity: number | undefined) => void; crane: (quantity: number) => void }
+/** Shows a count that was there once, without changing what is there. `take` tells how long it needs. */
+export interface Player { show: (quantity: number | undefined) => void; crane: (quantity: number) => void; take: (quantity: number) => number }
 /** One hand at a time. The keys give way to a pointer. */
 export interface Hands { id?: number; keyed?: boolean; drop?: () => void }
 
@@ -49,6 +51,12 @@ interface StackProps {
   belt: RefObject<BeltYard | null>;
   /** Nothing of it comes higher than this: under the heading, below its words. */
   roof: number;
+  /** Its name stands under it. */
+  named: boolean;
+  /** Over the grip that shows where to begin. */
+  invite?: string;
+  /** It has just become low. */
+  lit: boolean;
   /** Its number always shows. Otherwise only where it helps: on a low stack, and on the one that somebody holds or points at. */
   counted: boolean;
   /** The part of the floor that is in the window. */
@@ -62,10 +70,15 @@ interface StackProps {
 const BACK_MS = 440;
 const FIRST_MS = 200;
 const MOST = 12;
+/** In the run, goods go from the top to the belt in a few bundles, one after the other. */
+const BUNDLES = 6;
+const BUNDLE_MS = 280;
 /** A box that the hand has only just taken off comes back this fast. */
 const RECALL_MS = 190;
 /** A click may slip this far. */
 const CLEAR = 4;
+/** Under the floor: the number. */
+export const COUNT = 26;
 /** The grip on top of a stack: at least as large as a fingertip. */
 const GRIP = 46;
 const n = (value: number) => value.toLocaleString();
@@ -86,7 +99,7 @@ interface Hand {
 
 const alike = <T extends object>(a: T, b: T) => (Object.keys(a) as (keyof T)[]).every((key) => Object.is(a[key], b[key])) && Object.keys(a).length === Object.keys(b).length;
 
-const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, reachable, selects, pulls, lifts, locked, actsRef, handsRef, onStep, craneRef, belt, roof, counted, players, view, names }: StackProps) {
+const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, reachable, selects, pulls, lifts, locked, actsRef, handsRef, onStep, craneRef, belt, roof, named, invite, lit, counted, players, view, names }: StackProps) {
   const { id, sku, reorderLevel } = item;
   const [shown, setShown] = useState(item.quantity);
   const root = useRef<HTMLDivElement>(null);
@@ -121,14 +134,15 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     callOff.current?.();
     callOff.current = null;
     setLanding(undefined);
-  }, []);
+    actsRef.current.onAir?.(id, undefined);
+  }, [id, actsRef]);
   /** The crane brings what stands between these two counts. No crane brings more than the window can show: to a stack that is higher, it comes down at the edge. */
-  const lower = useCallback((from: number, to: number, quick: boolean, onLand: () => void, onGone: () => void) => {
+  const lower = useCallback((from: number, to: number, onLand: () => void, onGone: () => void) => {
     const { x: left, width: w, line: l, floor: f, roof: r, selected: first } = place.current;
     const gauge = measure(sku, to, reorderLevel, w, l);
     const seen = Math.min(to, Math.max(1, Math.floor((f - r - 40) / gauge.perUnit)));
     const low = Math.max(0, Math.min(from, seen - 2 * Math.max(1, Math.round(gauge.units))));
-    callOff.current = craneRef.current!.deliver({ x: left, y: f - seen * gauge.perUnit, width: w, roof: r, quick, ...drawLoad(sku, low, seen, gauge, w, id) }, first, onLand, () => { callOff.current = null; onGone(); });
+    callOff.current = craneRef.current!.deliver({ x: left, y: f - seen * gauge.perUnit, width: w, roof: r, ...drawLoad(sku, low, seen, gauge, w, id) }, first, onLand, () => { callOff.current = null; onGone(); });
   }, [id, sku, reorderLevel, craneRef]);
 
   // What was there once is only drawn. The real count stays beside it, and every hand and every save goes by that one.
@@ -139,14 +153,33 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     const draw = (quantity: number | undefined) => { pastNow.current = quantity; setPast(quantity); };
     all.set(id, {
       show: (quantity) => { if (quantity === undefined) { callOff.current?.(); callOff.current = null; } draw(quantity); },
-      crane: (quantity) => lower(pastNow.current ?? shownNow.current, quantity, true, () => draw(quantity), () => {}),
+      crane: (quantity) => lower(pastNow.current ?? shownNow.current, quantity, () => draw(quantity), () => {}),
+      take: (quantity) => {
+        const from = pastNow.current ?? shownNow.current;
+        const { x: left, width: w, line: l, floor: f } = place.current;
+        const gauge = measure(sku, from, reorderLevel, w, l);
+        const [first, last] = [piecesFor(from, gauge.units), piecesFor(quantity, gauge.units)];
+        const bundles = clamp(first - last, 1, BUNDLES);
+        const after = (i: number) => (i === bundles ? quantity : Math.min(from, (first - Math.round(((first - last) * i) / bundles)) * gauge.units));
+        const go = (i: number) => {
+          const [low, high] = [after(i + 1), i ? after(i) : from];
+          const load = drawLoad(sku, low, high, gauge, w, id);
+          belt.current?.sink(id, i, load.svg, w, load.height, left, f - high * gauge.perUnit);
+          draw(low);
+          if (i + 1 < bundles) timer = window.setTimeout(() => go(i + 1), BUNDLE_MS);
+        };
+        let timer = 0;
+        callOff.current = () => clearTimeout(timer);
+        go(0);
+        return (bundles - 1) * BUNDLE_MS + SINK_MS;
+      },
     });
     return () => { all.delete(id); };
-  }, [id, players, lower]);
+  }, [id, sku, reorderLevel, players, belt, lower]);
   const [again, setAgain] = useState(0);
   const latest = useRef(item.quantity);
   useLayoutEffect(() => { latest.current = item.quantity; });
-  useEffect(() => {
+  useLayoutEffect(() => { // Before the page says anywhere that the goods are there.
     const from = shownNow.current;
     const to = item.quantity;
     if (from === to) return;
@@ -188,7 +221,8 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (to < from || wantsStillness() || pastNow.current !== undefined || !craneRef.current) { show(to); return; }
     setLanding({ units: to - from, down: false });
-    lower(from, to, false, () => { show(to); setLanding((now) => now && { ...now, down: true }); }, () => setLanding(undefined));
+    actsRef.current.onAir?.(id, from);
+    lower(from, to, () => { show(to); actsRef.current.onAir?.(id, undefined); setLanding((now) => now && { ...now, down: true }); }, () => setLanding(undefined));
     return arriveNow;
   }, [id, sku, item.quantity, again, reorderLevel, craneRef, belt, actsRef, show, arriveNow, lower]);
   // What the hand left there and what the page knows must end up the same, also when nothing was saved.
@@ -303,7 +337,8 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
   const low = isLow({ quantity: units, reorderLevel });
 
   // The card names the chosen stack. This is for the one under the pointer, and for what the hand has pulled.
-  const says = by ? `${by < 0 ? '−' : '+'}${n(Math.abs(by))}` : live ? '' : lifts && selected ? item.name : over && !(selected && !cue) ? item.name : '';
+  const invites = !!invite && selected && cue && !live;
+  const says = invites ? invite : by ? `${by < 0 ? '−' : '+'}${n(Math.abs(by))}` : live ? '' : lifts && selected ? item.name : over && !named && !(selected && !cue) ? item.name : '';
   /** Keeps it inside the window. Its width is read once for each length. */
   const fit = useCallback(() => {
     const element = tag.current;
@@ -311,9 +346,10 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
     const { left, width: wide } = view.current;
     const middle = place.current.x + place.current.width / 2;
     const half = element.offsetWidth / 2;
+    const from = element.dataset.invites ? place.current.x - 4 : left + 8; // The invitation leaves the words "Reorder level" free.
     const gone = middle < left - 4 || middle > left + wide + 4;
     element.toggleAttribute('data-gone', gone);
-    element.style.setProperty('--shift', `${gone ? 0 : clamp(0, left + 8 + half - middle, left + wide - 8 - half - middle)}px`);
+    element.style.setProperty('--shift', `${gone ? 0 : Math.min(Math.max(0, from + half - middle), left + wide - 8 - half - middle)}px`);
   }, [view]);
   useLayoutEffect(() => { if (says) fit(); }, [fit, says.length, x, width, says]);
   const tagged = says !== '';
@@ -347,18 +383,12 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
   const shadow = useMemo(() => ({ __html: pieces ? drawOrdered(sku, pieces, width - 8, Math.max(gauge.pieceHeight, 4), id) : '' }), [sku, pieces, width, gauge.pieceHeight, id]);
 
   // Each box that goes or comes is felt by the hand that does it. What goes falls on the belt.
-  const mover = live ? 'hand' : past !== undefined ? 'past' : undefined;
-  const last = useRef<{ top: number; pieces: number; stands: number; by?: string }>({ top, pieces, stands });
+  const last = useRef({ top, pieces, stands, pulled: false });
   useLayoutEffect(() => {
     const before = last.current;
-    last.current = { top, pieces, stands, by: mover };
-    if (!before.by || (before.by === 'past' && mover !== 'past')) return; // Back to today is no change of the stock.
+    last.current = { top, pieces, stands, pulled: live };
+    if (!before.pulled) return;
     for (let k = before.top; k > top && k > before.top - MOST; k--) belt.current?.drop(id, sku, boxOf(k, before.stands), x, k === before.top ? TIP : 0);
-    if (mover === 'past') {
-      if (top === before.top && stands < before.stands && top >= 0) belt.current?.drop(id, sku, boxOf(top, before.stands), x, TIP); // Less than a whole box.
-      if (!callOff.current) for (let k = top; k > before.top && k > top - 4; k--) dropOn(goods.current?.children[k]);
-      return;
-    }
     if (top > before.top) {
       const known = belt.current?.recall(id, top + 1, boxOf, x, RECALL_MS) ?? [];
       for (let k = top; k > before.top && k > top - 4; k--) {
@@ -419,9 +449,10 @@ const Stack = memo(function Stack({ item, x, width, line, floor, selected, cue, 
           {tipping && <Tipping sku={sku} box={tipping} far={far} />}
         </span>
       )}
-      <span className={`${styles.count} ${counted || low || over || live || (selected && !cue) ? '' : styles.quiet}`} style={{ top: floor + 5 }} aria-hidden="true"><b data-count={id}>{n(units)}</b></span>
+      <span className={`${styles.count} ${counted || low || past !== undefined || over || live || (selected && !cue) ? '' : styles.quiet}`} style={{ top: floor + 5 }} aria-hidden="true"><b data-count={id} className={lit ? styles.lit : undefined}>{n(units)}</b></span>
+      {named && <span className={styles.name} style={{ top: floor + COUNT }} aria-hidden="true">{item.name}</span>}
       {says && (
-        <span ref={tag} className={`${styles.tag} ${by ? styles.units : ''} ${under ? styles.under : ''} ${landing ? styles.landing : ''}`} style={{ '--y': `${under ? summit : summit - (gripped ? GRIP : 0)}px` } as CSSProperties} aria-hidden="true">
+        <span ref={tag} data-invites={invites || undefined} className={`${styles.tag} ${by ? styles.units : ''} ${invites ? styles.invite : ''} ${under ? styles.under : ''} ${landing ? styles.landing : ''}`} style={{ '--y': `${under ? summit : summit - (gripped ? GRIP : 0)}px` } as CSSProperties} aria-hidden="true">
           {says}{lifts && <Move size={15} strokeWidth={2.6} />}
         </span>
       )}

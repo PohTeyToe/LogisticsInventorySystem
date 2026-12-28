@@ -44,7 +44,7 @@ test.describe('Navigation', () => {
     await page.goto('/nonexistent-route');
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('link', { name: 'Back to Dashboard' }).click();
-    await expect(page.getByRole('heading', { name: '4 of 32 warehouse products are running low.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '4 of 32 products are running low.' })).toBeVisible();
   });
 
   test('the sign-in pages fit on a phone', async ({ browser }) => {

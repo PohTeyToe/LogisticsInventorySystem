@@ -10,8 +10,8 @@ test.describe('The run through the last days', () => {
     const writes: string[] = [];
     page.on('request', (request) => { if (request.url().includes('/api/') && !['GET', 'OPTIONS'].includes(request.method())) writes.push(request.url()); });
     await page.goto('/');
-    await expect(page.getByText('How it got here:')).toBeVisible({ timeout: 15_000 });
-    expect(await floor(page)).toBeGreaterThan(5); // Not today yet.
+    await expect(page.getByText('How stock ran low.')).toBeVisible({ timeout: 15_000 });
+    expect(await floor(page)).toBeGreaterThan(0); // Not today yet.
     await expect(page.locator('[data-crane]')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible({ timeout: 15_000 });
     expect(await floor(page)).toBe(0);
@@ -24,8 +24,8 @@ test.describe('The run through the last days', () => {
 
   test('gives way to a hand, which pulls from what is really there', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('How it got here:')).toBeVisible({ timeout: 15_000 });
-    const stack = page.getByRole('button', { name: /^LED Panel Light/ });
+    await expect(page.getByText('How stock ran low.')).toBeVisible({ timeout: 15_000 });
+    const stack = page.getByRole('button', { name: /^Neoprene Gasket/ });
     const before = Number(/: (\d+) in stock/.exec((await stack.getAttribute('aria-label'))!)![1]);
     // By its top, which was higher then than it is today.
     const goods = (await page.locator('[data-stack]', { has: stack }).locator('svg[class*="goods"]').boundingBox())!;
@@ -58,7 +58,7 @@ test.describe('Dashboard Page', () => {
   });
 
   test('stands still, with one stack that shows where to begin', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: '4 of 32 warehouse products are running low.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '4 of 32 products are running low.' })).toBeVisible();
     await expect(page.locator('[data-stack]')).toHaveCount(32);
     // The grip is on the scarcest one, which stands first.
     await expect(page.getByRole('slider')).toHaveCount(1);
@@ -86,7 +86,7 @@ test.describe('Dashboard Page', () => {
           const edge = stacks.find((s) => s.left < innerWidth && s.right > innerWidth);
           if (!edge || Math.abs(innerWidth - edge.left - edge.width / 2) > 3) wrong.push('the next stack is not half there');
           const share = box(floor.querySelector('[class*="zone"]')!).height / (box(floor.querySelector('[class*="ground"]')!).top - box(floor).top);
-          if (Math.abs(share - 1 / 3) > 0.02) wrong.push(`the yellow takes ${share.toFixed(2)}`);
+          if (Math.abs(share - 0.28) > 0.02) wrong.push(`the yellow takes ${share.toFixed(2)}`);
           if (box(floor.querySelector('[role="slider"]')!).top < box(floor).top) wrong.push('grip cut off');
         }
         return wrong;
@@ -100,7 +100,7 @@ test.describe('Dashboard Page', () => {
     await pull(page, /^Neoprene Gasket/, -110);
     await expect(card.getByText(/^Ordered \d+\./)).toBeVisible();
     await expect(page.locator('[data-stack] [class*="ordered"]')).toHaveCount(1);
-    await card.getByRole('button', { name: 'Receive the delivery' }).click();
+    await card.getByRole('button', { name: 'Bring it in' }).click();
     await expect(page.locator('[data-crane]')).toHaveCount(1);
     await expect(card.getByText(/^\d+ delivered\.$/)).toBeVisible();
     await expect(page.locator('[data-stack] [class*="ordered"]')).toHaveCount(0);
@@ -150,10 +150,10 @@ test.describe('Dashboard Page', () => {
     await expect(stack).toHaveAccessibleName(/14 in stock/);
     await page.keyboard.press('Enter');
     await expect(stack).toHaveAccessibleName(/5 in stock/);
-    const order = page.getByRole('button', { name: /^Order \d+ to refill$/ });
+    const order = page.getByRole('button', { name: /^Order \d+ to reach \d+$/ });
     await order.focus();
     await page.keyboard.press('Enter');
-    await expect(focused).toHaveText('Receive the delivery');
+    await expect(focused).toHaveText('Bring it in');
     await expect(focused).toHaveAttribute('aria-disabled', 'false');
     await page.keyboard.press('Enter');
     await expect(focused).toHaveText(/^Fire Extinguisher/); // Another Enter does nothing here.

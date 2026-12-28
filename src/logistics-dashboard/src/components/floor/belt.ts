@@ -7,7 +7,7 @@ interface Loose extends Pose {
   stack: number;
   index: number;
   element: HTMLElement;
-  state: 'falls' | 'rides' | 'returns';
+  state: 'falls' | 'sinks' | 'rides' | 'returns';
   vy: number;
   spin: number;
   /** How it lies in the end. */
@@ -25,6 +25,8 @@ interface Parts { seams: SVGPathElement | null; rollers: SVGGElement | null; who
 const GRAVITY = 2_600;
 const SPEED = 360;
 const MOST = 40;
+/** How long a bundle takes from its stack to the belt. */
+export const SINK_MS = 460;
 const part = (t: number) => Math.min(1, Math.max(0, t));
 
 /**
@@ -45,7 +47,7 @@ export function createBelt(layer: HTMLElement) {
   const paint = (b: Loose) => { b.element.style.transform = `translate3d(${b.x - b.width / 2}px, ${b.y - b.height / 2}px, 0) rotate(${b.turn}deg)`; };
   const gone = (b: Loose) => { b.element.remove(); boxes.delete(key(b.stack, b.index)); };
 
-  function make(stack: number, sku: string, index: number, pose: Pose) {
+  function make(stack: number, index: number, pose: Pose, svg: string) {
     const known = boxes.get(key(stack, index));
     if (known) gone(known);
     const [oldest] = boxes.values();
@@ -53,7 +55,7 @@ export function createBelt(layer: HTMLElement) {
     const element = document.createElement('i');
     element.dataset.loose = String(stack);
     element.style.cssText = 'position:absolute;left:0;top:0;will-change:transform';
-    element.innerHTML = `<svg width="${pose.width}" height="${pose.height}" overflow="visible" style="display:block">${boxSvg(sku, { index, width: pose.width + 3, height: pose.height, base: 0 })}</svg>`;
+    element.innerHTML = `<svg width="${pose.width}" height="${pose.height}" overflow="visible" style="display:block">${svg}</svg>`;
     layer.append(element);
     // Each one falls a little differently, and always in front of its own stack.
     const chance = Math.abs(Math.sin(index * 91.7 + stack * 3.1) * 43.7) % 1;
@@ -103,6 +105,12 @@ export function createBelt(layer: HTMLElement) {
     for (const b of [...boxes.values()]) {
       const { x } = b;
       if (b.state === 'falls') fall(b, dt);
+      else if (b.state === 'sinks') {
+        lying = true; // It runs already when the bundle comes.
+        const t = part((now - b.leaves) / SINK_MS);
+        b.y = b.from.y + (b.to.y - b.from.y) * t * t * (3 - 2 * t);
+        if (t >= 1) b.state = 'rides';
+      }
       else if (b.state === 'rides') {
         lying = true;
         b.x += Math.max(0, speed) * dt;
@@ -135,7 +143,13 @@ export function createBelt(layer: HTMLElement) {
     /** A box leaves its stack. */
     drop(stack: number, sku: string, box: Box, x: number, turn: number) {
       if (wantsStillness()) return;
-      make(stack, sku, box.index, { x: x + box.width / 2, y: box.base - box.height / 2, width: box.width - 3, height: box.height, turn });
+      make(stack, box.index, { x: x + box.width / 2, y: box.base - box.height / 2, width: box.width - 3, height: box.height, turn }, boxSvg(sku, box));
+      wake();
+    },
+    /** Part of a stack is set down on the belt, upright and in one piece. */
+    sink(stack: number, index: number, svg: string, width: number, height: number, x: number, top: number) {
+      const pose: Pose = { x: x + width / 2, y: top + height / 2, width, height, turn: 0 };
+      Object.assign(make(stack, index, pose, svg), { state: 'sinks', to: { ...pose, y: ground - height / 2 }, leaves: performance.now() });
       wake();
     },
     /** The hand has turned round: these are on their stack again. Tells which of them are on their way there. */
@@ -156,7 +170,7 @@ export function createBelt(layer: HTMLElement) {
       const now = performance.now();
       list.forEach(({ box, at }, i) => {
         const to: Pose = { x: x + box.width / 2, y: box.base - box.height / 2, width: box.width - 3, height: box.height, turn: 0 };
-        const b = boxes.get(key(stack, box.index)) ?? make(stack, sku, box.index, { ...to, x: right() + box.width * (0.6 + i), y: ground - box.height / 2 });
+        const b = boxes.get(key(stack, box.index)) ?? make(stack, box.index, { ...to, x: right() + box.width * (0.6 + i), y: ground - box.height / 2 }, boxSvg(sku, box));
         Object.assign(b, { state: 'returns', from: { ...b }, to, leaves: now, lands: now + at });
       });
       wake();

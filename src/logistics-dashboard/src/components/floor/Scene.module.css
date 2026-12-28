@@ -11,6 +11,7 @@
 
 /* In a lane of its own before the first stack. */
 .level { position: absolute; font-size: 13px; line-height: 1; font-weight: 650; color: var(--ink); pointer-events: none; }
+.gone { visibility: hidden; }
 .voice { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .stack { position: absolute; top: 0; bottom: 0; left: 0; color: var(--ink); pointer-events: none; }
 .stack > * { pointer-events: none; }
@@ -37,6 +38,19 @@
 .middle .count b { font-size: 15.5px; }
 .narrow .count b { color: var(--text-primary); font-size: 15px; }
 .stack[data-low] .count b { background: var(--ink); color: var(--reorder); }
+
+/* It has just become low, and that is what the eye is meant to see. */
+.lit { animation: lit 0.6s ease-out; }
+@keyframes lit { 30% { transform: scale(1.7); } }
+.name { position: absolute; left: 2px; right: 2px; padding-top: 3px; font-size: 13px; line-height: 1.12; font-weight: 640; font-stretch: 88%; text-align: center; overflow-wrap: anywhere; color: var(--ink); }
+.narrow .name { color: var(--text-primary); font-size: 12.5px; }
+
+/* What happens, right where it happens. */
+.told { position: absolute; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; pointer-events: none; }
+.told time { font-size: 15px; font-weight: 650; }
+.told b { font-size: 26px; line-height: 1.04; font-weight: 800; letter-spacing: -0.025em; text-wrap: balance; }
+.told .left { margin-top: 3px; padding: 1px 8px 4px; border-radius: 3px; background: var(--reorder); color: var(--on-reorder); }
+.narrow .told b { font-size: 21px; }
 
 /* Where it would only distract. It stays in the name of the stack for a screen reader. */
 .quiet { visibility: hidden; }
@@ -73,6 +87,9 @@
 /* Below the edge of the window instead of above it. */
 .under { transform: translate(calc(-50% + var(--shift, 0px)), calc(var(--y) + 8px)); }
 .under::after { display: none; }
+.invite { padding: 9px 13px 11px; font-size: 18px; font-weight: 720; }
+.narrow .invite { padding: 8px 11px 10px; font-size: 16px; }
+@media (max-width: 374px) { .narrow .invite { width: 172px; white-space: normal; } }
 .units { font-size: 27px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
 .tag svg { flex: none; }
 .tag[data-gone], .landing { visibility: hidden; }
