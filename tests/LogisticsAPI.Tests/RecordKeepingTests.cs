@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace LogisticsAPI.Tests
@@ -31,8 +30,7 @@ namespace LogisticsAPI.Tests
                 builder.UseEnvironment("Development");
                 builder.ConfigureServices(services =>
                 {
-                    services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-                    services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connection));
+                    services.ReplaceDatabase(options => options.UseSqlite(_connection));
                 });
             });
         }

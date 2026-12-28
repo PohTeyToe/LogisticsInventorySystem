@@ -2,18 +2,25 @@
 
 ## Prerequisites
 
-- .NET 8 SDK
-- SQL Server or PostgreSQL (via Docker or local install)
+- .NET 10 SDK
+- SQLite for local development or SQL Server for Docker Compose
 - Node.js 18+ (for any frontend tooling)
 
 ## Development Setup
 
-1. Clone the repository
-2. Copy `appsettings.Development.json.example` to `appsettings.Development.json`
-3. Update the connection string for your local database
-4. Run migrations: `dotnet ef database update`
-5. Start the application: `dotnet run --project src/LogisticsAPI`
-6. Navigate to `https://localhost:5001`
+1. Clone the repository.
+2. From the repository root, run `mkdir -p src/LogisticsAPI/data` and `dotnet run --project src/LogisticsAPI`.
+3. Open `http://localhost:5081/swagger`.
+
+The API creates a missing SQLite database on startup and reuses an existing file.
+Leave the file in place when upgrading from .NET 8. Startup uses `EnsureCreatedAsync`,
+so it doesn't run migrations or add a migration history table to an existing database.
+
+## Upgrading the API from .NET 8
+
+- The [ASP.NET Core 9](https://learn.microsoft.com/aspnet/core/migration/80-to-90?view=aspnetcore-9.0) and [10](https://learn.microsoft.com/aspnet/core/migration/90-to-100?view=aspnetcore-10.0) upgrades keep bearer authentication and the existing error middleware. Cookie redirect and exception handler changes don't affect those paths. The default Linux images now use Ubuntu.
+- [EF Core 9](https://learn.microsoft.com/ef/core/what-is-new/ef-core-9.0/breaking-changes) rejects migrations with pending model changes. Tests replacing a database provider now clear its configuration because successive registrations accumulate.
+- [EF Core 10](https://learn.microsoft.com/ef/core/what-is-new/ef-core-10.0/breaking-changes) changes generated SQL parameter names and supplies an application name on SQL Server when none is set. SQLite now reads timestamps with an offset into UTC `DateTime` values and assumes UTC for `DateTimeOffset` values missing an offset. The API writes its own timestamps in UTC.
 
 ## Running Tests
 
@@ -25,7 +32,7 @@ dotnet test
 dotnet test --collect:"XPlat Code Coverage"
 
 # Specific test project
-dotnet test tests/LogisticsInventory.Tests
+dotnet test tests/LogisticsAPI.Tests
 ```
 
 ## Code Style

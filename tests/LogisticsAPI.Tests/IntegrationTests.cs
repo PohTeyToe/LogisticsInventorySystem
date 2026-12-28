@@ -4,7 +4,6 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using LogisticsAPI.Data;
 using LogisticsAPI.DTOs;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -44,13 +43,8 @@ namespace LogisticsAPI.Tests
         {
             builder.ConfigureServices(services =>
             {
-                // Remove existing DbContext registration
-                var descriptor = services.SingleOrDefault(
-                    d => d.ServiceType == typeof(DbContextOptions<ApplicationDbContext>));
-                if (descriptor != null) services.Remove(descriptor);
-
                 // Use a shared in-memory database for all tests
-                services.AddDbContext<ApplicationDbContext>(options =>
+                services.ReplaceDatabase(options =>
                     options.UseInMemoryDatabase("IntegrationTestDb"));
 
                 // Override authentication with a test scheme that auto-authenticates

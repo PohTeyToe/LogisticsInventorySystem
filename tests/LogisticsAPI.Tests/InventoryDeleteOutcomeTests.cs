@@ -54,8 +54,7 @@ namespace LogisticsAPI.Tests
 
             _app = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
-                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-                services.AddDbContext<ApplicationDbContext>(options =>
+                services.ReplaceDatabase(options =>
                     options.UseSqlite(_connection).AddInterceptors(_lostCommit));
                 services.RemoveAll<INotificationService>();
                 services.AddSingleton(_notifications.Object);

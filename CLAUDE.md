@@ -3,7 +3,7 @@
 Logistics inventory management platform with .NET Core API and React frontend.
 
 ## Projects
-- `src/LogisticsAPI/` — ASP.NET Core 8.0 Web API (EF Core, multi-tenant, Serilog)
+- `src/LogisticsAPI/` — ASP.NET Core 10.0 Web API (EF Core, multi-tenant, Serilog)
 - `src/LogisticsUI/` — Blazor Server-Side frontend (legacy, being replaced by React)
 - `src/logistics-dashboard/` — React 19 + TypeScript 5.9 + Vite frontend (active development)
 - `tests/LogisticsAPI.Tests/` — xUnit test project
@@ -76,7 +76,6 @@ Logistics inventory management platform with .NET Core API and React frontend.
 - `.github/workflows/codeql.yml` — security scanning for C# and JS/TS (PRs + weekly)
 - `.github/workflows/commit-lint.yml` — validates PR titles follow conventional commits
 - `.github/dependabot.yml` — automated dependency updates (NuGet weekly, npm weekly, Actions weekly, Docker monthly)
-- `.github/workflows/vercel-preview.yml` — deploys frontend preview URLs on PRs (Vercel CLI)
 - All workflows use concurrency groups to cancel stale runs
 - Full pipeline docs: `.github/CI_CD.md`
 
@@ -85,7 +84,6 @@ Logistics inventory management platform with .NET Core API and React frontend.
 |-|-|
 | `AZURE_WEBAPP_PUBLISH_PROFILE` | Azure App Service deployment |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code OAuth for PR review bot |
-| `VERCEL_TOKEN` | Vercel CLI preview deploys |
 
 ## Database
 - Dev: SQLite at `data/logistics.db`

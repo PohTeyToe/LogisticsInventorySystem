@@ -47,7 +47,7 @@ graph TB
         Controllers[REST Controllers]
         SignalRHub[SignalR Hub]
         Middleware[Tenant Middleware]
-        EFCore[EF Core 8]
+        EFCore[EF Core 10]
     end
 
     subgraph Data
@@ -94,7 +94,7 @@ graph TB
 | Layer | Technology |
 |-|-|
 | Frontend | React 19, TypeScript 5.9, Vite 7, TanStack Query, Recharts, CSS Modules |
-| Backend | ASP.NET Core 8.0, Entity Framework Core, SignalR, Serilog |
+| Backend | ASP.NET Core 10.0, Entity Framework Core, SignalR, Serilog |
 | Database | SQLite (live demo and dev), SQL Server 2022 (Docker Compose) |
 | Testing | xUnit (271 cases), Vitest + RTL (558 tests), Playwright E2E |
 | CI/CD | GitHub Actions for the checks, Render for the API, Vercel for the dashboard |
@@ -104,7 +104,7 @@ graph TB
 
 ### Prerequisites
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Node.js 20+](https://nodejs.org/)
 - [Docker](https://www.docker.com/) (optional, for containerized dev)
 
@@ -132,6 +132,7 @@ cd LogisticsInventorySystem
 cd src/logistics-dashboard && npm install && cd ../..
 
 # Start both API and frontend with hot reload
+mkdir -p src/LogisticsAPI/data
 make dev
 ```
 
@@ -194,7 +195,7 @@ SignalR hub: `/hubs/inventory`
 ```
 LogisticsInventorySystem/
 ├── src/
-│   ├── LogisticsAPI/              # ASP.NET Core 8.0 Web API
+│   ├── LogisticsAPI/              # ASP.NET Core 10.0 Web API
 │   │   ├── Controllers/           # REST endpoints
 │   │   ├── Data/                  # EF Core context, migrations, seed data
 │   │   ├── Models/                # Entity models and DTOs
@@ -251,7 +252,6 @@ LogisticsInventorySystem/
 |-|-|-|
 | [API checks](/.github/workflows/azure-deploy.yml) | Push to main (API paths) | Build and test the API. It can also deploy to Azure by hand, but the Azure site it was made for is gone |
 | [Frontend CI](/.github/workflows/frontend-ci.yml) | Push/PR (frontend paths) | Lint, typecheck, test, build |
-| [Vercel Preview](/.github/workflows/vercel-preview.yml) | PR (frontend paths) | Deploy preview URL to Vercel |
 | [Claude Review](/.github/workflows/claude-review.yml) | PR opened | AI code review via Claude |
 | [CodeQL](/.github/workflows/codeql.yml) | PR + weekly | Security scanning (C#, JS/TS) |
 | [Commit Lint](/.github/workflows/commit-lint.yml) | PR | Validate conventional commit titles |

@@ -11,7 +11,6 @@ Complete reference for all GitHub Actions workflows, secrets, and troubleshootin
 | Claude Review | `claude-review.yml` | PR open/reopen + `@claude` | AI code review |
 | CodeQL | `codeql.yml` | PR + weekly (Monday 6am UTC) | Security scanning (C# + JS/TS) |
 | Commit Lint | `commit-lint.yml` | PR title | Conventional commit enforcement |
-| Vercel Preview | `vercel-preview.yml` | PR (frontend paths) | Preview deploy URLs on PRs |
 | Dependabot | `dependabot.yml` | Weekly/monthly schedule | Dependency updates |
 
 All workflows use **concurrency groups** — pushing new commits to a PR branch cancels in-progress runs (except Claude review, which completes).
@@ -27,6 +26,7 @@ All workflows use **concurrency groups** — pushing new commits to a PR branch 
 
 ### Path Filters
 Only runs when these paths change:
+- `Dockerfile`
 - `src/LogisticsAPI/**`
 - `tests/**`
 - `*.sln`
@@ -40,10 +40,15 @@ Only runs when these paths change:
 - Runs the xUnit tests with code coverage
 - Publishes API artifact
 
-#### 2. deploy (main branch only, started by hand)
+#### 2. sqlite-upgrade (pull requests only)
+Builds both API images. The base version creates an account and a category.
+The candidate signs in, reads and updates the category in the same file.
+The check compares schemas and verifies the saved change and database integrity after shutdown.
+
+#### 3. deploy (main branch only, started by hand)
 - Downloads build artifact
 - Deploys to Azure App Service via publish profile
-- Only runs on push/dispatch to main (not PRs)
+- Only runs on manual dispatch to main
 
 ### Troubleshooting
 
@@ -135,13 +140,11 @@ Only runs when these paths change:
 |-|-|-|
 | `AZURE_WEBAPP_PUBLISH_PROFILE` | Azure App Service deployment | Azure Portal > App Service > Get Publish Profile |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code OAuth for PR review bot | Available as shell env var `$CLAUDE_CODE_OAUTH_TOKEN` |
-| `VERCEL_TOKEN` | Vercel CLI preview deploys | Available as shell env var `$VERCEL_TOKEN` |
 
 ### Setup for new repos
-Tokens are available as shell environment variables. Set them on a new repo with:
+Set the review token from the shell environment when configuring a new repo.
 ```
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --body "$CLAUDE_CODE_OAUTH_TOKEN"
-gh secret set VERCEL_TOKEN --body "$VERCEL_TOKEN"
 ```
 
 ---
@@ -155,30 +158,6 @@ Automated dependency update PRs:
 - **Docker** (API + frontend base images): monthly
 
 PRs are auto-labeled (`dependencies` + ecosystem label) for easy filtering.
-
----
-
-## vercel-preview.yml — Frontend Preview Deploys
-
-### Triggers
-- PRs targeting `main`
-- **Path filter:** `src/logistics-dashboard/**` or `.github/workflows/vercel-preview.yml`
-
-### How it works
-1. Resets git author to repo owner (Vercel Hobby plan requirement)
-2. Builds with `vercel build` via CLI
-3. Deploys with `vercel deploy --prebuilt`
-4. Posts/updates a "Preview Deploy" PR comment with preview URL, deployment history, and build logs
-
-Production stays on Azure — Vercel is preview/experimental only.
-
-### Troubleshooting
-
-| Problem | Fix |
-|-|-|
-| Build fails | Check build logs in the PR comment `<details>` section |
-| No preview URL | Check if `VERCEL_TOKEN` secret is valid. Regenerate at vercel.com/account/tokens |
-| "Commit author not a member" | The reset-author step didn't run. Check Actions log |
 
 ---
 
