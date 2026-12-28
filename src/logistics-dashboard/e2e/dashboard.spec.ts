@@ -9,22 +9,29 @@ test.describe('Dashboard Page', () => {
   test('starts still, with one stack that shows where to begin', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Keep every stack out of the yellow.' })).toBeVisible();
     await expect(page.locator('[data-stack]')).toHaveCount(32);
+    // The grip is on the scarcest one, which stands first.
     await expect(page.getByRole('slider')).toHaveCount(1);
+    await expect(page.getByRole('slider')).toHaveAccessibleName('Units of Neoprene Gasket Sheet');
     await expect(page.getByRole('region', { name: 'Chosen product' })).toHaveCount(0);
     await expect(page.locator('main').getByText('Recent Stock Movements')).toBeVisible();
     const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
     expect(await running()).toBe(0);
   });
 
-  test('the reorder label stays inside the yellow on short screens', async ({ page }) => {
-    const floor = page.getByRole('group', { name: /^Stock floor/ });
-    for (const [width, height] of [[1200, 720], [1366, 650], [1280, 600], [1440, 900]]) {
+  test('the reorder label stands in the yellow with nothing on it, and every stack fits with its grip', async ({ page }) => {
+    for (const [width, height] of [[1200, 720], [1366, 650], [1280, 600], [1440, 900], [390, 844], [320, 568], [768, 1024]]) {
       await page.setViewportSize({ width, height });
-      await expect.poll(async () => {
-        const label = (await page.getByText('Reorder level', { exact: true }).boundingBox())!;
-        const ground = (await floor.locator('[class*="ground"]').boundingBox())!;
-        return ground.y - (label.y + label.height);
-      }, { message: `${width} x ${height}` }).toBeGreaterThanOrEqual(0);
+      await expect.poll(() => page.evaluate(() => {
+        const box = (e: Element) => e.getBoundingClientRect();
+        const floor = document.querySelector('[role="group"][aria-label^="Stock floor"]')!;
+        const label = box([...floor.querySelectorAll('div')].find((e) => e.textContent === 'Reorder level' && !e.childElementCount)!);
+        const goods = [...floor.querySelectorAll('[data-stack] svg[class*="goods"]')].map(box);
+        const wrong = [];
+        if (box(floor.querySelector('[class*="ground"]')!).top < label.bottom || box(floor.querySelector('[class*="zone"]')!).top > label.top) wrong.push('label outside the yellow');
+        if (goods.some((g) => g.left < label.right && g.right > label.left)) wrong.push('stack on the label');
+        if (Math.min(...goods.map((g) => g.top)) - 46 < box(floor).top) wrong.push('tallest stack cut off');
+        return wrong;
+      }), { message: `${width} x ${height}` }).toEqual([]);
     }
   });
 
@@ -37,17 +44,36 @@ test.describe('Dashboard Page', () => {
     await page.mouse.up();
   }
 
-  test('goes from a pull into the yellow to the delivery, one step at a time', async ({ page }) => {
-    const stack = page.getByRole('button', { name: /^Shipping Label Roll/ });
+  test('orders a low stack, receives it, and it is out of the yellow', async ({ page }) => {
+    const stack = page.getByRole('button', { name: /^Neoprene Gasket/ });
     const card = page.getByRole('region', { name: 'Chosen product' });
-    await pull(page, /^Shipping Label Roll/, 70);
-    await expect(card.getByText(/^Took \d+\./)).toBeVisible();
-    await expect(stack).toHaveAccessibleName(/needs reordering/);
-    await card.getByRole('button', { name: /^Order \d+ more$/ }).click();
-    await expect(stack).toHaveAccessibleName(/on order/);
-    for (const step of ['Approve the order', 'Mark as shipped', 'Receive the delivery']) await card.getByRole('button', { name: step }).click();
+    await pull(page, /^Neoprene Gasket/, -110);
+    await expect(card.getByText(/^Ordered \d+\./)).toBeVisible();
+    await expect(page.locator('[data-stack] [class*="ordered"]')).toHaveCount(1);
+    await card.getByRole('button', { name: 'Receive the delivery' }).click();
+    await expect(page.locator('[data-crane]')).toHaveCount(1);
     await expect(card.getByText(/^\d+ delivered\.$/)).toBeVisible();
-    await expect(stack).toHaveAccessibleName(/16 in stock, reorder at 8$/);
+    await expect(page.locator('[data-stack] [class*="ordered"]')).toHaveCount(0);
+    await expect(stack).not.toHaveAccessibleName(/needs reordering|on order/);
+  });
+
+  test('puts units back once when the answer to Undo is lost', async ({ page }) => {
+    const stack = page.getByRole('button', { name: /^First Aid Kit/ });
+    await pull(page, /^First Aid Kit/, 60);
+    await expect(page.getByText(/^Took \d+\./)).toBeVisible();
+    let sent = 0;
+    await page.route('**/api/stockmovement', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      sent += 1;
+      await route.fetch(); // The server does it,
+      await route.abort(); // and nobody hears of it.
+    });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    await expect(stack).toHaveAccessibleName(/: 7 in stock/);
+    await page.reload();
+    await expect(stack).toHaveAccessibleName(/: 7 in stock/, { timeout: 15_000 });
+    expect(sent).toBe(1);
   });
 
   test('pulls a stack up to order, and cancels the order', async ({ page }) => {
@@ -77,10 +103,9 @@ test.describe('Dashboard Page', () => {
     const order = page.getByRole('button', { name: /^Order \d+ more$/ });
     await order.focus();
     await page.keyboard.press('Enter');
-    for (const step of ['Approve the order', 'Mark as shipped', 'Receive the delivery']) {
-      await expect(focused).toHaveText(step);
-      await page.keyboard.press('Enter');
-    }
+    await expect(focused).toHaveText('Receive the delivery');
+    await expect(focused).toHaveAttribute('aria-disabled', 'false');
+    await page.keyboard.press('Enter');
     await expect(focused).toHaveText(/^Fire Extinguisher/); // Another Enter does nothing here.
     await expect(stack).toHaveAccessibleName(/12 in stock/);
   });

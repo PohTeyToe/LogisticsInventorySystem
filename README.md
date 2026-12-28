@@ -9,9 +9,9 @@
 
 A multi-tenant logistics and inventory management platform built with ASP.NET Core and React. Tracks warehouses, inventory, suppliers, purchase orders, and stock movements with real-time updates via SignalR.
 
-![The dashboard: every product is a stack of the goods themselves, and the yellow reaches up to the reorder level. One stack is being pulled down, and its pieces fall on a belt](docs/images/dashboard.webp)
+![The dashboard: every product is a stack of the goods themselves, the lowest first, and the yellow reaches up to the reorder level. The first stack is being pulled up to order more](docs/images/dashboard.webp)
 
-Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering. Pull a stack down, and the pieces come off onto a belt that takes them away: that is a stock movement. Pull it up over the top, and that many are ordered. When the order arrives, a crane sets it down on the stack. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
+Every product is a stack of the goods themselves, and all stacks share one scale: how often the stock covers its own reorder level. A stack that sinks into the yellow needs ordering, and the lowest ones stand first. Pull one up, and that many are ordered: their outline stays on the stack until the delivery comes, and a crane sets it down. Pull a stack down to use some, and the boxes go one by one, which is a stock movement. Both can be undone. On a phone, a stack is pulled by the grip on top of it, so that a thumb can scroll everywhere else.
 
 | | |
 |-|-|

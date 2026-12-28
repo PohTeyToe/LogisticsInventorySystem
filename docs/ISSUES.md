@@ -26,22 +26,13 @@
 
 ## 2. Code Quality Issues
 
-### 2.1 Deprecated APIs
-- Header.tsx:15 uses `navigator.platform` (deprecated). Should use `navigator.userAgentData?.platform` with fallback.
-
-### 2.2 Cross-module coupling
+### 2.1 Cross-module coupling
 - `ReportNotice` takes its styles from `pages/CrudPage.module.css`. They could have a module of their own.
 
-### 2.3 Hardcoded values
-- Settings about section (Settings.tsx:278) says "React 18" but project uses React 19.
-
-### 2.4 Unused dependencies
-- `@tanstack/react-table` in package.json but never imported by any file.
-
-### 2.5 Duplicate systems
+### 2.2 Duplicate systems
 - Two separate toast implementations: useToast.tsx (context-based) and useToastSimple.ts (local hook). Should consolidate into one system.
 
-### 2.6 API layer
+### 2.3 API layer
 - camelCase response interceptor is effectively a no-op since the API already returns camelCase (not PascalCase as documented). Harmless but misleading.
 
 ## 3. Missing Features
