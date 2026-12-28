@@ -432,8 +432,21 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
     }
     art.stationary(true)
     const pulled = hand?.id.startsWith('line:') ? hand.item?.sku : undefined
+    const countOf = (i: Good) => (counts?.has(i.sku) ? counts.get(i.sku)! : i.quantity)
+    const highlighted = (sku: string) =>
+      hand?.item?.sku === sku || picked === sku || hover === 'item:' + sku || scene?.spotlight?.sku === sku
+    const proposed = (sku: string) => scene?.tag === 'What if' && !!counts?.has(sku)
     if (!unchanged) {
       paint.background(l)
+      paint.rack(
+        l,
+        restItems.map((i) => ({
+          place: bins.get(i.sku)!,
+          icon: i.key,
+          count: countOf(i),
+          hot: highlighted(i.sku) || proposed(i.sku),
+        })),
+      )
       paint.heading(
         l,
         cap,
@@ -454,11 +467,10 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
       )
     }
     for (const [sku, p] of places) {
-      if (unchanged && !p.belt && sku !== flight?.sku) continue
+      if (!p.belt && sku !== flight?.sku) continue
       const i = shown.index.get(sku)!
-      const q = counts?.has(sku) ? counts.get(sku)! : i.quantity
-      const hot =
-        hand?.item?.sku === sku || picked === sku || hover === 'item:' + sku || scene?.spotlight?.sku === sku
+      const q = countOf(i)
+      const hot = highlighted(sku)
       const start = scene?.kind === 'today' ? scene.t - stars.indexOf(i) * 0.39 : 10
       const bounce = p.belt && start >= 0 && start < 0.74 ? Math.sin((start * Math.PI) / 0.74) ** 2 : 0
       const truck = scene?.kind === 'truck' && counts?.has(sku) ? scene.t - 2.6 : 10
@@ -471,10 +483,7 @@ export function stage(picture: HTMLElement, buttons: HTMLElement, caption: HTMLE
           : pos < 1 || scene?.kind === 'then'
             ? 'quiet'
             : 'live'
-      const preview = scene?.tag === 'What if' && !!counts?.has(sku)
-      const bin = bins.get(sku)
-      if (!unchanged && p.belt && bin) paint.stack(l, i, bin, q, hot, 0, 0, 1, status, preview)
-      paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, status, preview)
+      if (p.belt) paint.stack(l, i, p, q, hot, pulled === sku ? offset : 0, lift, grow, status, proposed(sku))
       if (moving < 1 && flight) {
         art.stationary(false)
         const { from } = flight

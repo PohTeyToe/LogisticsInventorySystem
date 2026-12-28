@@ -79,6 +79,7 @@ export function layers(root: HTMLElement) {
     if (el.hidden) el.hidden = false
     a.used = true
     a.fixed = fixed
+    return ctx
   }
   function finish(keep = false) {
     for (const a of cache.values()) {

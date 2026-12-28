@@ -138,7 +138,7 @@ export function motion(a: Layers) {
             line(ax - 3 * d, -6, ax + 3 * d, 0, ink, 3)
             line(ax - 3 * d, 6, ax + 3 * d, 0, ink, 3)
           }
-        label('Pull it down', 0, 1, phone ? 15 : 23, ink, 'center', 760, (side / u) * 1.5)
+        label('Pull it down', 0, 1, phone ? 15 : 23, ink, 'center', 760, (side / u) * (phone ? 1.29 : 1.5))
         end()
       })
       tile(

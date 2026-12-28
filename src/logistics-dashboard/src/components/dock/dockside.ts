@@ -238,6 +238,38 @@ export function dockside(a: Layers) {
         line(0, 3 * u, segment.w, 3 * u, p.limit, 3 * u)
       })
   }
+  // Keep the rack on three shared surfaces. Scrubbing can change many counts
+  // without redrawing any products or asking Chrome to composite 64 layers.
+  let lastCounts: (number | null)[] = []
+  function rack(l: Layout, cells: { place: Place; icon: string; count: number | null; hot: boolean }[]) {
+    const { W, base, u, phone, rackH: h, stampW: w } = l
+    const height = h * (phone ? 4 : 2)
+    tile('highlights', cells.map((c) => +c.hot).join(''), W, height, 0, base, () => {
+      for (const { place, hot } of cells)
+        if (hot)
+          box(place.x - w / 2 + 2 * u, place.y - base - h / 2 + 2 * u, w - 4 * u, h - 8 * u, yellow, 0, 4 * u)
+    })
+    tile('icons', cells.map((c) => c.icon).join('/'), W, height, 0, base, () => {
+      const s = Math.min(w / 68, h / 86)
+      for (const { place, icon } of cells) {
+        at(place.x, place.y - base - h * 0.14, s)
+        stamp(icon)
+        end()
+      }
+    })
+    // A resize or a different page length clears this canvas and its cache together.
+    const ctx = tile('counts', String(cells.length), W, height, 0, base, () => {
+      lastCounts = []
+    })
+    a.use(ctx)
+    cells.forEach(({ place, count }, k) => {
+      if (lastCounts[k] === count) return
+      lastCounts[k] = count
+      const y = place.y - base + h * 0.1
+      ctx.clearRect(place.x - w / 2, y, w, h * 0.34)
+      label(count ?? '?', place.x, y + h * 0.17, (phone ? 14 : 18) * u, ink, 'center', 760, w - 6 * u)
+    })
+  }
   function stack(
     l: Layout,
     i: Good,
@@ -250,7 +282,7 @@ export function dockside(a: Layers) {
     status: 'quiet' | 'focus' | 'live',
     preview: boolean,
   ) {
-    const { x, y, w: slotWidth, h, belt } = place
+    const { x, y, w: slotWidth, h } = place
     const { phone, u, lip } = l
     const f =
       q == null || status === 'quiet'
@@ -261,21 +293,6 @@ export function dockside(a: Layers) {
             ? sea
             : p.berry
     const key = [q, i.reorderLevel, hot, f, i.name, preview].join()
-    if (!belt) {
-      const width = l.stampW
-      // A history tick can change a whole row of counts. The drawings above them stay cached.
-      tile('bin' + i.sku, [hot || preview, i.key].join(), width, h, x - width / 2, y - h / 2, () => {
-        if (hot || preview) box(2 * u, 2 * u, width - 4 * u, h - 8 * u, yellow, 0, 4 * u)
-        const s = Math.min(width / 68, h / 86)
-        at(width / 2, h * 0.36, s)
-        stamp(i.key)
-        end()
-      })
-      tile('count' + i.sku, String(q), width, h * 0.34, x - width / 2, y + h * 0.1, () => {
-        label(q ?? '?', width / 2, h * 0.17, (phone ? 14 : 18) * u, ink, 'center', 760, width - 6 * u)
-      })
-      return
-    }
     // Keep the original canvases when the belt widens or another product joins it.
     const w = l.beltWidth
     const step = w,
@@ -373,5 +390,5 @@ export function dockside(a: Layers) {
       grow,
     )
   }
-  return { background, heading, track, clock, cutoff, stack }
+  return { background, heading, track, clock, cutoff, rack, stack }
 }
