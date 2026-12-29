@@ -1,6 +1,5 @@
 import { useState, useCallback, useEffect, type ReactNode } from 'react';
 import client from '../api/client';
-import { newNumber } from '../api/sendOnce';
 import { NEW_COPY_KEY, SESSION, forgetSession, onOtherMode, stayOnLiveServer } from '../lib/demo';
 import { AuthContext, type AuthContextType, type User } from './authContextDef';
 
@@ -92,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (joinOtherTab()) return;
     const { data } = await client.post('/api/auth/guest');
     if (joinOtherTab()) return;
-    const user: User = { email: '', fullName: 'Guest', tenantId: data.tenantId, guest: true, visit: newNumber() };
+    const user: User = { email: '', fullName: 'Guest', tenantId: data.tenantId, guest: true };
     storeAuth(data.token, null, user);
     setState({ user, token: data.token, isAuthenticated: true, isLoading: false });
   }, []);

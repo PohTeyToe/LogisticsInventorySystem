@@ -13,15 +13,15 @@ export async function getPurchaseOrder(id: number) {
   return data;
 }
 
-export const createPurchaseOrder = (order: { supplierId: number; items: { inventoryItemId: number; quantity: number; unitPrice: number }[] }, number?: string) => sendOnce(async (requestId) => {
+export const createPurchaseOrder = (order: { supplierId: number; items: { inventoryItemId: number; quantity: number; unitPrice: number }[] }) => sendOnce(async (requestId) => {
   const { data } = await client.post<PurchaseOrder>('/api/purchaseorder', { ...order, requestId });
   return data;
-}, number);
+});
 
-export const updatePurchaseOrderStatus = (id: number, status: PurchaseOrderStatus, number?: string) => sendOnce(async (requestId) => {
+export const updatePurchaseOrderStatus = (id: number, status: PurchaseOrderStatus) => sendOnce(async (requestId) => {
   const { data } = await client.put<PurchaseOrder>(`/api/purchaseorder/${id}/status`, { status, requestId });
   return data;
-}, number);
+});
 
 export async function deletePurchaseOrder(id: number) {
   await client.delete(`/api/purchaseorder/${id}`);

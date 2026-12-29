@@ -8,16 +8,16 @@ export async function getStockMovements(params?: { itemId?: number; type?: Stock
 }
 
 /** With `expectedStock`, the API refuses it when the stock is another one than the user saw. */
-export const createStockMovement = (movement: { inventoryItemId: number; type: StockMovementType; quantity: number; reason?: string; expectedStock?: number }, number?: string) => sendOnce(async (requestId) => {
+export const createStockMovement = (movement: { inventoryItemId: number; type: StockMovementType; quantity: number; reason?: string; expectedStock?: number }) => sendOnce(async (requestId) => {
   const { data } = await client.post<StockMovement>('/api/stockmovement', { ...movement, requestId });
   return data;
-}, number);
+});
 
 /** Puts back what this movement has taken out. The API does that once, whoever asks for it. */
-export const reverseStockMovement = (id: number, number?: string) => sendOnce(async (requestId) => {
+export const reverseStockMovement = (id: number) => sendOnce(async (requestId) => {
   const { data } = await client.post<StockMovement>(`/api/stockmovement/${id}/reverse`, { requestId });
   return data;
-}, number);
+});
 
 export async function getItemMovementHistory(itemId: number) {
   const { data } = await client.get<StockMovement[]>(`/api/stockmovement/item/${itemId}/history`);

@@ -1,4 +1,21 @@
-.page { padding: 28px; }
+/* The same floor as the first screen, in the same place, so that opening the app moves nothing. */
+.page { --strip-height: 28px; display: flex; flex-direction: column; min-height: 100svh; }
+.strip { display: flex; align-items: center; justify-content: flex-end; height: var(--strip-height); padding: 4px 28px 0; color: var(--text-secondary); font-size: 13px; }
+.brand {
+  display: flex;
+  align-items: center;
+  height: var(--header-height);
+  padding: 0 28px;
+  border-bottom: 2px solid var(--border-subtle);
+  font-size: 21px;
+  font-weight: 800;
+  font-stretch: 108%;
+  letter-spacing: -0.045em;
+}
+.floor { position: relative; flex: none; height: calc(100svh - var(--strip-height) - var(--header-height)); min-height: 500px; max-height: 1100px; overflow: hidden; }
+/* As on the dashboard. */
+.scene { position: absolute; inset: 0; }
+.words { position: absolute; left: 28px; top: 26px; max-width: 560px; }
 .title { font-size: clamp(32px, 4.45vw, 64px); line-height: 0.98; font-weight: 820; font-stretch: 110%; letter-spacing: -0.045em; text-wrap: balance; }
 .text { margin-top: 14px; max-width: 30em; font-size: 16px; line-height: 1.4; }
 
@@ -8,3 +25,14 @@
 .start { max-width: 30em; }
 .start .retry { margin-top: 14px; }
 .start p { margin-top: 8px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
+
+@media (max-width: 1100px) {
+  .brand { padding-inline: 18px; }
+  .floor { --card: 118px; --words: calc(16.1vw + 56px); min-height: 560px; background: var(--concrete); }
+  .scene { inset: var(--words) 0 auto; height: clamp(340px, calc(100svh - var(--strip-height) - var(--header-height) - var(--words) - var(--card)), 660px); }
+  .floor::after { content: ''; position: absolute; inset: auto 0 0; height: var(--card); border-top: 2px solid var(--ink); background: var(--bg-deep); }
+  .words { left: 18px; right: 18px; top: 12px; z-index: 1; }
+  .text { font-size: 15px; margin-top: 8px; }
+}
+@media (min-width: 720px) and (max-width: 1100px) { .floor { --words: 156px; } .scene { max-height: 680px; } }
+@media (max-width: 640px) { .page { --strip-height: 36px; } .strip { justify-content: flex-start; padding: 0 18px; } }

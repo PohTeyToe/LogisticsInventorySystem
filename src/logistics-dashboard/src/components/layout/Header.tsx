@@ -10,7 +10,6 @@ export interface LayoutOffer {
   onMenuClick?: () => void;
   connection?: ConnectionStatus;
   notificationSlot?: ReactNode;
-  navigation?: ReactNode;
 }
 
 interface HeaderProps {

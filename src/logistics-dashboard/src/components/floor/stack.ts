@@ -37,6 +37,18 @@ export function measure(sku: string, quantity: number, reorderLevel: number, wid
 /** The pieces that it takes to draw this many units. */
 export const piecesFor = (quantity: number, units: number) => Math.max(0, Math.ceil(quantity / units - 0.001));
 
+/** A hand that has not gone farther than this from where it began has not moved the stack. */
+export const SLOP = 6;
+
+/**
+ * The units that a hand has pulled when it is this many pixels above where it took the stack, or below it when negative. It
+ * depends on nothing but the place, so a hand that goes back to where it began has done nothing.
+ */
+export const pulledBy = (pixels: number, stock: number, perUnit: number) => {
+  const far = Math.max(0, Math.abs(pixels) - SLOP) / perUnit;
+  return pixels > 0 ? far : far && Math.max(-stock, -far);
+};
+
 type Gauge = ReturnType<typeof measure>;
 
 /** The pieces of one stack from the floor up, in a box of `width` by `height`. The top one is cut when it is not full. */
@@ -50,6 +62,25 @@ export function drawStack(sku: string, quantity: number, { perUnit, pieceHeight 
     svg += `<g>${moved(draw(width - 3, full, i), 1.5 + nudge(seed, i), height - i * pieceHeight - full)}</g>`;
   }
   return { height, pieces, svg };
+}
+
+/** Only what stands between these two counts, drawn as it will stand there. A crane brings it in one load. */
+export function drawLoad(sku: string, from: number, to: number, { units, perUnit }: Gauge, width: number, seed: number) {
+  const draw = drawingOf(sku);
+  let svg = '';
+  for (let i = Math.floor(from / units + 0.001); i * units < to; i++) {
+    const [low, high] = [Math.max(from, i * units), Math.min(to, (i + 1) * units)];
+    if (high > low) svg += moved(draw(width - 3, (high - low) * perUnit, i), 1.5 + nudge(seed, i), (to - high) * perUnit);
+  }
+  return { height: (to - from) * perUnit, svg };
+}
+
+/** Goods that somebody is about to order: a shadow of the pieces. */
+export function drawOrdered(sku: string, pieces: number, width: number, pieceHeight: number, seed: number) {
+  const draw = drawingOf(sku);
+  let svg = '';
+  for (let i = 0; i < pieces; i++) svg += moved(draw(width, pieceHeight, i), nudge(seed, i + 50) * 0.5, -(i + 1) * pieceHeight);
+  return svg;
 }
 
 /** On a gauge, two pieces reach the reorder level, whatever the product is. */

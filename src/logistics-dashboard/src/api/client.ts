@@ -1,6 +1,5 @@
 import axios, { isAxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { NEW_COPY_KEY, SAMPLE, SESSION, forgetSession } from '../lib/demo';
-import { keepPreview } from '../components/dock/journal';
 import { convertKeysToCamelCase } from '../utils/caseConverter';
 
 // In dev mode, use relative URL so requests go through Vite's proxy (avoids CORS).
@@ -81,7 +80,6 @@ async function renew(refused: string): Promise<boolean> {
 }
 
 function signInAgain() {
-  if (visitsAsGuest && isGuest()) keepPreview(JSON.parse(localStorage.getItem(SESSION.user)!));
   forgetSession();
   // A guest has nothing to sign in with. Loading the page again starts a new visit.
   if (visitsAsGuest) {

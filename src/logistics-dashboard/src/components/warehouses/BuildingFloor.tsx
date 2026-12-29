@@ -12,7 +12,7 @@ import Button from '../shared/Button';
 import EmptySpot from '../shared/EmptySpot';
 import Piece from '../floor/Piece';
 import RestList from '../floor/RestList';
-import WarehouseStacks from './WarehouseStacks';
+import Scene from '../floor/Scene';
 import { unitsOnOrder } from '../floor/orders';
 import { byCategory, lowestFirst, standsOnFloor, toSceneItem } from '../floor/plan';
 import { useCarry } from './useCarry';
@@ -107,7 +107,7 @@ export default function BuildingFloor({ warehouse, warehouses }: { warehouse: Wa
         {problem && <p role="alert" className={styles.problem}>{problem}</p>}
       </div>
       <div className={styles.scene}>
-        <WarehouseStacks items={shown} groups={groups} rest={block} narrow={narrow} selectedId={chosen?.id} onSelect={setPicked} onLift={others.length ? onLift : undefined} headroom={stacked ? 40 : 140} label={stacked ? undefined : LABEL} title={stacked ? undefined : TITLE} />
+        <Scene counted items={shown} groups={groups} rest={block} narrow={narrow} selectedId={chosen?.id} onSelect={setPicked} onLift={others.length ? onLift : undefined} headroom={stacked ? 40 : 140} label={stacked ? undefined : LABEL} title={stacked ? undefined : TITLE} />
         {query.data && all.length === 0 && (
           <div className={styles.none}><EmptySpot /><p>This building is empty.{others.length > 0 && ' Open another one and move a stack here.'}</p></div>
         )}
