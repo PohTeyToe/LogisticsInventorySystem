@@ -12,7 +12,7 @@ export const NEXT: Partial<Record<PurchaseOrderStatus, { status: PurchaseOrderSt
 };
 export const UNCONFIRMED = 'No answer from the server. Check the purchase orders before you try again.';
 /** Not delivered yet, and still coming. */
-export const isOpen = (order: Pick<PurchaseOrder, 'status'>) => order.status !== 'Delivered' && order.status !== 'Cancelled';
+export const isOpen = (order: PurchaseOrder) => order.status !== 'Delivered' && order.status !== 'Cancelled';
 
 /** Orders that will bring this product, the next one to arrive first. */
 export const openOrdersFor = (orders: PurchaseOrder[], sku: string) =>

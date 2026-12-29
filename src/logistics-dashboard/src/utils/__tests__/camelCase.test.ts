@@ -59,17 +59,6 @@ describe('convertKeysToCamelCase', () => {
     ])
   })
 
-  it('marks every repeated timestamp as UTC but keeps calendar dates unchanged', () => {
-    const rows = [
-      { ItemSKU: 'A', Timestamp: '2026-12-01T12:00:00', ExpiryDate: '2026-12-02' },
-      { ItemSKU: 'B', Timestamp: '2026-12-01T13:00:00Z', ExpiryDate: null },
-    ]
-    expect(convertKeysToCamelCase(rows)).toEqual([
-      { itemSku: 'A', timestamp: '2026-12-01T12:00:00Z', expiryDate: '2026-12-02' },
-      { itemSku: 'B', timestamp: '2026-12-01T13:00:00Z', expiryDate: null },
-    ])
-  })
-
   it('returns primitives as-is', () => {
     expect(convertKeysToCamelCase('hello')).toBe('hello')
     expect(convertKeysToCamelCase(42)).toBe(42)

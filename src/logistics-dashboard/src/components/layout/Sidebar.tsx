@@ -49,12 +49,11 @@ const IN_BAR = ['/', '/inventory', '/stock-movements', '/purchase-orders', '/sup
 const allItems = navGroups.flatMap((group) => group.items);
 
 interface SidebarProps {
-  drawerOnly?: boolean;
   mobileOpen?: boolean;
   onClose?: () => void;
 }
 
-export default function Sidebar({ mobileOpen, onClose, drawerOnly }: SidebarProps) {
+export default function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   const { user, logout } = useAuth();
   const { status } = useSignalRContext();
   const navigate = useNavigate();
@@ -198,5 +197,5 @@ export default function Sidebar({ mobileOpen, onClose, drawerOnly }: SidebarProp
     );
   }
 
-  return drawerOnly ? null : bar;
+  return bar;
 }
